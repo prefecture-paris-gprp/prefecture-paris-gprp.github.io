@@ -1,4 +1,5 @@
 import { TodoCard } from '@/features/mgmt/TasksPage';
+import { PresenceRanking } from './PresenceRanking';
 import { frDate } from '@shared/dates.ts';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Bell, Building2, CalendarClock, FileSpreadsheet, Siren, UserPlus, Users } from 'lucide-react';
@@ -25,7 +26,7 @@ const head = { count: 'exact' as const, head: true };
 const greeting = () => { const h = new Date().getHours(); return h < 6 || h >= 18 ? 'Bonsoir' : 'Bonjour'; };
 
 export function DashboardPage() {
-  const { profile, can, companies, budgetAccounts, gradeName, serviceName } = useAuth();
+  const { profile, can, companies, budgetAccounts, gradeName, serviceName, isStaff } = useAuth();
   const { items, unread } = useNotifications(6);
   const approved = profile?.status === 'approved';
   const shortcuts = NAVIGATION.flatMap((g) => g.items).filter((i) => i.to !== '/' && i.check && can(i.check));
@@ -71,6 +72,7 @@ export function DashboardPage() {
             </ul>)}
         </Card>
         <div className="space-y-6">
+          {(isStaff || can({ any: ['paie.read', 'paie.hours'] })) && <PresenceRanking />}
           {(approved || companies.length > 0) && <TodoCard tasksLink={approved} />}
           {companies.length > 0 && <MyCompaniesCard />}
           {approved && (
