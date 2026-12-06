@@ -16,7 +16,7 @@ const json = (body: unknown, status = 200) => Response.json(body, { status, head
 
 interface Context { ok: boolean; reason?: string; config: { ai_enabled: boolean }; faq: Faq[]; messages: ChatTurn[] }
 
-async function gemini(key: string, ctx: Context): Promise<string | null> {
+async function gemini(key: string, ctx: Context): Promise<{ text: string | null; error: string | null }> {
   const model = Deno.env.get('GEMINI_MODEL') || 'gemini-2.5-flash';
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST',
@@ -25,13 +25,19 @@ async function gemini(key: string, ctx: Context): Promise<string | null> {
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: systemPrompt(ctx.faq) }] },
       contents: ctx.messages.map((m) => ({ role: m.sender === 'user' ? 'user' : 'model', parts: [{ text: m.body.slice(0, 2000) }] })),
-      generationConfig: { temperature: 0.3, maxOutputTokens: 600 },
+      // Sans « réflexion » : sinon elle consomme la limite et la réponse arrive vide.
+      generationConfig: { temperature: 0.3, maxOutputTokens: 1024, thinkingConfig: { thinkingBudget: 0 } },
     }),
   });
-  if (!res.ok) { console.error('Gemini', res.status, (await res.text()).slice(0, 300)); return null; }
-  const data = await res.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-  const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('').trim();
-  return text || null;
+  if (!res.ok) {
+    const detail = await res.text();
+    const msg = (() => { try { return (JSON.parse(detail) as { error?: { message?: string } }).error?.message; } catch { return null; } })();
+    return { text: null, error: `HTTP ${res.status}${msg ? ` : ${msg}` : ''}`.slice(0, 300) };
+  }
+  const data = await res.json() as { candidates?: { finishReason?: string; content?: { parts?: { text?: string }[] } }[]; promptFeedback?: { blockReason?: string } };
+  const c = data.candidates?.[0];
+  const text = c?.content?.parts?.map((p) => p.text ?? '').join('').trim();
+  return text ? { text, error: null } : { text: null, error: `Réponse vide (${data.promptFeedback?.blockReason ?? c?.finishReason ?? 'inconnue'})` };
 }
 
 Deno.serve(async (req) => {
@@ -51,13 +57,17 @@ Deno.serve(async (req) => {
 
   const question = [...ctx.messages].reverse().find((m) => m.sender === 'user')?.body ?? '';
   const key = Deno.env.get('GEMINI_API_KEY') ?? '';
-  let answer: string | null = null, source = 'faq';
-  if (ctx.config.ai_enabled && key) {
-    answer = await gemini(key, ctx).catch((e) => { console.error('Gemini', String(e)); return null; });
+  let answer: string | null = null, source = 'faq', aiError: string | null = null;
+  if (!ctx.config.ai_enabled) aiError = null;
+  else if (!key) aiError = 'Clé GEMINI_API_KEY absente';
+  else {
+    const r = await gemini(key, ctx).catch((e) => ({ text: null, error: String(e).slice(0, 300) }));
+    answer = r.text; aiError = r.error;
     if (answer) source = 'ia';
   }
+  if (aiError) console.error('Gemini', aiError);
   answer ??= faqReply(question, ctx.faq);
-  const { error: postErr } = await db.rpc('chat_bot_post', { p_conv: body.conversation, p_body: answer || NO_ANSWER });
+  const { error: postErr } = await db.rpc('chat_bot_post', { p_conv: body.conversation, p_body: answer || NO_ANSWER, p_source: source, p_error: aiError });
   if (postErr) return json({ error: postErr.message }, 500);
-  return json({ source });
+  return json({ source, aiError });
 });

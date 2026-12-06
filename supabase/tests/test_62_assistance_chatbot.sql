@@ -33,7 +33,7 @@ set role service_role;
 select tests.ok((public.chat_bot_context((select conv from k), (select oth from u)) ->> 'ok')::boolean = false, 'contexte : mauvais propriétaire refusé');
 select tests.ok((public.chat_bot_context((select conv from k), (select usr from u)) ->> 'ok')::boolean, 'contexte : dernier message de la personne');
 select tests.ok(jsonb_array_length(public.chat_bot_context((select conv from k), (select usr from u)) -> 'faq') >= 1, 'contexte : réponses automatiques');
-update k set bot = public.chat_bot_post((select conv from k), 'Ouvrez « Mes contrats ».');
+update k set bot = public.chat_bot_post((select conv from k), 'Ouvrez « Mes contrats ».', 'faq', 'HTTP 429 : quota');
 select tests.ok((public.chat_bot_context((select conv from k), (select usr from u)) ->> 'reason') = 'deja_repondu', 'pas de double réponse');
 reset role;
 
@@ -76,6 +76,7 @@ select tests.logout();
 select tests.login((select adm from u));
 select public.chat_admin_set(false, false);
 select tests.ok(not (public.chat_public_config() ->> 'enabled')::boolean, 'bulle retirée');
+select tests.ok((select count(*) = 1 from public.chat_bot_status() where error = 'HTTP 429 : quota'), 'suivi : erreur de l''IA visible');
 select tests.ok(public.chat_faq_save(null, 'Question test ?', 'test', 'Réponse.', '/aide', true) is not null, 'réponse automatique ajoutée');
 select tests.throws($$select public.chat_faq_save(null, 'Question ?', '', 'Réponse.', 'http://x', true)$$, 'lien interne seulement', '22023');
 select tests.login((select usr from u));
