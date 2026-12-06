@@ -268,6 +268,7 @@ function SettingsTab() {
       toast('success', key === 'enabled' ? (value ? 'Bulle d’assistance affichée' : 'Bulle d’assistance retirée du site') : (value ? 'Assistant IA activé' : 'Assistant IA désactivé'));
     } catch (e) { toast('danger', errorMessage(e)); } finally { setBusy(null); }
   };
+  const log = useQuery(async () => unwrap(await supabase.rpc('chat_bot_status')) as { created_at: string; source: 'ia' | 'faq'; error: string | null }[], []);
   const c = q.data;
   if (!c) return q.error ? <Alert tone="danger">{q.error}</Alert> : <Spinner />;
   return (
@@ -278,13 +279,26 @@ function SettingsTab() {
           {c.enabled ? 'Désactiver le chatbot' : 'Activer le chatbot'}
         </Button>
       </Card>
-      <Card title="Assistant IA (Gemini)" description="Répond aux questions sur le fonctionnement du site.">
+      <Card title="Assistant IA (Gemini)" description="Répond aux questions sur le site et ses informations.">
         <p className="mb-3 text-sm">{c.ai_enabled ? 'Activé. Sans clé Gemini configurée, seules les réponses automatiques sont utilisées.' : 'Désactivé : seules les réponses automatiques sont utilisées.'}</p>
         <Button variant="secondary" loading={busy === 'ai_enabled'} onClick={() => void set('ai_enabled', !c.ai_enabled)}>
           {c.ai_enabled ? 'Désactiver l’IA' : 'Activer l’IA'}
         </Button>
-        <p className="mt-3 text-xs text-muted">L’assistant ne voit que le plan du site, les réponses automatiques et la conversation en cours : aucune donnée personnelle, et il ne peut rien modifier.
+        <p className="mt-3 text-xs text-muted">L’assistant consulte les données du site avec les droits de la personne qui lui écrit (ce qu’elle voit déjà sur le site), en lecture seule. Les identifiants Discord, e-mails et fichiers ne sont jamais transmis, ni les messageries privées.
           La clé se règle dans Supabase (Edge Functions → Secrets, nom GEMINI_API_KEY), jamais dans le site.</p>
+      </Card>
+      <Card title="Dernières réponses de l’assistant" description="Pour vérifier que l’IA répond bien (sinon, la raison s’affiche)." className="lg:col-span-2">
+        {(log.data ?? []).length === 0 ? <p className="text-sm text-muted">Aucune réponse pour le moment.</p> : (
+          <ul className="divide-y divide-border text-sm">
+            {(log.data ?? []).map((l, i) => (
+              <li key={i} className="flex flex-wrap items-center gap-2 py-2">
+                <span className="text-xs text-muted">{formatDateTime(l.created_at)}</span>
+                <Badge tone={l.source === 'ia' ? 'success' : 'neutral'}>{l.source === 'ia' ? 'IA' : 'Réponses automatiques'}</Badge>
+                {l.error && <span className="min-w-0 break-words text-xs text-danger">IA indisponible : {l.error}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
       </Card>
     </div>
   );

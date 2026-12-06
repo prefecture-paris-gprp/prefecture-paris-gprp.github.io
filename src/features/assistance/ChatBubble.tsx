@@ -11,7 +11,7 @@ import { MessageList } from './MessageList';
 
 const WELCOME: ChatMessage = {
   id: 'bienvenue', conversation_id: '', sender: 'bot', author_name: null, ask_feedback: false, feedback: null, created_at: new Date().toISOString(),
-  body: 'Bonjour ! Je suis l’assistant de la Préfecture. Posez votre question sur le site, je vous indique où aller. Si ma réponse ne vous aide pas, un conseiller peut prendre le relais.',
+  body: 'Bonjour ! Je suis l’assistant de la Préfecture. Posez votre question sur le site ou ses informations (entreprises, crises, vos contrats…). Si ma réponse ne vous aide pas, un conseiller peut prendre le relais.',
 };
 
 /** Bulle d'assistance en bas à droite de toutes les pages (retirée si l'administrateur désactive le chatbot). */
@@ -133,7 +133,7 @@ export function ChatBubble() {
                   empty={<>
                     <MessageList messages={[WELCOME]} mine="user" />
                     <p className="mt-3 rounded-lg bg-surface-2 px-3 py-2 text-[11px] text-muted">
-                      Ne communiquez pas d’informations personnelles à l’assistant automatique. Il ne voit pas vos données et ne peut rien modifier.
+                      L’assistant consulte uniquement ce que votre compte peut voir sur le site et ne peut rien modifier. Ne lui donnez jamais de mot de passe ni d’information personnelle réelle.
                     </p>
                   </>}
                   after={<>
