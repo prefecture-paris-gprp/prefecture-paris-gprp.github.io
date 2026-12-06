@@ -75,6 +75,8 @@ import { CitizenAppointmentsPage } from '@/features/citizen/CitizenAppointments'
 import { CitizenAdminPage } from '@/features/citizen/CitizenAdminPage';
 import { CitizenInboxPage } from '@/features/citizen/CitizenInboxPage';
 import { CitizenIdentitiesPage } from '@/features/citizen/CitizenIdentitiesPage';
+import { AssistancePage } from '@/features/assistance/AssistancePage';
+import { ChatBubble } from '@/features/assistance/ChatBubble';
 
 /** Après le retour de Discord, rouvre la page demandée (ex. rendez-vous citoyen). */
 function ReturnAfterLogin() {
@@ -94,6 +96,7 @@ export function AppRoutes() {
     <>
     <ReturnAfterLogin />
     <ViewAsBanner />
+    <ChatBubble />
     <Routes>
       <Route path="/connexion" element={<LoginPage />} />
       {/* Espace citoyen : public, hors session (la prise de rendez-vous demande une connexion Discord, sans validation). */}
@@ -129,6 +132,9 @@ export function AppRoutes() {
           <Route element={<RequirePermission check={{ any: ['crise.read', 'crise.manage'] }} />}>
             <Route path="crise" element={<CrisisPage />} />
             <Route path="crise/:id" element={<DispositifPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['chat.conseiller', 'chat.admin', 'admin.settings'] }} />}>
+            <Route path="assistance" element={<AssistancePage />} />
           </Route>
           <Route path="autorisations" element={<LicencesPage />} />
           <Route path="autorisations/:id" element={<LicencePage />} />

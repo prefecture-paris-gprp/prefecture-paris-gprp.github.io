@@ -15,7 +15,7 @@ export const PERMISSIONS = [
   'org.manage',
   'info.publish', 'info.companies',
   'reglement.manage',
-  'direction.read', 'tasks.manage', 'rh.recruit', 'rh.trainings', 'rh.evaluations', 'licences.manage', 'finance.controls', 'admin.backup', 'convoy.manage', 'admin.activity', 'citizens.publish', 'citizens.identities', 'crise.read', 'crise.manage', 'admin.view_as', 'citizens.requests',
+  'direction.read', 'tasks.manage', 'rh.recruit', 'rh.trainings', 'rh.evaluations', 'licences.manage', 'finance.controls', 'admin.backup', 'convoy.manage', 'admin.activity', 'citizens.publish', 'citizens.identities', 'crise.read', 'crise.manage', 'admin.view_as', 'citizens.requests', 'chat.conseiller', 'chat.admin',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
