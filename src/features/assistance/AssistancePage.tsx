@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Download, Headset, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, Download, Headset, Pencil, Plus, Send, Trash2 } from 'lucide-react';
 import { useAuth } from '@/auth/AuthProvider';
 import { supabase } from '@/lib/supabase';
 import { unwrap, useQuery } from '@/lib/useQuery';
@@ -33,17 +33,22 @@ export function AssistancePage() {
   const [tab, setTab] = useState<Tab>('encours');
   const selected = params.get('c');
   const select = (id: string | null) => setParams(id ? { c: id } : {}, { replace: true });
-  const tabs: [Tab, string][] = [['encours', 'En cours'], ['historique', 'Historique'],
-    ...(isAdmin ? [['faq', 'Réponses automatiques'], ['reglages', 'Réglages']] as [Tab, string][] : [])];
+  const tabs: [Tab, string, string][] = [['encours', 'En cours', 'En cours'], ['historique', 'Historique', 'Historique'],
+    ...(isAdmin ? [['faq', 'Réponses automatiques', 'Réponses'], ['reglages', 'Réglages', 'Réglages']] as [Tab, string, string][] : [])];
+  // Sur téléphone, une conversation ouverte occupe tout l'écran (en-tête, présence et onglets masqués).
+  const chatOpen = !!selected && (tab === 'encours' || tab === 'historique');
+  const desktopOnly = chatOpen ? 'hidden lg:block' : '';
 
   return (
-    <div className="space-y-6 pb-20">
-      <PageHeader eyebrow="Assistance" title="Espace chatbot" subtitle="Conversations transmises aux conseillers, transcriptions et réglages de la bulle d’assistance." />
-      {isAdvisor && <Availability />}
-      <div role="tablist" aria-label="Rubriques" className="flex flex-wrap gap-1 border-b border-border">
-        {tabs.map(([t, label]) => (
-          <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); select(null); }}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === t ? 'border-primary font-semibold text-primary' : 'border-transparent text-muted hover:text-ink'}`}>{label}</button>
+    <div className="space-y-4 sm:space-y-6">
+      <div className={desktopOnly}><PageHeader eyebrow="Assistance" title="Espace chatbot" subtitle="Conversations des conseillers, transcriptions et réglages de la bulle d’assistance." /></div>
+      {isAdvisor && <div className={desktopOnly}><Availability /></div>}
+      <div role="tablist" aria-label="Rubriques" className={`-mx-4 flex overflow-x-auto border-b border-border px-4 sm:mx-0 sm:px-0 ${desktopOnly}`}>
+        {tabs.map(([t, label, short]) => (
+          <button key={t} role="tab" aria-selected={tab === t} aria-label={label} onClick={() => { setTab(t); select(null); }}
+            className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm ${tab === t ? 'border-primary font-semibold text-primary' : 'border-transparent text-muted hover:text-ink'}`}>
+            <span className="sm:hidden">{short}</span><span className="hidden sm:inline">{label}</span>
+          </button>
         ))}
       </div>
       {(tab === 'encours' || tab === 'historique') && <Inbox closed={tab === 'historique'} selected={selected} onSelect={select} canReply={isAdvisor} />}
@@ -75,19 +80,18 @@ function Availability() {
   const online = (advisors.data ?? []).filter((a) => a.online);
   return (
     <Card padded>
-      <div className="flex flex-wrap items-center gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 font-medium">
-            <span className={`h-2.5 w-2.5 rounded-full ${state?.available ? 'bg-success' : 'bg-muted'}`} aria-hidden />
+            <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${state?.available ? 'bg-success' : 'bg-muted'}`} aria-hidden />
             {state?.available ? 'Vous êtes en ligne' : 'Vous êtes hors ligne'}
           </p>
-          <p className="text-sm text-muted">
-            {online.length ? `En ligne : ${online.map((a) => a.name).join(', ')}.` : 'Aucun conseiller en ligne : les personnes voient « Tous nos conseillers sont hors ligne ».'}
-          </p>
-          <p className="text-xs text-muted">Votre présence reste active tant que cette page est ouverte.
+          <p className="mt-0.5 text-sm text-muted">
+            {online.length ? `Conseillers en ligne : ${online.map((a) => a.name).join(', ')}.` : 'Aucun conseiller en ligne.'}
+            <span className="hidden sm:inline"> Votre présence reste active tant que cette page est ouverte.</span>
           </p>
         </div>
-        <Button variant={state?.available ? 'secondary' : 'primary'} loading={busy} onClick={() => void toggle()}>
+        <Button className="w-full sm:w-auto" variant={state?.available ? 'secondary' : 'primary'} loading={busy} onClick={() => void toggle()}>
           <Headset /> {state?.available ? 'Passer hors ligne' : 'Me mettre en ligne'}
         </Button>
       </div>
@@ -165,7 +169,7 @@ function ConversationPane({ id, onBack, canReply, onChange }: { id: string; onBa
     `transcription-${c.user_name.replace(/[^\p{L}\p{N}]+/gu, '-')}-${c.created_at.slice(0, 10)}.txt`);
 
   return (
-    <Card padded={false} className="flex min-h-[28rem] flex-col">
+    <Card padded={false} className="flex h-[calc(100dvh-7.5rem)] flex-col lg:h-auto lg:min-h-[28rem]">
       <div className="space-y-2 border-b border-border px-4 py-3">
         <div className="flex items-start gap-2">
           <button type="button" onClick={onBack} className="rounded-md p-1 hover:bg-surface-2 lg:hidden" aria-label="Retour à la liste"><ArrowLeft className="h-4 w-4" /></button>
@@ -175,13 +179,13 @@ function ConversationPane({ id, onBack, canReply, onChange }: { id: string; onBa
           </div>
           <Badge tone={STATUS_TONE[c.status]}>{c.status === 'conseiller' && c.assigned_name ? `Avec ${c.assigned_name}` : STATUS_LABEL[c.status]}</Badge>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {open && canReply && c.status !== 'conseiller' && <Button size="sm" loading={busy === 'take'} onClick={() => void act('take', () => supabase.rpc('chat_take', { p_conv: c.id }).then(unwrap))}>Prendre en charge</Button>}
-          <Button size="sm" variant="secondary" onClick={download}><Download /> Transcription</Button>
+        <div className="flex gap-2">
+          {open && canReply && c.status !== 'conseiller' && <Button size="sm" className="flex-1 sm:flex-none" loading={busy === 'take'} onClick={() => void act('take', () => supabase.rpc('chat_take', { p_conv: c.id }).then(unwrap))}>Prendre en charge</Button>}
+          <Button size="sm" variant="secondary" onClick={download} aria-label="Télécharger la transcription"><Download /> <span className="hidden sm:inline">Transcription</span></Button>
           {open && <Button size="sm" variant="danger" onClick={() => setConfirmClose(true)}>Terminer</Button>}
         </div>
       </div>
-      <div className="max-h-[60vh] flex-1 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4 lg:max-h-[60vh]">
         <MessageList messages={msgs} mine="staff" userName={c.user_name} />
       </div>
       {open && canReply && (
@@ -190,9 +194,10 @@ function ConversationPane({ id, onBack, canReply, onChange }: { id: string; onBa
           const body = draft.trim();
           if (body) void act('reply', async () => { unwrap(await supabase.rpc('chat_reply', { p_conv: c.id, p_body: body })); setDraft(''); });
         }}>
-          <TextArea label="Réponse" rows={2} value={draft} maxLength={4000} onChange={(e) => setDraft(e.target.value)}
+          <textarea aria-label="Réponse" rows={2} value={draft} maxLength={4000} onChange={(e) => setDraft(e.target.value)} placeholder="Votre réponse…"
+            className="field-input max-h-32 min-h-10 min-w-0 flex-1 resize-none py-2"
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
-          <Button type="submit" loading={busy === 'reply'} disabled={!draft.trim()}>Envoyer</Button>
+          <Button type="submit" aria-label="Envoyer" loading={busy === 'reply'} disabled={!draft.trim()}><Send /></Button>
         </form>
       )}
       <ConfirmDialog open={confirmClose} title="Terminer la conversation" confirmLabel="Terminer" tone="danger"
