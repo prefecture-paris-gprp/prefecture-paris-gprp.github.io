@@ -69,7 +69,8 @@ export function ChatBubble() {
     if (open && conv && unread) void supabase.rpc('chat_mark_read', { p_conv: conv.id }).then(() => undefined);
   }, [open, conv, unread]);
 
-  if (!config?.enabled) return null;
+  // Masquée dans l'Espace chatbot : les conseillers y répondent déjà (et elle couvrirait la zone de réponse).
+  if (!config?.enabled || location.pathname.startsWith('/assistance')) return null;
 
   const active = conv && conv.status !== 'clos' ? conv : null;
   const shown = conv ? messages : [];
