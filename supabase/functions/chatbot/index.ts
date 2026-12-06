@@ -74,7 +74,11 @@ async function consult(user: SupabaseClient, args: Record<string, unknown>): Pro
 }
 
 async function gemini(key: string, ctx: Context, user: SupabaseClient, me: Me | undefined): Promise<{ text: string | null; error: string | null; calls: number }> {
-  const model = Deno.env.get('GEMINI_MODEL') || 'gemini-2.5-flash';
+  const model = Deno.env.get('GEMINI_MODEL') || 'gemini-3.5-flash-lite';
+  // Gemini 2.5 : réflexion coupée (sinon elle consomme la limite). Modèles récents : réglage par défaut, limite large.
+  const generationConfig = model.startsWith('gemini-2.5')
+    ? { temperature: 0.2, maxOutputTokens: 1500, thinkingConfig: { thinkingBudget: 0 } }
+    : { temperature: 0.2, maxOutputTokens: 4096 };
   const contents: Content[] = ctx.messages.map((m) => ({ role: m.sender === 'user' ? 'user' : 'model', parts: [{ text: m.body.slice(0, 2000) }] }));
   let calls = 0;
   for (let round = 0; round < 6; round++) {
@@ -86,8 +90,7 @@ async function gemini(key: string, ctx: Context, user: SupabaseClient, me: Me | 
         systemInstruction: { parts: [{ text: systemPrompt(ctx.faq, me) }] },
         contents,
         tools: [TOOL],
-        // Sans « réflexion » : sinon elle consomme la limite et la réponse arrive vide.
-        generationConfig: { temperature: 0.2, maxOutputTokens: 1500, thinkingConfig: { thinkingBudget: 0 } },
+        generationConfig,
       }),
     });
     if (!res.ok) {
