@@ -27,6 +27,10 @@ export function ChatBubble() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const viewport = useVisualViewport(open);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  // Clavier ouvert ou fermé : on garde le dernier message visible.
+  useEffect(() => { const el = scrollRef.current; if (el) el.scrollTop = el.scrollHeight; }, [viewport?.height]);
 
   // Configuration (bulle affichée, conseiller en ligne) : au chargement puis chaque minute.
   useEffect(() => {
@@ -109,7 +113,8 @@ export function ChatBubble() {
   return (
     <>
       {open && (
-        <section role="dialog" aria-label="Assistance" className="fixed bottom-20 right-4 z-40 flex h-[min(34rem,calc(100dvh-7rem))] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl">
+        <section role="dialog" aria-label="Assistance" style={viewport ? { top: viewport.top, height: viewport.height } : undefined}
+          className="fixed inset-x-0 top-0 z-50 flex h-dvh flex-col overflow-hidden border-border bg-surface shadow-2xl sm:inset-x-auto sm:top-auto sm:bottom-20 sm:right-4 sm:z-40 sm:h-[min(34rem,calc(100dvh-7rem))] sm:w-[min(24rem,calc(100vw-2rem))] sm:rounded-2xl sm:border">
           <header className="flex items-start gap-3 border-b border-border bg-primary px-4 py-3 text-primary-ink">
             <Headset className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
             <div className="min-w-0 flex-1">
@@ -129,7 +134,7 @@ export function ChatBubble() {
             </div>
           ) : (
             <>
-              <div className="flex-1 overflow-y-auto p-3">
+              <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto p-3">
                 <MessageList messages={shown} mine="user" onNavigate={() => setOpen(false)}
                   empty={<>
                     <MessageList messages={[WELCOME]} mine="user" />
@@ -173,12 +178,30 @@ export function ChatBubble() {
           )}
         </section>
       )}
-      <button type="button" onClick={() => { setOpen((o) => !o); setTimeout(() => inputRef.current?.focus(), 50); }}
+      <button type="button" onClick={() => { setOpen((o) => !o); if (!isPhone()) setTimeout(() => inputRef.current?.focus(), 50); }}
         aria-label={open ? 'Fermer l’assistance' : 'Ouvrir l’assistance'} aria-expanded={open}
-        className="fixed bottom-4 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-ink shadow-lg fx-press hover:bg-primary/90 print:hidden">
+        className={`fixed bottom-4 right-4 z-40 h-14 w-14 ${open ? 'hidden sm:flex' : 'flex'} items-center justify-center rounded-full bg-primary text-primary-ink shadow-lg fx-press hover:bg-primary/90 print:hidden`}>
         {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
         {!open && unread && <span className="absolute right-0.5 top-0.5 h-3.5 w-3.5 rounded-full border-2 border-surface bg-danger" aria-label="Nouveau message" />}
       </button>
     </>
   );
+}
+
+const isPhone = () => typeof window !== 'undefined' && window.matchMedia?.('(max-width: 639px)').matches;
+
+/** Sur téléphone, la fenêtre suit la partie visible de l'écran : elle remonte au-dessus du clavier. */
+function useVisualViewport(active: boolean): { top: number; height: number } | null {
+  const [box, setBox] = useState<{ top: number; height: number } | null>(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!active || !vv) { setBox(null); return; }
+    const update = () => setBox(isPhone() ? { top: vv.offsetTop, height: vv.height } : null);
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    window.addEventListener('resize', update);
+    return () => { vv.removeEventListener('resize', update); vv.removeEventListener('scroll', update); window.removeEventListener('resize', update); };
+  }, [active]);
+  return box;
 }
