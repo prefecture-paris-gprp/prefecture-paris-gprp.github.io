@@ -105,7 +105,7 @@ function Inbox({ closed, selected, onSelect, canReply }: { closed: boolean; sele
   useEffect(() => { const t = window.setInterval(() => void reload(), closed ? 60000 : 8000); return () => window.clearInterval(t); }, [reload, closed]);
   const rows = list.data ?? [];
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
       <Card padded={false} className={selected ? 'hidden lg:block' : ''}>
         {list.loading && !list.data ? <Spinner /> : rows.length === 0
           ? <div className="p-4"><EmptyState title={closed ? 'Aucune transcription' : 'Aucune conversation en cours'} /></div>
@@ -277,7 +277,7 @@ function SettingsTab() {
   const c = q.data;
   if (!c) return q.error ? <Alert tone="danger">{q.error}</Alert> : <Spinner />;
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <Card title="Chatbot" description="La bulle en bas à droite de toutes les pages.">
         <p className="mb-3 text-sm">{c.enabled ? 'Le chatbot est activé : la bulle est visible sur toutes les pages.' : 'Le chatbot est désactivé : la bulle est retirée du site.'}</p>
         <Button variant={c.enabled ? 'danger' : 'primary'} loading={busy === 'enabled'} onClick={() => void set('enabled', !c.enabled)}>
