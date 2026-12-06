@@ -19,6 +19,12 @@ describe('buildPayload', () => {
     expect(p.allowed_mentions.users).toEqual([]);
     expect(p.content.startsWith('<@')).toBe(false);
   });
+  it('message groupé : chaque destinataire est mentionné, une seule fois', () => {
+    const p = buildPayload({ ...item, event_type: 'bulletin_paie', company_name: null, template: '{mention} Votre bulletin de paie {periode} est disponible.\\n{lien}',
+      payload: { periode: '2026-S49', mentions: ['500000000000000001', '500000000000000002', '500000000000000002', '@everyone'], keys: ['a', 'b'] } }, cfg);
+    expect(p.allowed_mentions.users).toEqual(['500000000000000001', '500000000000000002']);
+    expect(p.content.startsWith('<@500000000000000001> <@500000000000000002> Votre bulletin de paie 2026-S49 est disponible.')).toBe(true);
+  });
 });
 
 describe('sendToDiscord', () => {
