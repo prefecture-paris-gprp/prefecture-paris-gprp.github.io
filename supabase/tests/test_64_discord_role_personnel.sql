@@ -2,7 +2,9 @@
 update public.notification_events set enabled = true, mention_mode = 'destinataire', role_id = null where code = 'bulletin_paie';
 select private.emit_event('bulletin_paie', 'paie-t1', '{"periode":"2026-S49"}', '111111111111111111', null, '/mes-bulletins');
 select private.emit_event('bulletin_paie', 'paie-t2', '{"periode":"2026-S49"}', '222222222222222222', null, '/mes-bulletins');
-select tests.ok((select count(*) = 2 and bool_and(target = 'person') from public.discord_outbox where event_type = 'bulletin_paie'), 'destinataire : un message par agent');
+select tests.ok((select count(*) = 1 from public.discord_outbox where event_type = 'bulletin_paie'), 'destinataire : un seul message groupé');
+select tests.ok((select target = 'person' and payload -> 'mentions' = '["111111111111111111","222222222222222222"]'::jsonb from public.discord_outbox where event_type = 'bulletin_paie'),
+  'destinataire : chaque agent mentionné');
 delete from public.discord_outbox where event_type = 'bulletin_paie';
 update public.notification_events set mention_mode = 'role', role_id = '1387526745946587217' where code = 'bulletin_paie';
 select private.emit_event('bulletin_paie', 'paie-t' || i, '{"periode":"2026-S49"}', '1111111111111111' || i, null, '/mes-bulletins') from generate_series(10, 24) i;

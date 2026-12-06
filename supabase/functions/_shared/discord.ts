@@ -43,7 +43,11 @@ export function renderTemplate(template: string, vars: Record<string, string>): 
  *  aucune mention globale possible même si un modèle ou une donnée en contient. */
 export function buildPayload(item: OutboxItem, cfg: DiscordConfig): DiscordPayload {
   const mode = item.mention_mode ?? 'destinataire';
-  const users = mode === 'destinataire' && item.recipient_discord_id && SNOWFLAKE.test(item.recipient_discord_id) ? [item.recipient_discord_id] : [];
+  // Message groupé : chaque destinataire est mentionné (payload.mentions), sinon la personne concernée.
+  const grouped = Array.isArray(item.payload?.mentions) ? (item.payload.mentions as unknown[]).map(String).filter((u) => SNOWFLAKE.test(u)) : [];
+  const users = mode !== 'destinataire' ? []
+    : grouped.length ? [...new Set(grouped)].slice(0, 100)
+    : item.recipient_discord_id && SNOWFLAKE.test(item.recipient_discord_id) ? [item.recipient_discord_id] : [];
   const roleId = mode === 'role' ? item.role_id : mode === 'destinataire' && users.length === 0 ? item.mention_role_id : null;
   const roles = roleId && SNOWFLAKE.test(roleId) ? [roleId] : [];
   // Rôles mentionnés en plus (ex. Finances publiques sur une nouvelle demande de moyens).
