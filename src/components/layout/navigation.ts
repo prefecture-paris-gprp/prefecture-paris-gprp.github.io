@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  Eye, Map as MapIcon,
+  Eye, Map as MapIcon, Headset,
   Activity, AlertOctagon, RadioTower, Globe, IdCard, Inbox, Award, Siren, Banknote, BarChart3, Briefcase, ClipboardCheck, ClipboardList, FileCheck2, HardDriveDownload, SearchCheck, Trophy, BookOpen, Megaphone, PenLine, Database, Landmark, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FilePlus2, FileSpreadsheet, FileText, FileUp, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users, Truck } from 'lucide-react';
 import type { PermissionCheck } from '@/auth/permissions';
 
@@ -17,6 +17,7 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/direction', label: 'Tableau de direction', icon: BarChart3, check: { any: ['direction.read'] } },
     { to: '/taches', label: 'Tâches', icon: ClipboardList, approvedOnly: true, agentOnly: true },
     { to: '/notifications', label: 'Notifications', icon: Bell },
+    { to: '/assistance', label: 'Espace chatbot', icon: Headset, check: { any: ['chat.conseiller', 'chat.admin', 'admin.settings'] } },
     { to: '/informations', label: 'Informations', icon: Megaphone },
     { to: '/messagerie', label: 'Messagerie', icon: MessagesSquare, approvedOnly: true, agentOnly: true },
     { to: '/documents', label: 'Documents', icon: Library, check: { any: ['documents.read', 'documents.write'] } },
