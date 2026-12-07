@@ -58,7 +58,7 @@ export function DashboardPage() {
         {toReview.data != null && <Link to="/fiscalite/declarations" className="block h-full rounded-xl transition hover:-translate-y-0.5"><StatCard label="Déclarations à traiter" value={toReview.data} icon={<FileSpreadsheet />} /></Link>}
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <Card title="Dernières notifications" icon={<Bell />} actions={<Link to="/notifications" className="text-sm font-medium text-primary hover:underline">Tout voir</Link>}>
           {items.length === 0 ? <EmptyState title="Aucune notification" /> : (
             <ul className="-my-2 divide-y divide-border">{items.map((n) => (
@@ -71,7 +71,7 @@ export function DashboardPage() {
               </li>))}
             </ul>)}
         </Card>
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
           {(isStaff || can({ any: ['paie.read', 'paie.hours'] })) && <PresenceRanking />}
           {(approved || companies.length > 0) && <TodoCard tasksLink={approved} />}
           {companies.length > 0 && <MyCompaniesCard />}
