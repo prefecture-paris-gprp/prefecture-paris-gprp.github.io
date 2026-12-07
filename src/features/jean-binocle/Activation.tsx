@@ -8,21 +8,20 @@ import { useTyped } from './useTyped';
 
 type Step = 'boot' | 'ask' | 'glitch' | 'message' | 'denied';
 
-const BOOT = "> RÉCEPTION D'UN SIGNAL NON IDENTIFIÉ…\n> SOURCE : BUREAU 404 (?)\n> CHIFFREMENT : AMATEUR\n> UN AGENT DE LA PRÉFECTURE A DISPARU.\n> IDENTIFIANT DE L'AGENT DISPARU :";
+const BOOT = "> RÉCEPTION D'UN SIGNAL NON IDENTIFIÉ…\n> SOURCE : BUREAU 404 (?)\n> CHIFFREMENT : AMATEUR\n> UN AGENT DE LA PRÉFECTURE A DISPARU.\n> AGENT DISPARU : JEAN BINOCLE, STAGIAIRE AUX FINANCES PUBLIQUES.\n> CAPTER SON SIGNAL ?";
 
 export default function Activation({ uid, onClose }: { uid: string; onClose: (ok: boolean) => void }) {
   const [step, setStep] = useState<Step>('boot');
-  const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [shake, setShake] = useState(0);
   const [state, setState] = useState<JbState | null>(null);
   const [boot, bootDone, skipBoot] = useTyped(BOOT, 22, step === 'boot');
-  const input = useRef<HTMLInputElement>(null);
+  const confirmBtn = useRef<HTMLButtonElement>(null);
 
   useEffect(() => { play('glitch'); }, []);
   useEffect(() => { if (bootDone && step === 'boot') setStep('ask'); }, [bootDone, step]);
-  useEffect(() => { if (step === 'ask') input.current?.focus(); }, [step]);
+  useEffect(() => { if (step === 'ask') confirmBtn.current?.focus(); }, [step]);
   useEffect(() => {
     if (step !== 'glitch') return;
     play('glitch');
@@ -36,10 +35,10 @@ export default function Activation({ uid, onClose }: { uid: string; onClose: (ok
   }, [onClose]);
 
   const submit = async () => {
-    if (!code.trim() || busy) return;
+    if (busy) return;
     setBusy(true); setError(null);
     try {
-      const r = await jb.activate(code);
+      const r = await jb.activate('JEAN BINOCLE');
       if (r.ok && r.state) { setState(r.state); setStep('glitch'); }
       else { setError(r.message ?? 'IDENTIFIANT INCONNU.'); setShake((x) => x + 1); play('ko'); }
     } catch (e) {
@@ -76,12 +75,10 @@ export default function Activation({ uid, onClose }: { uid: string; onClose: (ok
             <pre className="whitespace-pre-wrap">{step === 'boot' ? boot : BOOT}</pre>
             {step === 'ask' && (
               <form className="mt-3" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-                <input ref={input} className="jb-term-input" value={code} onChange={(e) => setCode(e.target.value)} maxLength={60}
-                  autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-label="Identifiant de l'agent disparu" placeholder="_" />
                 {error && <p className="mt-2 text-[#ff6b81]">&gt; {error}</p>}
                 <div className="mt-4 flex justify-end">
-                  <button type="submit" disabled={busy || !code.trim()} className="rounded border border-[#1f6f4a] px-3 py-1.5 hover:bg-[#0c2a1a] disabled:opacity-40">
-                    {busy ? 'DÉCHIFFREMENT…' : 'TRANSMETTRE ↵'}
+                  <button ref={confirmBtn} type="submit" disabled={busy} className="rounded border border-[#1f6f4a] px-3 py-1.5 hover:bg-[#0c2a1a] disabled:opacity-40">
+                    {busy ? 'DÉCHIFFREMENT…' : 'CAPTER LE SIGNAL ↵'}
                   </button>
                 </div>
               </form>
