@@ -77,6 +77,7 @@ import { CitizenInboxPage } from '@/features/citizen/CitizenInboxPage';
 import { CitizenIdentitiesPage } from '@/features/citizen/CitizenIdentitiesPage';
 import { AssistancePage } from '@/features/assistance/AssistancePage';
 import { ChatBubble } from '@/features/assistance/ChatBubble';
+import { JeanBinocle } from '@/features/jean-binocle/JeanBinocle';
 
 /** Après le retour de Discord, rouvre la page demandée (ex. rendez-vous citoyen). */
 function ReturnAfterLogin() {
@@ -97,6 +98,7 @@ export function AppRoutes() {
     <ReturnAfterLogin />
     <ViewAsBanner />
     <ChatBubble />
+    <JeanBinocle />
     <Routes>
       <Route path="/connexion" element={<LoginPage />} />
       {/* Espace citoyen : public, hors session (la prise de rendez-vous demande une connexion Discord, sans validation). */}

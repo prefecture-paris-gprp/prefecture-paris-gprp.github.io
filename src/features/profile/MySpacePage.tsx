@@ -19,6 +19,7 @@ import { fullName } from '@/features/rh/AgentsPage';
 import { STATUS_LABEL } from '@/features/admin/AccountsPage';
 import { checkImageFile, squareThumbnail } from './image';
 import { HrRecords } from '@/features/rh/HrRecords';
+import { JbProfileBadge } from '@/features/jean-binocle/Badge';
 
 function PhotoCard() {
   const { session, userId, profile, refresh } = useAuth();
@@ -102,7 +103,7 @@ export function MySpacePage() {
             <p className="break-words text-xl font-semibold">{name}</p>
             <p className="text-sm text-muted">{[gradeName, serviceName].filter(Boolean).join(' · ') || 'Grade et service non attribués'}</p>
           </div>
-          {profile && <span className="pb-2 sm:ml-auto"><Badge tone={STATUS_LABEL[profile.status].tone}>{STATUS_LABEL[profile.status].label}</Badge></span>}
+          {profile && <span className="flex flex-wrap items-center gap-2 pb-2 sm:ml-auto"><JbProfileBadge /><Badge tone={STATUS_LABEL[profile.status].tone}>{STATUS_LABEL[profile.status].label}</Badge></span>}
         </div>
       </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
