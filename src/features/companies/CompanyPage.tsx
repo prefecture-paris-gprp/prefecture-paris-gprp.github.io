@@ -52,6 +52,8 @@ export function CompanyPage() {
   const collects = useQuery(async () => { try { return (await listOrders(null, id)).length; } catch { return 0; } }, [id]);
   const visibleTabs = TABS.filter((t) => (t !== 'acces' || staff || leaderNow) && (t !== 'collecte' || convoyStaff || (collects.data ?? 0) > 0 || tab === 'collecte'));
   const canBooks = isLeader || can({ any: ['companies.manage', 'finance.declarations'] });
+  const toast = useToast();
+  const [toggling, setToggling] = useState(false);
 
   return (
     <AsyncView state={q}>{(data) => !data.company ? (
@@ -62,7 +64,24 @@ export function CompanyPage() {
           <span className="font-mono">{data.company.code}</span> · {data.company.activity ?? 'Activité non renseignée'}
           {!data.company.active && <> · <Badge>Inactive</Badge></>}
           {data.company.convoyeur && <> · <Badge tone="info">Convoyeur de fonds</Badge>{(isLeader || convoyStaff) && <> <Link className="text-primary hover:underline" to={`/convoyage/${data.company.id}`}>Espace convoyage</Link></>}</>}
-        </>} />
+        </>} actions={staff && (
+          <Button size="sm" variant={data.company.active ? 'secondary' : 'primary'} onClick={() => setToggling(true)}>
+            {data.company.active ? 'Désactiver l’entreprise' : 'Réactiver l’entreprise'}
+          </Button>)} />
+        {toggling && <ConfirmDialog open reason="required" tone={data.company.active ? 'danger' : 'primary'}
+          title={data.company.active ? 'Désactiver l’entreprise' : 'Réactiver l’entreprise'}
+          confirmLabel={data.company.active ? 'Désactiver' : 'Réactiver'}
+          message={data.company.active
+            ? <>« {data.company.name} » passera en inactive : elle sera masquée de la liste des entreprises (visible avec « Afficher les inactives ») et ne pourra plus être choisie pour un nouveau dirigeant. Ses déclarations, bulletins et son historique sont conservés.</>
+            : <>« {data.company.name} » redeviendra active et réapparaîtra dans la liste des entreprises.</>}
+          onClose={() => setToggling(false)}
+          onConfirm={async (reason) => {
+            const c = data.company!;
+            unwrap(await supabase.rpc('company_update', { p_company: c.id, p_name: c.name, p_activity: c.activity, p_aliases: c.aliases,
+              p_exemption_mode: c.exemption_mode, p_activity_start: c.activity_start_period, p_active: !c.active, p_reason: reason }));
+            toast('success', c.active ? 'Entreprise désactivée' : 'Entreprise réactivée');
+            await q.reload();
+          }} />}
         <div role="tablist" aria-label="Rubriques" className="mb-4 flex flex-wrap gap-1 border-b border-border">
           {visibleTabs.map((t) => (
             <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
