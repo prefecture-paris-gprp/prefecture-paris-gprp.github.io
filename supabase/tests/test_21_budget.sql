@@ -103,6 +103,14 @@ select tests.ok((select count(*) from public.budget_movements where kind = 'sala
 select tests.ok((select count(*) from public.budget_envelope_movements m join public.budget_envelopes e on e.id = m.envelope_id
   where m.kind = 'salaires' and m.amount < 0 and e.kind = 'salaires' and e.account_id = (select pref from k)) = 1, 'enveloppe Salaires de la Préfecture débitée');
 select tests.ok((select data -> 'lines' -> 0 ->> 'nom' = 'Pierre LALLEMENT' and data ->> 'period' = '2026-S47' from public.budget_documents where kind = 'etat_paye'), 'état de paye à produire');
+select tests.ok((select ref = 'PY-2026S47-01' from public.budget_documents where kind = 'etat_paye'), 'état de paye : numéro séquentiel de la semaine');
+update public.budget_accounts set discord_role_id = '1300000000000000077' where id = (select pref from k);
+set role service_role;
+select public.budget_document_result(id, 'pref/' || ref || '.png', null) from public.budget_documents where kind = 'etat_paye';
+reset role;
+select tests.ok((select payload -> 'mentions' = '["100000000000000099"]'::jsonb and mention_role_id is null and payload -> 'attachment' ->> 'path' like '%.png'
+  from public.discord_outbox where event_type = 'budget_etat_paye'), 'Discord : état de paye qui mentionne les agents payés, sans rôle');
+select tests.ok((select mention_mode = 'destinataire' from public.notification_events where code = 'budget_etat_paye'), 'état de paye : mode « personne concernée »');
 select tests.login((select gend from u));
 select tests.ok((select count(*) from public.budget_movements) = 0, 'registre des autres comptes invisible pour un service');
 select tests.logout();
