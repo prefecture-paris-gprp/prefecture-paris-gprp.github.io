@@ -37,7 +37,7 @@ export function TaxOverview({ companyId, employees }: { companyId: string; emplo
         </div>
         {!o.declared && <Alert tone="warning" title="Déclaration à déposer">La déclaration de la {formatPeriod(o.period).toLowerCase()} doit être déposée avant
           le {formatDateTime(o.deadline)} ({deadlineLabel(o.rules.delaiJours)}). Après cette échéance, une majoration de {o.rules.majoration} % s’applique automatiquement.</Alert>}
-        {o.exemption && <Alert tone="success" title={`Exonération de démarrage : semaine ${o.exemption.rang} sur ${o.exemption.sur}`}>
+        {o.exemption && <Alert tone="success" title={`Exonération : semaine ${o.exemption.rang} sur ${o.exemption.sur}`}>
           Réduction de {Math.round(o.exemption.exoIS * f * 10) / 10} % sur l’impôt et de {Math.round(o.exemption.exoCot * f * 10) / 10} % sur les cotisations
           cette semaine{o.exemption.degressif ? ' (dégressive)' : ''}, jusqu’à la {formatPeriod(o.exemption.fin).toLowerCase()}.</Alert>}
         <Card title="Comment votre entreprise est imposée" icon={<Calculator />}>
@@ -45,7 +45,7 @@ export function TaxOverview({ companyId, employees }: { companyId: string; emplo
             <li><strong>Bénéfice net</strong> = chiffre d’affaires − charges − salaires versés. C’est lui qui est imposé, pas le chiffre d’affaires.</li>
             <li><strong>Impôt</strong> : barème progressif ci-dessous appliqué au bénéfice net (chaque taux ne porte que sur la part comprise dans sa tranche).</li>
             <li><strong>Cotisations</strong> : barème appliqué {o.rules.baremeCotBase === 'masse' ? 'à la masse salariale' : 'au salaire de chaque salarié'}.</li>
-            <li>Exonération de démarrage éventuelle, puis majoration de {o.rules.majoration} % en cas de dépôt tardif.</li>
+            <li>Exonération éventuelle (démarrage ou décision de la Préfecture), puis majoration de {o.rules.majoration} % en cas de dépôt tardif.</li>
           </ol>
         </Card>
         <div className="grid gap-6 lg:grid-cols-2">
