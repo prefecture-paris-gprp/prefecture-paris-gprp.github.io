@@ -21,6 +21,7 @@ import { DeclarationForm } from '@/features/fiscal/DeclarationForm';
 import { DeclarationSummary } from '@/features/fiscal/DeclarationDetail';
 import { FinancesTab } from './FinancesTab';
 import { TaxOverview } from './TaxOverview';
+import { ExemptionsCard } from './Exemptions';
 import { CompanyControlsTab } from '@/features/mgmt/FinanceExtraPages';
 import { CompanyCollectTab } from '@/features/convoy/CompanyCollectTab';
 import { AvisModal, LatestAvis } from './AvisView';
@@ -90,7 +91,7 @@ export function CompanyPage() {
             </button>))}
         </div>
         {tab === 'synthese' && <Overview data={data} />}
-        {tab === 'imposition' && <TaxOverview companyId={data.company.id} employees={data.employees} />}
+        {tab === 'imposition' && <div className="space-y-6"><TaxOverview companyId={data.company.id} employees={data.employees} /><ExemptionsCard companyId={data.company.id} /></div>}
         {tab === 'declarations' && <DeclarationsTab data={data} reload={q.reload} />}
         {tab === 'bulletins' && <AssessmentsTab data={data} reload={q.reload} />}
         {tab === 'salaries' && <EmployeesTab data={data} reload={q.reload} />}
