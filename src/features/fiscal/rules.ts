@@ -6,6 +6,7 @@ export interface TaxParams {
   delaiJours: number; delaiPaiementJours?: number;
   exoActive: boolean; exoIS: number; exoCot: number; exoPeriodes: number; exoDegressif: boolean;
   debutSuivi?: string; rappelEcheance?: { actif: boolean; heuresAvant?: number; heure?: number };
+  relanceRetard?: { actif: boolean; joursApres?: number }; miseEnDemeure?: { actif: boolean }; delaiMiseEnDemeureJours?: number;
   [k: string]: unknown;
 }
 export interface RuleVersion { id: string; version: number; params: TaxParams; reason: string; source: string; created_at: string; created_by: string | null }
@@ -40,6 +41,10 @@ export function validateParams(p: TaxParams): string[] {
   if (p.debutSuivi && !/^\d{4}-S\d{2}$/.test(p.debutSuivi)) e.push('Début du suivi : format AAAA-Snn.');
   const avant = p.rappelEcheance?.heuresAvant ?? 2;
   if (p.rappelEcheance && (!Number.isInteger(avant) || avant < 1 || avant > 48)) e.push('Rappel : entre 1 et 48 heures avant l’échéance.');
+  const apres = p.relanceRetard?.joursApres ?? 4;
+  if (p.relanceRetard && (!Number.isInteger(apres) || apres < 1 || apres > 6)) e.push('Relance : entre 1 et 6 jours après la date limite.');
+  const md = p.delaiMiseEnDemeureJours ?? 3;
+  if (!Number.isInteger(md) || md < 1 || md > 30) e.push('Mise en demeure : délai de régularisation entre 1 et 30 jours.');
   return e;
 }
 

@@ -3,7 +3,7 @@ delete from public.tax_rule_versions; -- règles propres au test
 insert into public.tax_rule_versions(version, params, reason, source) values (1,
   '{"baremeIS":[{"taux":0,"jusqua":null,"libelle":""}],"baremeCot":[{"taux":0,"jusqua":null,"libelle":""}],"baremeCotBase":"individuel",
     "majoration":10,"delaiJours":2,"exoActive":false,"exoIS":85,"exoCot":35,"exoPeriodes":3,"exoDegressif":true,"debutSuivi":"2026-S42",
-    "rappelEcheance":{"actif":true,"heure":18}}', 'test', 'import');
+    "rappelEcheance":{"actif":true,"heure":18},"relanceRetard":{"actif":false},"miseEnDemeure":{"actif":false}}', 'test', 'import');
 create temp table u as select tests.create_user('Admin', '100000000000000001') as admin, tests.create_user('Patron', '500000000000000001') as pa;
 grant select on u to authenticated;
 select tests.approve((select admin from u), array['companies.manage', 'companies.sanctions']);

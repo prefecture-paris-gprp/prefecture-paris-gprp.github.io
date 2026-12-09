@@ -62,3 +62,14 @@ describe('avis de retard', () => {
     if (process.env.RETARD_OUT) writeFileSync(process.env.RETARD_OUT, png);
   });
 });
+
+describe('relance et mise en demeure', () => {
+  it('relance puis mise en demeure', async () => {
+    const { rappelSvg, SAMPLE_RELANCE, SAMPLE_DEMEURE } = await import('./avisDoc');
+    const r = rappelSvg(SAMPLE_RELANCE);
+    expect(r).toContain('RELANCE'); expect(r).toContain('mise en demeure vous sera adressée'); expect(r).not.toContain('MISE EN DEMEURE');
+    const d = rappelSvg(SAMPLE_DEMEURE);
+    expect(d).toContain('MISE EN DEMEURE'); expect(d).toContain('taxation d’office'); expect(d).toContain('40 %'); expect(d).toContain('Semaines non déposées'); expect(d).toContain('Semaine 48, Semaine 49');
+    expect(rappelSvg({ ...SAMPLE_DEMEURE, officePct: null, regularisationAt: null })).toContain('sans délai');
+  });
+});
