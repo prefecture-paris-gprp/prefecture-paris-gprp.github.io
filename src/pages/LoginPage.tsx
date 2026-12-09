@@ -63,6 +63,11 @@ export function LoginPage() {
               <strong className="text-ink">Dirigeants d’entreprise :</strong> connectez-vous ici avec le compte Discord déclaré auprès des Finances
               publiques. Vous accédez directement à l’espace de votre entreprise (salariés, salaires, déclarations, imposition).
             </p>
+            <p className="rounded-lg bg-surface-2 p-3 text-xs leading-relaxed text-muted">
+              <strong className="text-ink">Responsables de services publics :</strong> connectez-vous ici avec votre compte Discord et choisissez
+              « Service public » dans votre demande d’accès. Une fois approuvé, vous accédez à l’espace de votre service (budget, enveloppes,
+              demandes de moyens, gestion de crise ORSEC / NOVI).
+            </p>
             <Link to="/citoyens" className="flex items-center gap-3 rounded-lg border border-border bg-surface p-3 text-sm hover:border-primary/50">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary"><Landmark className="h-4 w-4" /></span>
               <span className="min-w-0 flex-1"><span className="block font-medium">Espace citoyen</span><span className="block text-xs text-muted">Informations, arrêtés en vigueur, rendez-vous — sans compte agent</span></span>
