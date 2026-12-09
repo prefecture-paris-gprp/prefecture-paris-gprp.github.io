@@ -167,19 +167,25 @@ function SettingsModal({ s, onWebhook, onClose, onDone }: { s: AccountSummary; o
 function WebhookModal({ s, onClose, onDone }: { s: AccountSummary; onClose: () => void; onDone: () => Promise<void> }) {
   const toast = useToast();
   const [url, setUrl] = useState('');
+  const [exclusive, setExclusive] = useState(!!s.webhookExclusive);
   const ok = /^https:\/\/(ptb\.|canary\.)?(discord|discordapp)\.com\/api\/webhooks\/[0-9]{5,25}\/[A-Za-z0-9_-]{20,200}$/.test(url.trim());
-  const save = async (value: string) => {
-    try { unwrap(await supabase.rpc('budget_account_set_webhook', { p_id: s.id, p_url: value })); toast('success', value ? 'Webhook enregistré' : 'Webhook retiré'); await onDone(); }
-    catch (e) { toast('danger', errorMessage(e)); }
+  const save = async (value: string | null) => {
+    try {
+      unwrap(await supabase.rpc('budget_account_set_webhook', { p_id: s.id, p_url: value, p_exclusive: exclusive }));
+      toast('success', value === '' ? 'Webhook retiré' : 'Webhook enregistré'); await onDone();
+    } catch (e) { toast('danger', errorMessage(e)); }
   };
+  const canSave = url.trim() ? ok : s.hasWebhook && exclusive !== !!s.webhookExclusive;
   return (
     <Modal open title={`Webhook Discord — ${s.name}`} onClose={onClose} footer={<>
       {s.hasWebhook && <Button variant="ghost" onClick={() => void save('')}>Retirer le webhook</Button>}
       <Button variant="secondary" onClick={onClose}>Annuler</Button>
-      <Button disabled={!ok} onClick={() => void save(url.trim())}>Enregistrer</Button></>}>
+      <Button disabled={!canSave} onClick={() => void save(url.trim() || null)}>Enregistrer</Button></>}>
       <p className="text-sm">Les notifications destinées à ce service (décisions, précisions, fonds reçus{s.kind === 'prefecture' ? ', états de paye' : ''}) partent dans ce salon. Sans webhook propre, c’est le webhook de l’événement (Administration → Notifications Discord) qui est utilisé.</p>
       <TextField label="URL du webhook" type="password" autoComplete="off" value={url} onChange={(e) => setUrl(e.target.value)}
         placeholder={s.hasWebhook ? 'Webhook enregistré — saisir une nouvelle URL pour le remplacer' : 'https://discord.com/api/webhooks/…'} error={url && !ok ? 'Adresse de webhook Discord attendue' : null} />
+      <label className="mt-3 flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={exclusive} onChange={(e) => setExclusive(e.target.checked)} />
+        <span><strong>Uniquement ce salon</strong> : les demandes de moyens, réponses, prévisions et demandes de crise de ce service partent aussi ici, et plus dans le salon des Finances.</span></label>
     </Modal>
   );
 }

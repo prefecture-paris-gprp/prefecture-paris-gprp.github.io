@@ -8,7 +8,7 @@ export interface EnvelopeMovement { id: string; envelope_id: string; account_id:
   request_id: string | null; created_by_name: string | null; created_at: string }
 export interface EnvelopesAccount { id: string; name: string; kind: 'prefecture' | 'service'; active: boolean; total: number; envelopes: Envelope[] }
 export interface AccountSummary {
-  id: string; code: string; name: string; kind: 'prefecture' | 'service'; active: boolean; discordRoleId: string | null; hasWebhook: boolean;
+  id: string; code: string; name: string; kind: 'prefecture' | 'service'; active: boolean; discordRoleId: string | null; hasWebhook: boolean; webhookExclusive?: boolean;
   total: number; unallocated: number; envelopes: Envelope[]; pendingRequests: number;
   members: { id: string; name: string; discordId: string; role: 'responsable' | 'membre'; since: string }[] | null;
 }
