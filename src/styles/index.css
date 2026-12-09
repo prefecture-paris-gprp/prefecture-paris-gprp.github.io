@@ -151,3 +151,21 @@ details[open] > :not(summary) { animation: fx-rise .25s ease-out backwards; }
   details[open] > :not(summary), .fx-badge, .fx-ping::after { animation: none !important; }
   .fx-press:active:not(:disabled), .fx-lift:hover, .fx-nav:hover svg { transform: none !important; }
 }
+
+/* Galerie : fondu enchaîné, zoom lent (Ken Burns), apparition en cascade. Discret. */
+@keyframes gx-kenburns { from { transform: scale(1.02) translate(0, 0); } to { transform: scale(1.12) translate(-1.5%, -1%); } }
+@keyframes gx-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
+@keyframes gx-zoom { from { opacity: 0; transform: scale(.96); } }
+.gx-slide { position: absolute; inset: 0; opacity: 0; transition: opacity 1.4s ease; }
+.gx-slide[data-on='true'] { opacity: 1; }
+.gx-slide img { width: 100%; height: 100%; object-fit: cover; transform-origin: 60% 40%; }
+.gx-slide[data-on='true'] img { animation: gx-kenburns 9s ease-out forwards; }
+.gx-tile { animation: gx-in .5s cubic-bezier(.2, .8, .2, 1) both; }
+.gx-tile img { transition: transform .6s cubic-bezier(.2, .8, .2, 1), filter .4s ease; }
+@media (hover: hover) { .gx-tile:hover img { transform: scale(1.04); filter: saturate(1.08); } }
+.gx-lightbox img { animation: gx-zoom .28s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .gx-slide { transition: none; }
+  .gx-slide[data-on='true'] img, .gx-tile, .gx-lightbox img { animation: none !important; }
+  .gx-tile:hover img { transform: none !important; }
+}

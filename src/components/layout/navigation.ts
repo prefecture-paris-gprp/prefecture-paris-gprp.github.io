@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
-  Eye, Map as MapIcon, Headset,
+  Eye, Map as MapIcon, Headset, Images,
   Activity, AlertOctagon, RadioTower, Globe, IdCard, Inbox, Award, Siren, Banknote, BarChart3, Briefcase, ClipboardCheck, ClipboardList, FileCheck2, HardDriveDownload, SearchCheck, Trophy, BookOpen, Megaphone, PenLine, Database, Landmark, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FilePlus2, FileSpreadsheet, FileText, FileUp, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users, Truck } from 'lucide-react';
 import type { PermissionCheck } from '@/auth/permissions';
 
@@ -78,6 +78,7 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/admin/referentiels', label: 'Grades et services', icon: Network, check: { any: ['admin.settings'] } },
     { to: '/admin/import', label: 'Import de la sauvegarde', icon: Database, check: { any: ['admin.settings'] } },
     { to: '/admin/signatures', label: 'Signatures et cartes', icon: PenLine, check: { any: ['admin.settings'] } },
+    { to: '/admin/galerie', label: 'Galerie d’images', icon: Images, check: { any: ['gallery.manage', 'admin.settings'] } },
     { to: '/admin/cartes', label: 'Cartes opérationnelles', icon: MapIcon, check: { any: ['admin.settings', 'crise.manage'] } },
     { to: '/admin/apercu', label: 'Voir le site en tant que…', icon: Eye, check: { any: ['admin.view_as'] } },
     { to: '/admin/notifications', label: 'Notifications Discord', icon: Bell, check: { any: ['discord.manage'] } },
