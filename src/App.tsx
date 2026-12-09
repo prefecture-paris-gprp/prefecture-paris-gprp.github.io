@@ -38,6 +38,8 @@ import { ConvoyAdminPage } from '@/features/convoy/ConvoyAdminPage';
 import { DeclarationsPage } from '@/features/fiscal/DeclarationsPage';
 import { DeclarationAlertsPage } from '@/features/fiscal/DeclarationAlerts';
 import { DeclarationTrackingPage } from '@/features/fiscal/DeclarationTrackingPage';
+import { GalleryPage } from '@/features/gallery/Gallery';
+import { GalleryAdminPage } from '@/features/gallery/GalleryAdminPage';
 import { TaxRulesEditorPage, TaxRulesPage } from '@/features/fiscal/TaxRulesPage';
 import { AgentsPage } from '@/features/rh/AgentsPage';
 import { AgentDetailPage } from '@/features/rh/AgentDetailPage';
@@ -118,6 +120,7 @@ export function AppRoutes() {
         <Route element={<AppShell />}>
           <Route index element={<DashboardPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="galerie" element={<GalleryPage />} />
           <Route path="notifications/reglages" element={<NotificationPreferencesPage />} />
           {/* Espace entreprise : dirigeant (même en attente côté Préfecture) ou agent habilité ; la RLS tranche. */}
           <Route path="entreprise/:id" element={<CompanyPage />} />
@@ -243,6 +246,9 @@ export function AppRoutes() {
           <Route element={<RequirePermission check={{ any: ['discord.manage'] }} />}>
             <Route path="admin/discord" element={<DiscordOutboxPage />} />
             <Route path="admin/notifications" element={<NotificationSettingsPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['gallery.manage', 'admin.settings'] }} />}>
+            <Route path="admin/galerie" element={<GalleryAdminPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['audit.read'] }} />}>
             <Route path="admin/audit" element={<AuditPage />} />

@@ -1,3 +1,4 @@
+import { GalleryBanner } from '@/features/gallery/Gallery';
 import { TodoCard } from '@/features/mgmt/TasksPage';
 import { PresenceRanking } from './PresenceRanking';
 import { frDate } from '@shared/dates.ts';
@@ -49,6 +50,8 @@ export function DashboardPage() {
           <p className="text-sm text-muted">{[gradeName, serviceName].filter(Boolean).join(' · ') || (approved ? 'Grade non attribué' : budgetAccounts.length > 0 && companies.length === 0 ? 'Service public' : 'Espace entreprise')}</p>
         </div>
       </section>
+
+      <GalleryBanner />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Link to="/notifications" className="block h-full rounded-xl transition hover:-translate-y-0.5"><StatCard label="Notifications non lues" value={unread} icon={<Bell />} /></Link>

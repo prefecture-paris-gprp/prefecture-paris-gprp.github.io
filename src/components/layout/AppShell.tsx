@@ -1,10 +1,11 @@
+import { SidebarGallery } from '@/features/gallery/Gallery';
 import { AnnouncementPopup } from '@/features/info/AnnouncementPopup';
 import { GyroBanner } from '@/features/security/GyroBanner';
 import { usePresence } from './usePresence';
 import { useActiveCrisisCount, useMyCrises } from './useMyCrises';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { BookOpen, Bell, Siren, Building2, Landmark, ChevronDown, LogOut, Menu, Moon, Sun, Truck, UserRound, X } from 'lucide-react';
+import { BookOpen, Images, Bell, Siren, Building2, Landmark, ChevronDown, LogOut, Menu, Moon, Sun, Truck, UserRound, X } from 'lucide-react';
 import { useAuth } from '@/auth/AuthProvider';
 import { NAVIGATION } from './navigation';
 import { GlobalSearch, type SearchPage } from '@/components/search/GlobalSearch';
@@ -110,6 +111,7 @@ export function AppShell() {
     ...crises.map((c) => ({ to: `/crise/${c.dispositif_id}/service/${c.account_id}`, label: `${c.type} actif — ${c.name}`, group: 'Gestion de crise', icon: Siren })),
     ...(budgetAccounts.length > 0 || can({ any: ['budget.read', 'budget.manage', 'budget.decide'] })
       ? [{ to: '/budget/manuel', label: 'Manuel des services publics', group: 'Aide', icon: BookOpen }] : []),
+    { to: '/galerie', label: 'Galerie', group: 'Pages', icon: Images },
     { to: '/citoyens', label: 'Espace citoyen (public)', group: 'Citoyens', icon: Landmark },
     { to: '/citoyens/arretes', label: 'Arrêtés en vigueur', group: 'Citoyens', icon: Landmark },
   ];
@@ -176,6 +178,7 @@ export function AppShell() {
           </div>
         )}
       </nav>
+      <SidebarGallery />
       <p className="border-t border-white/10 px-5 py-3 text-[11px] leading-snug text-sidebar-muted">Outil interne au jeu de rôle — sans valeur juridique réelle.</p>
     </div>
   );
