@@ -37,6 +37,7 @@ import { ConvoyPage } from '@/features/convoy/ConvoyPage';
 import { ConvoyAdminPage } from '@/features/convoy/ConvoyAdminPage';
 import { DeclarationsPage } from '@/features/fiscal/DeclarationsPage';
 import { DeclarationAlertsPage } from '@/features/fiscal/DeclarationAlerts';
+import { DeclarationTrackingPage } from '@/features/fiscal/DeclarationTrackingPage';
 import { TaxRulesEditorPage, TaxRulesPage } from '@/features/fiscal/TaxRulesPage';
 import { AgentsPage } from '@/features/rh/AgentsPage';
 import { AgentDetailPage } from '@/features/rh/AgentDetailPage';
@@ -204,6 +205,7 @@ export function AppRoutes() {
           <Route element={<RequirePermission check={{ any: ['finance.read', 'finance.declarations'] }} />}>
             <Route path="fiscalite/declarations" element={<DeclarationsPage />} />
             <Route path="fiscalite/declarations/:id" element={<DeclarationsPage />} />
+            <Route path="fiscalite/suivi" element={<DeclarationTrackingPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['finance.read', 'finance.declarations', 'finance.rules'] }} />}>
             <Route path="fiscalite/alertes" element={<DeclarationAlertsPage />} />
