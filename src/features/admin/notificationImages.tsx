@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { avisSvg, rappelSvg, SAMPLE_AVIS, SAMPLE_RAPPEL, SAMPLE_RETARD } from '@shared/avisDoc.ts';
+import { avisSvg, rappelSvg, SAMPLE_AVIS, SAMPLE_DEMEURE, SAMPLE_RAPPEL, SAMPLE_RELANCE, SAMPLE_RETARD } from '@shared/avisDoc.ts';
 import { docSvg, SAMPLE_DOCS } from '@shared/budgetDocs.ts';
 import { controleSvg, SAMPLE_CONTROLES } from '@shared/controleDoc.ts';
 
@@ -10,6 +10,8 @@ export const NOTIFICATION_IMAGES: Record<string, NotificationImage> = {
   bulletin_emis: { title: 'Avis d’imposition', when: 'Tampon « À PAYER », montants et détail par employé (hauteur selon le nombre d’employés). Dans l’espace entreprise, il passe à « PAYÉ » une fois réglé.', svg: () => avisSvg(SAMPLE_AVIS) },
   rappel_echeance: { title: 'Rappel de déclaration', when: 'Tampon « À DÉCLARER », envoyé 2 h avant l’échéance (réglable dans les règles fiscales).', svg: () => rappelSvg(SAMPLE_RAPPEL) },
   declaration_manquante: { title: 'Déclaration en retard', when: 'Tampon « MAJORATION » : déclaration non déposée à la date limite, la majoration automatique s’applique.', svg: () => rappelSvg(SAMPLE_RETARD) },
+  relance_retard: { title: 'Relance de déclaration', when: 'Tampon « RELANCE » : toujours aucun dépôt 4 jours après la date limite (réglable dans les règles fiscales).', svg: () => rappelSvg(SAMPLE_RELANCE) },
+  mise_en_demeure: { title: 'Mise en demeure', when: 'Tampon « MISE EN DEMEURE » : semaine toujours non déposée à la date limite de la déclaration suivante, avec le délai de régularisation et la taxation d’office.', svg: () => rappelSvg(SAMPLE_DEMEURE) },
   controle_ouvert: { title: 'Avis de contrôle fiscal', when: 'Tampon « CONTRÔLE », envoyé à l’ouverture si « Notifier l’entreprise » est coché.', svg: () => controleSvg(SAMPLE_CONTROLES.ouverture) },
   controle_convocation: { title: 'Convocation', when: 'Tampon « CONVOCATION » avec la date, l’heure et le lieu du rendez-vous.', svg: () => controleSvg(SAMPLE_CONTROLES.convocation) },
   controle_clos: { title: 'Conclusion du contrôle', when: 'Tampon « CONFORME », « REDRESSEMENT » (avec le montant) ou « SANCTION », et le rapport de contrôle.', svg: () => controleSvg(SAMPLE_CONTROLES.cloture) },

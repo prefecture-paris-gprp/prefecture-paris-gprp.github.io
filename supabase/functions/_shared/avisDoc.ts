@@ -132,8 +132,13 @@ export const SAMPLE_AVIS: AvisDoc = {
 export interface RappelDoc {
   ref: string; company: string; period: string; deadline: string; issuedAt: string; majorationPct: number;
   lastPeriod: string | null; delaiJours: number | null;
-  /** 'retard' : déclaration non déposée à l'échéance, la majoration automatique s'applique. */
-  kind?: 'rappel' | 'retard';
+  /** 'retard' : déclaration non déposée à l'échéance, la majoration automatique s'applique.
+   *  'relance' : toujours rien quelques jours après ; 'mise_en_demeure' : toujours rien à l'échéance suivante. */
+  kind?: 'rappel' | 'retard' | 'relance' | 'mise_en_demeure';
+  /** Mise en demeure : délai et date limite de régularisation, majoration de taxation d'office. */
+  regularisationJours?: number; regularisationAt?: string | null; officePct?: number | null;
+  /** Semaines encore non déposées (la semaine en cause et, le cas échéant, la suivante). */
+  missing?: string[];
 }
 
 const dateTime = (iso: string) => {
@@ -144,6 +149,7 @@ const dateTime = (iso: string) => {
 
 export function rappelSvg(r: RappelDoc): string {
   if (r.kind === 'retard') return retardSvg(r);
+  if (r.kind === 'relance' || r.kind === 'mise_en_demeure') return overdueSvg(r);
   const W = 1000, M = 64, inner = W - 2 * M;
   const end = new Date(new Date(r.deadline).getTime() - 60_000).toISOString();
   const { els, y: y0 } = header(W, { embleme: 'GRAND PARIS', entete: 'PRÉFECTURE DE POLICE · IMPÔTS ET COTISATIONS' }, 'RAPPEL DE DÉCLARATION', r.ref,
@@ -237,9 +243,79 @@ function retardSvg(r: RappelDoc): string {
   return frame(W, y + 66, els);
 }
 
+// Relance (quelques jours après la date limite) et mise en demeure (à la date limite suivante).
+function overdueSvg(r: RappelDoc): string {
+  const demeure = r.kind === 'mise_en_demeure';
+  const W = 1000, M = 64, inner = W - 2 * M;
+  const end = new Date(new Date(r.deadline).getTime() - 60_000).toISOString();
+  const color = demeure ? C.red : C.orange;
+  const { els, y: y0 } = header(W, { embleme: 'GRAND PARIS', entete: 'PRÉFECTURE DE POLICE · IMPÔTS ET COTISATIONS' },
+    demeure ? 'MISE EN DEMEURE DE DÉCLARER' : 'RELANCE · DÉCLARATION EN RETARD', r.ref, `Émis le ${longDate(r.issuedAt)}`, M);
+  let y = y0 + 44;
+  const half = inner / 2;
+  const f1 = field(M, y, 'Entreprise', r.company, half - 20), f2 = field(M + half, y, 'Période non déclarée', weekLabel(r.period), half - 20);
+  els.push(...f1.els, ...f2.els); y += Math.max(f1.h, f2.h) + 14;
+  const f3 = field(M, y, 'Date limite dépassée', `${dateTime(end)} (heure de Paris)`, half - 20),
+    f4 = field(M + half, y, 'Statut', demeure ? 'Toujours non déposée · mise en demeure' : 'Toujours non déposée · relance', half - 20);
+  els.push(...f3.els, ...f4.els); y += Math.max(f3.h, f4.h) + 10;
+
+  els.push(rule(M, y, W - M));
+  const row = (label: string, value: string, c: string = C.ink, bold = false) => {
+    y += 36;
+    els.push(text(M, y, label, { size: 17, weight: bold ? 700 : 400, fill: bold ? C.ink : C.muted }));
+    els.push(text(W - M, y, value, { size: 17, weight: bold ? 700 : 400, anchor: 'end', fill: c }));
+    y += 16; els.push(rule(M, y, W - M));
+  };
+  const missing = (r.missing ?? []).length ? r.missing! : [r.period];
+  row('Dernière déclaration déposée', r.lastPeriod ? weekLabel(r.lastPeriod) : 'Aucune');
+  row(missing.length > 1 ? 'Semaines non déposées' : 'Semaine non déposée', missing.map((m) => `Semaine ${Number(m.split('-S')[1] ?? 0)}`).join(', '), C.red);
+  row('Majoration de retard', r.majorationPct ? `${pct(r.majorationPct)} du montant dû` : 'Aucune', r.majorationPct ? C.red : C.ink);
+  if (demeure) row('Taxation d’office', r.officePct != null ? `Majoration de ${pct(r.officePct)}` : 'Possible', C.red, true);
+  else row('Prochaine étape', 'Mise en demeure à la date limite suivante', C.ink, true);
+
+  y += 34;
+  const boxH = 100;
+  els.push(`<rect x="${M}" y="${y}" width="${inner}" height="${boxH}" fill="none" stroke="${color}" stroke-width="2.5"/>`);
+  if (demeure) {
+    const days = r.regularisationJours ?? 3;
+    els.push(text(M + 26, y + boxH / 2 - 6, 'Régularisation', { size: 20, weight: 700 }));
+    els.push(text(M + 26, y + boxH / 2 + 22, `sous ${days} jour${days > 1 ? 's' : ''}`, { size: 14, fill: C.muted }));
+    els.push(stamp(M + inner * 0.45, y + boxH / 2, 'MISE EN DEMEURE', C.red, 22));
+    els.push(text(W - M - 26, y + boxH / 2 + 12, r.regularisationAt ? dateTime(new Date(new Date(r.regularisationAt).getTime() - 60_000).toISOString()).replace(' à ', ' · ') : `${days} jours`,
+      { size: 24, weight: 700, mono: true, anchor: 'end', fill: C.red }));
+  } else {
+    els.push(text(M + 26, y + boxH / 2 - 6, 'Déclaration attendue', { size: 20, weight: 700 }));
+    els.push(text(M + 26, y + boxH / 2 + 22, 'à déposer sans attendre', { size: 14, fill: C.muted }));
+    els.push(stamp(M + inner * 0.47, y + boxH / 2, 'RELANCE', C.orange, 24));
+    els.push(text(W - M - 26, y + boxH / 2 + 12, `Semaine ${Number(r.period.split('-S')[1] ?? 0)}`, { size: 26, weight: 700, mono: true, anchor: 'end', fill: C.orange }));
+  }
+  y += boxH + 34;
+
+  els.push(rule(M, y, W - M, 2));
+  const foot = demeure
+    ? `Malgré l’avis de retard et la relance, votre déclaration ${weekLabel(r.period)} n’a toujours pas été déposée et la date limite de la déclaration suivante est passée. `
+      + `Vous êtes mis en demeure de la déposer depuis votre espace entreprise, onglet « Déclarations », ${r.regularisationAt ? `avant le ${dateTime(new Date(new Date(r.regularisationAt).getTime() - 60_000).toISOString())}` : 'sans délai'}. `
+      + `À défaut, les Finances publiques peuvent procéder à une taxation d’office${r.officePct != null ? ` assortie d’une majoration de ${pct(r.officePct)}` : ''}. `
+      + 'Si la déclaration a été déposée entre-temps, ne tenez pas compte de ce courrier.'
+    : `Votre déclaration ${weekLabel(r.period)} n’a toujours pas été déposée alors que la date limite du ${dateTime(end)} est dépassée. `
+      + (r.majorationPct ? `La majoration de retard de ${pct(r.majorationPct)} s’applique au montant dû. ` : '')
+      + 'Déposez-la dès que possible depuis votre espace entreprise, onglet « Déclarations ». Sans dépôt avant la date limite de la déclaration suivante, une mise en demeure vous sera adressée.';
+  for (const l of wrapText(foot, 14.5, inner)) { y += 24; els.push(text(M, y, l, { size: 14.5, fill: C.muted })); }
+  y += 34;
+  els.push(text(M, y, demeure ? 'Référence de la mise en demeure' : 'Référence de la relance', { size: 14.5, weight: 700 }));
+  y += 26; els.push(text(M, y, r.ref, { size: 18, weight: 700, mono: true }));
+  els.push(emblem(W - M - 34, y - 18, 30));
+  return frame(W, y + 66, els);
+}
+
 export const SAMPLE_RAPPEL: RappelDoc = {
   ref: 'RD-2026S48-EXEMPLE', company: 'Taxi G7', period: '2026-S48', deadline: '2026-12-02T23:00:00Z', issuedAt: '2026-12-01T17:00:00Z',
   majorationPct: 10, lastPeriod: '2026-S47', delaiJours: 2,
 };
 
 export const SAMPLE_RETARD: RappelDoc = { ...SAMPLE_RAPPEL, kind: 'retard', ref: 'DR-2026S48-EXEMPLE', issuedAt: '2026-12-02T23:05:00Z' };
+export const SAMPLE_RELANCE: RappelDoc = { ...SAMPLE_RAPPEL, kind: 'relance', ref: 'RR-2026S48-EXEMPLE', issuedAt: '2026-12-05T23:00:00Z', missing: ['2026-S48'] };
+export const SAMPLE_DEMEURE: RappelDoc = {
+  ...SAMPLE_RAPPEL, kind: 'mise_en_demeure', ref: 'MD-2026S48-EXEMPLE', issuedAt: '2026-12-08T23:00:00Z', missing: ['2026-S48', '2026-S49'],
+  regularisationJours: 3, regularisationAt: '2026-12-12T23:00:00Z', officePct: 40,
+};

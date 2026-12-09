@@ -10,7 +10,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.46.1';
 import { initWasm, Resvg } from 'npm:@resvg/resvg-wasm@2.6.2';
 import { safeEqual } from '../_shared/discord.ts';
 import { docPath, docSvg, FONT_FILES, type BudgetDocKind, type DocTemplate } from '../_shared/budgetDocs.ts';
-import { avisPath, avisSvg, rappelSvg, SAMPLE_AVIS, SAMPLE_RAPPEL, SAMPLE_RETARD, type AvisDoc, type RappelDoc } from '../_shared/avisDoc.ts';
+import { avisPath, avisSvg, rappelSvg, SAMPLE_AVIS, SAMPLE_DEMEURE, SAMPLE_RAPPEL, SAMPLE_RELANCE, SAMPLE_RETARD, type AvisDoc, type RappelDoc } from '../_shared/avisDoc.ts';
 import { controlePath, controleSvg, SAMPLE_CONTROLES, type ControleDoc, type ControleStage } from '../_shared/controleDoc.ts';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
@@ -46,7 +46,7 @@ async function sendTest(db: ReturnType<typeof createClient>, token: string, code
     const fonts = await prepare(siteOf((await db.rpc('discord_config')).data as { site_url?: string } | null));
     const k = String(kind.data);
     const svg = k.startsWith('controle:') ? controleSvg(SAMPLE_CONTROLES[k.slice(9) as ControleStage] ?? SAMPLE_CONTROLES.ouverture)
-      : k === 'avis' ? avisSvg(SAMPLE_AVIS) : rappelSvg(k === 'retard' ? SAMPLE_RETARD : SAMPLE_RAPPEL);
+      : k === 'avis' ? avisSvg(SAMPLE_AVIS) : rappelSvg(k === 'retard' ? SAMPLE_RETARD : k === 'relance' ? SAMPLE_RELANCE : k === 'mise_en_demeure' ? SAMPLE_DEMEURE : SAMPLE_RAPPEL);
     const png = new Resvg(svg, { font: { fontBuffers: fonts, defaultFontFamily: 'Inter', loadSystemFonts: false }, fitTo: { mode: 'zoom', value: 1.4 } }).render().asPng();
     path = `tests/notifications/${code}-${Date.now()}.png`;
     const up = await db.storage.from('company-files').upload(path, png, { contentType: 'image/png', upsert: true });
@@ -106,7 +106,7 @@ Deno.serve(async (req) => {
       for (const n of notices.data as { id: string; company_id: string; ref: string; data: RappelDoc }[]) {
         try {
           const png = new Resvg(rappelSvg(n.data), { font: { fontBuffers: fonts, defaultFontFamily: 'Inter', loadSystemFonts: false }, fitTo: { mode: 'zoom', value: 1.4 } }).render().asPng();
-          const path = `${n.company_id}/${n.data.kind === 'retard' ? 'retards' : 'rappels'}/${n.ref}-${n.id.slice(0, 8)}.png`;
+          const path = `${n.company_id}/${n.data.kind === 'retard' ? 'retards' : n.data.kind === 'relance' ? 'relances' : n.data.kind === 'mise_en_demeure' ? 'mises-en-demeure' : 'rappels'}/${n.ref}-${n.id.slice(0, 8)}.png`;
           const up = await db.storage.from('company-files').upload(path, png, { contentType: 'image/png', upsert: true });
           if (up.error) throw up.error;
           await db.rpc('company_notice_result', { p_id: n.id, p_path: path, p_error: null });

@@ -72,6 +72,8 @@ export function TaxRulesPage() {
                 {kv('Majoration de paiement tardif', p.majorationImpaye != null ? `${p.majorationImpaye} %` : '—')}
                 {kv('Paiement des avis', 'Au plus tard le dimanche 23h59 de la semaine d’émission')}
                 {kv('Rappel avant échéance', p.rappelEcheance?.actif !== false ? `${p.rappelEcheance?.heuresAvant ?? 2} h avant l’échéance` : 'désactivé')}
+                {kv('Relance après retard', p.relanceRetard?.actif !== false ? `${p.relanceRetard?.joursApres ?? 4} jours après la date limite` : 'désactivée')}
+                {kv('Mise en demeure', p.miseEnDemeure?.actif !== false ? `À la date limite suivante, régularisation sous ${p.delaiMiseEnDemeureJours ?? 3} jours` : 'désactivée')}
                 {kv('Début du suivi', p.debutSuivi ?? '—')}
               </dl>
             </Card>
@@ -230,6 +232,9 @@ function RulesEditor({ current }: { current: RuleVersion }) {
   const changed = useMemo(() => diffParams(current.params, p), [current.params, p]);
   const up = (patch: Partial<TaxParams>) => setP((x) => ({ ...x, ...patch }));
   const rappel = { actif: p.rappelEcheance?.actif ?? true, heuresAvant: p.rappelEcheance?.heuresAvant ?? 2 };
+  const relance = { actif: p.relanceRetard?.actif ?? true, joursApres: p.relanceRetard?.joursApres ?? 4 };
+  const demeure = { actif: p.miseEnDemeure?.actif ?? true };
+  const delaiMd = p.delaiMiseEnDemeureJours ?? 3;
 
   return (
     <>
@@ -268,6 +273,22 @@ function RulesEditor({ current }: { current: RuleVersion }) {
                   <input type="number" min={1} max={48} aria-label="Heures avant l’échéance" className="field-input tabular w-20"
                     value={Number.isNaN(rappel.heuresAvant) ? '' : rappel.heuresAvant} onChange={(e) => up({ rappelEcheance: { ...rappel, heuresAvant: e.target.value === '' ? Number.NaN : Number(e.target.value) } })} />
                   h avant l’échéance (envoi à {Number.isInteger(rappel.heuresAvant) && rappel.heuresAvant >= 1 && rappel.heuresAvant <= 24 ? `${String(24 - rappel.heuresAvant).padStart(2, '0')}h00` : '—'}, heure de Paris)</span>)}
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-surface-2 px-4 py-3 text-sm">
+              <label className="flex items-center gap-2"><input type="checkbox" checked={relance.actif} onChange={(e) => up({ relanceRetard: { ...relance, actif: e.target.checked } })} /> Relance Discord si toujours rien</label>
+              {relance.actif && (
+                <span className="flex items-center gap-2">
+                  <input type="number" min={1} max={6} aria-label="Jours après la date limite" className="field-input tabular w-20"
+                    value={Number.isNaN(relance.joursApres) ? '' : relance.joursApres} onChange={(e) => up({ relanceRetard: { ...relance, joursApres: e.target.value === '' ? Number.NaN : Number(e.target.value) } })} />
+                  jours après la date limite</span>)}
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-surface-2 px-4 py-3 text-sm">
+              <label className="flex items-center gap-2"><input type="checkbox" checked={demeure.actif} onChange={(e) => up({ miseEnDemeure: { actif: e.target.checked } })} /> Mise en demeure si la semaine n’est toujours pas déposée à la date limite suivante</label>
+              {demeure.actif && (
+                <span className="flex items-center gap-2">régularisation sous
+                  <input type="number" min={1} max={30} aria-label="Délai de régularisation" className="field-input tabular w-20"
+                    value={Number.isNaN(delaiMd) ? '' : delaiMd} onChange={(e) => up({ delaiMiseEnDemeureJours: e.target.value === '' ? Number.NaN : Number(e.target.value) })} />
+                  jours</span>)}
             </div>
           </Card>
           <Card title="Exonération de démarrage" description="Réduction appliquée aux premières semaines d’activité d’une entreprise." icon={<Percent />}>
