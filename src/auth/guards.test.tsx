@@ -9,7 +9,7 @@ const state: { profile: Profile | null; perms: Set<string>; companies: unknown[]
 };
 vi.mock('./AuthProvider', () => ({
   useAuth: () => ({
-    loading: false, session: state.session, profile: state.profile, permissions: state.perms, companies: state.companies, budgetAccounts: [],
+    loading: false, session: state.session, profile: state.profile, permissions: state.perms, companies: state.companies, budgetAccounts: [], convoys: [],
     can: (c: Parameters<typeof satisfies>[1]) => state.profile?.status === 'approved' && satisfies(state.perms, c),
   }),
 }));

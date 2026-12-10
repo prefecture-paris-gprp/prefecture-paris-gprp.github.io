@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { CalendarClock, CheckCheck, Landmark, Printer, Truck, Wallet } from 'lucide-react';
+import { CalendarClock, CheckCheck, Landmark, Printer, Truck, UserPlus, Users, Wallet } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { useAuth } from '@/auth/AuthProvider';
@@ -18,13 +18,13 @@ import { Kpi, Tabs, useTab } from '@/features/mgmt/ui';
 import { DEPOSIT_STATUS, listDeposits, listOrders, totals, type ConvoyDeposit, type ConvoyOrder } from './api';
 import { DayTimeFields, DirectionBadge, futureIso, OrderDetail, OrderStatusBadge, PassageModal, ScheduleModal } from './components';
 
-const TABS = ['collectes', 'depots', 'bulletin'] as const;
+const TABS = ['collectes', 'depots', 'bulletin', 'collecteurs'] as const;
 const FILTERS = { encours: 'En cours', afixer: 'Rendez-vous à fixer', adeposer: 'À déposer', tout: 'Toutes' } as const;
 
 /** Espace du convoyeur de fonds (entreprise désignée). */
 export function ConvoyPage() {
   const { id = '' } = useParams();
-  const { companies, can } = useAuth();
+  const { companies, convoys, can } = useAuth();
   const [tab, setTab] = useTab(TABS, 'collectes');
   const [filter, setFilter] = useState<keyof typeof FILTERS>('encours');
   const [open, setOpen] = useState<ConvoyOrder | null>(null);
@@ -33,11 +33,16 @@ export function ConvoyPage() {
   const [schedule, setSchedule] = useState<ConvoyOrder | null>(null);
   const [unbook, setUnbook] = useState<ConvoyOrder | null>(null);
   const toast = useToast();
-  const member = companies.some((c) => c.company_id === id);
+  const companyMember = companies.some((c) => c.company_id === id);
+  const agent = convoys.find((c) => c.company_id === id);
+  const member = companyMember || !!agent;
+  // Le dirigeant (ou la Préfecture) gère les collecteurs ; un collecteur n'a que les collectes.
+  const manageAgents = companies.some((c) => c.company_id === id && c.role === 'dirigeant') || can({ any: ['convoy.manage'] });
+  const tabs = TABS.filter((t) => t !== 'collecteurs' || manageAgents || can({ any: ['finance.read'] }));
   const q = useQuery(async () => {
     const [orders, deposits, co] = await Promise.all([listOrders(id), listDeposits(id),
       supabase.from('companies').select('name, code, convoyeur').eq('id', id).maybeSingle()]);
-    return { orders, deposits, company: co.data as { name: string; code: string; convoyeur: boolean } | null };
+    return { orders, deposits, company: (co.data as { name: string; code: string; convoyeur: boolean } | null) ?? (agent ? { name: agent.name, code: agent.code, convoyeur: true } : null) };
   }, [id]);
   return (
     <AsyncView state={q}>{(d) => {
@@ -51,7 +56,7 @@ export function ConvoyPage() {
       return (
         <>
           <PageHeader eyebrow="Convoyage de fonds" title={d.company?.name ?? 'Convoyeur'}
-            subtitle={<>Collectes auprès des entreprises, rendez-vous et dépôts à la Préfecture.{member && <> · <Link className="text-primary hover:underline" to={`/entreprise/${id}`}>Espace de l’entreprise</Link></>}</>}
+            subtitle={<>Collectes auprès des entreprises, rendez-vous et dépôts à la Préfecture.{companyMember && <> · <Link className="text-primary hover:underline" to={`/entreprise/${id}`}>Espace de l’entreprise</Link></>}{agent && !companyMember && <> · vous êtes collecteur</>}</>}
             actions={canAct && <Button disabled={toDeposit.length === 0} onClick={() => setDeposit(true)}><CheckCheck /> Valider la collecte</Button>} />
           {d.company && !d.company.convoyeur && <Alert tone="warning" title="Entreprise non désignée">Cette entreprise n’est plus convoyeur de fonds : l’historique reste consultable.</Alert>}
           {!member && can({ any: ['convoy.manage', 'finance.read'] }) && <Alert tone="info">Vue de la Préfecture (lecture seule).</Alert>}
@@ -62,7 +67,7 @@ export function ConvoyPage() {
             <Kpi label="Dépôts prévus" value={pending.length} icon={<Landmark />} hint={pending[0] ? `prochain le ${formatDateTime(pending[0].scheduled_at)}` : undefined} />
           </div>
           {canAct && ready.length > 0 && <Alert tone="warning" title="Rendez-vous à fixer">{ready.length > 1 ? `${ready.length} entreprises ont` : 'Une entreprise a'} publié ses disponibilités : choisissez l’heure de votre passage (« Fixer le RDV »).</Alert>}
-          <Tabs tabs={TABS} value={tab} onChange={setTab} labels={{ collectes: 'Collectes', depots: 'Dépôts', bulletin: 'Bulletin de collecte' }}
+          <Tabs tabs={tabs} value={tabs.includes(tab) ? tab : 'collectes'} onChange={setTab} labels={{ collectes: 'Collectes', depots: 'Dépôts', bulletin: 'Bulletin de collecte', collecteurs: 'Collecteurs' }}
             counts={{ collectes: d.orders.filter((o) => o.status === 'planifie' || o.status === 'a_planifier').length, depots: pending.length }} />
           {tab === 'collectes' && (
             <Card title="Collectes" actions={<select aria-label="Filtre" className="field-input w-auto" value={filter} onChange={(e) => setFilter(e.target.value as keyof typeof FILTERS)}>
@@ -80,6 +85,7 @@ export function ConvoyPage() {
               ]} />
             </Card>)}
           {tab === 'depots' && <DepositsList deposits={d.deposits} canReschedule={canAct} reload={q.reload} />}
+          {tab === 'collecteurs' && tabs.includes('collecteurs') && <AgentsCard convoy={id} canManage={manageAgents} />}
           {tab === 'bulletin' && <Bulletin name={d.company?.name ?? ''} code={d.company?.code ?? ''} orders={d.orders} />}
           {open && <OrderDetail o={open} onClose={() => setOpen(null)} footer={canAct && (open.status === 'a_planifier' || open.status === 'planifie') && <>
             {open.status === 'planifie' && <Button variant="ghost" onClick={() => { setUnbook(open); setOpen(null); }}>Annuler le RDV</Button>}
@@ -199,5 +205,53 @@ function Bulletin({ name, code, orders }: { name: string; code: string; orders: 
           </table>
         </div>)}
     </Card>
+  );
+}
+
+interface ConvoyAgent { id: string; discord_id: string; name: string; added_by_name: string | null; created_at: string }
+
+/** Collecteurs : comptes limités aux collectes (aucun accès à la gestion de l'entreprise). */
+function AgentsCard({ convoy, canManage }: { convoy: string; canManage: boolean }) {
+  const toast = useToast();
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState<ConvoyAgent | null>(null);
+  const q = useQuery(async () => unwrap(await supabase.from('convoy_agents').select('id, discord_id, name, added_by_name, created_at')
+    .eq('convoy_id', convoy).is('revoked_at', null).order('name')) as ConvoyAgent[], [convoy]);
+  return (
+    <Card title="Collecteurs" icon={<Users />} description="Ils voient et traitent les collectes, rendez-vous, passages et dépôts, sans accès à la gestion de l’entreprise."
+      actions={canManage && <Button size="sm" onClick={() => setAdding(true)}><UserPlus /> Ajouter un collecteur</Button>}>
+      <AsyncView state={q}>{(rows) => rows.length === 0 ? <EmptyState title="Aucun collecteur">{canManage ? 'Ajoutez les personnes chargées des collectes avec leur identifiant Discord.' : null}</EmptyState> : (
+        <DataTable rows={rows} rowKey={(a) => a.id} columns={[
+          { key: 'n', header: 'Nom', value: (a) => a.name, render: (a) => <span className="font-medium">{a.name}</span> },
+          { key: 'd', header: 'Discord', value: (a) => a.discord_id, render: (a) => <span className="font-mono text-xs">{a.discord_id}</span> },
+          { key: 's', header: 'Depuis', value: (a) => a.created_at, render: (a) => <span className="text-sm">{formatDateTime(a.created_at)}{a.added_by_name && <span className="block text-xs text-muted">par {a.added_by_name}</span>}</span> },
+          ...(canManage ? [{ key: 'x', header: '', render: (a: ConvoyAgent) => <span className="flex justify-end"><Button size="sm" variant="ghost" onClick={() => setRemoving(a)}>Retirer</Button></span> }] : []),
+        ]} />)}</AsyncView>
+      {adding && <AgentModal convoy={convoy} onClose={() => setAdding(false)} onDone={q.reload} />}
+      {removing && <ConfirmDialog open title="Retirer le collecteur" tone="danger" reason="optional" confirmLabel="Retirer"
+        message={`${removing.name} n’aura plus accès aux collectes.`} onClose={() => setRemoving(null)}
+        onConfirm={async (r) => { unwrap(await supabase.rpc('convoy_agent_remove', { p_agent: removing.id, p_reason: r.trim() || null })); toast('success', 'Collecteur retiré'); await q.reload(); }} />}
+    </Card>
+  );
+}
+
+function AgentModal({ convoy, onClose, onDone }: { convoy: string; onClose: () => void; onDone: () => Promise<void> }) {
+  const toast = useToast();
+  const [v, setV] = useState({ name: '', discord: '' });
+  const [busy, setBusy] = useState(false);
+  const ok = v.name.trim().length >= 2 && /^[0-9]{5,25}$/.test(v.discord.trim());
+  return (
+    <Modal open title="Ajouter un collecteur" onClose={() => !busy && onClose()} footer={<>
+      <Button variant="secondary" onClick={onClose}>Annuler</Button>
+      <Button loading={busy} disabled={!ok} onClick={async () => {
+        setBusy(true);
+        try { unwrap(await supabase.rpc('convoy_agent_add', { p_convoy: convoy, p_discord: v.discord.trim(), p_name: v.name.trim() })); toast('success', 'Collecteur ajouté'); await onDone(); onClose(); }
+        catch (e) { toast('danger', errorMessage(e)); setBusy(false); }
+      }}>Ajouter</Button></>}>
+      <TextField label="Nom" required value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} maxLength={120} placeholder="Prénom NOM" />
+      <TextField label="Identifiant Discord" required inputMode="numeric" value={v.discord} onChange={(e) => setV({ ...v, discord: e.target.value })}
+        hint="Identifiant numérique (clic droit sur le profil → Copier l’identifiant)." error={v.discord && !/^[0-9]{5,25}$/.test(v.discord.trim()) ? 'Identifiant numérique attendu' : null} />
+      <p className="text-sm text-muted">La personne se connecte avec Discord : elle accède uniquement à l’espace Convoyage de fonds, sans attendre de validation et sans voir la gestion de l’entreprise.</p>
+    </Modal>
   );
 }
