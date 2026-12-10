@@ -17,8 +17,8 @@ update k set arr = public.citizen_post_save(null, '{"kind":"arrete","title":"Int
 update k set arr2 = public.citizen_post_save(null, jsonb_build_object('kind', 'arrete', 'title', 'Arrêté futur', 'body', 'Article 1',
   'effective_from', (current_date + 10)::text), true);
 select public.citizen_post_save(null, '{"kind":"information","title":"Brouillon secret","body":"…"}', false);
-select tests.ok((select ref from public.citizen_posts where id = (select arr from k)) ~ '^AP-[0-9]{4}-001$', 'arrêté numéroté à la publication');
-select tests.ok((select ref from public.citizen_posts where id = (select arr2 from k)) ~ '-002$', 'numérotation continue');
+select tests.ok((select ref from public.citizen_posts where id = (select arr from k)) ~ '^[0-9]{4}-00001$', 'arrêté numéroté à la publication');
+select tests.ok((select ref from public.citizen_posts where id = (select arr2 from k)) ~ '-00002$', 'numérotation continue');
 select tests.throws($$select public.citizen_post_action((select arr from k), 'depublier')$$, 'un arrêté publié ne se retire pas', '22023');
 select tests.throws($$select public.citizen_post_action((select arr from k), 'abroger')$$, 'abrogation sans motif refusée', '22023');
 select tests.throws($$select public.citizen_post_save(null, '{"kind":"arrete","title":"Vide","body":""}', false)$$, 'arrêté sans texte refusé', '22023');

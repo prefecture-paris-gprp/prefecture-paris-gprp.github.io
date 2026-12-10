@@ -4,11 +4,13 @@ export type PostKind = 'information' | 'arrete';
 export type PostStatus = 'brouillon' | 'publie' | 'archive' | 'abroge';
 export type ArreteState = 'en_vigueur' | 'a_venir' | 'expire' | 'abroge';
 export interface PostFile { path: string; name: string; mime: string; size: number }
+/** Arrêté au modèle officiel : visas, bloc de signature, date de signature, numéro souhaité (brouillon). */
+export interface ArreteModel { visas?: string; qualite?: string; faitLe?: string; numero?: string }
 
 export interface CitizenPost {
   id: string; kind: PostKind; ref: string | null; title: string; summary: string | null; body: string; category: string | null;
   files: PostFile[]; pinned: boolean; effective_from: string | null; effective_until: string | null; signed_by: string | null;
-  published_at: string | null; ended_at: string | null; end_reason: string | null;
+  published_at: string | null; ended_at: string | null; end_reason: string | null; model: ArreteModel | null;
 }
 export interface PublicPost extends CitizenPost { state: ArreteState | PostStatus }
 export interface StaffPost extends CitizenPost { status: PostStatus; created_at: string; updated_at: string }

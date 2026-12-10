@@ -6,7 +6,7 @@ import { Alert } from './Feedback';
 import { errorMessage } from '@/lib/errors';
 
 export function Modal({ open, title, onClose, children, footer, size = 'md' }: {
-  open: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; size?: 'md' | 'lg';
+  open: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; size?: 'md' | 'lg' | 'xl';
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -18,7 +18,7 @@ export function Modal({ open, title, onClose, children, footer, size = 'md' }: {
   if (!open) return null;
   return (
     <dialog ref={ref} onClose={onClose} onCancel={onClose} aria-labelledby="modal-title"
-      className={`${size === 'lg' ? 'w-[min(94vw,820px)]' : 'w-[min(94vw,560px)]'} max-h-[90vh] overflow-hidden rounded-xl border border-border bg-surface p-0 text-ink shadow-pop backdrop:bg-slate-950/50 backdrop:backdrop-blur-sm`}>
+      className={`${size === 'xl' ? 'w-[min(96vw,1440px)]' : size === 'lg' ? 'w-[min(94vw,820px)]' : 'w-[min(94vw,560px)]'} max-h-[90vh] overflow-hidden rounded-xl border border-border bg-surface p-0 text-ink shadow-pop backdrop:bg-slate-950/50 backdrop:backdrop-blur-sm`}>
       <div className="flex max-h-[90vh] flex-col">
         <header className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
           <h2 id="modal-title" className="text-base font-semibold">{title}</h2>

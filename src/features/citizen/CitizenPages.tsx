@@ -1,6 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, CalendarCheck, Download, FileText, Megaphone, Pin, ScrollText, Search } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
+import { dayKey } from '@/features/calendar/dates';
+import { ArreteHtml, ArretePdf } from './ArreteDocument';
+import { arreteDocOf } from './arreteText';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { AsyncView } from '@/components/ui/AsyncView';
@@ -183,11 +187,14 @@ export function PostFiles({ files }: { files: PublicPost['files'] }) {
 
 /** Affichage d'une publication (aussi utilisé en aperçu côté Préfecture). */
 export function PostBody({ post }: { post: PublicPost }) {
+  const official = post.kind === 'arrete' && !!post.model;
+  const doc = useMemo(() => (official ? arreteDocOf(post, dayKey(new Date())) : null), [official, post]);
+  const [pdf, setPdf] = useState(false);
   return (
     <article className="rounded-xl border border-border bg-surface p-5 shadow-sm sm:p-8">
       {post.kind === 'arrete' && <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted">Préfecture de Police · Arrêté préfectoral</p>}
       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-        {post.ref && <span className="font-mono text-sm font-semibold text-primary">{post.ref}</span>}
+        {post.ref && <span className="font-mono text-sm font-semibold text-primary">{official ? `n°${post.ref}` : post.ref}</span>}
         <StateBadge p={post} />
         {post.category && <Badge>{post.category}</Badge>}
       </div>
@@ -197,9 +204,13 @@ export function PostBody({ post }: { post: PublicPost }) {
       </p>
       {post.state === 'abroge' && <p className="mt-3 rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">Abrogé le {formatDate(post.ended_at)}{post.end_reason ? ` — ${post.end_reason}` : ''}</p>}
       {post.summary && <p className="mt-4 text-[15px] font-medium">{post.summary}</p>}
-      {post.body.trim() && <div className="mt-4"><RichText text={post.body} /></div>}
+      {doc && <div className="mt-4">
+        <Button variant={pdf ? 'secondary' : 'primary'} onClick={() => setPdf(!pdf)}><FileText /> {pdf ? 'Lire en texte' : 'Arrêté officiel (PDF)'}</Button>
+      </div>}
+      {doc ? <div className="mt-4">{pdf ? <ArretePdf doc={doc} /> : <ArreteHtml doc={doc} />}</div>
+        : post.body.trim() && <div className="mt-4"><RichText text={post.body} /></div>}
       {post.files.length > 0 && <div className="mt-6"><PostFiles files={post.files} /></div>}
-      {post.signed_by && <p className="mt-8 text-right text-sm"><span className="text-muted">Signé : </span><span className="font-semibold">{post.signed_by}</span></p>}
+      {!doc && post.signed_by && <p className="mt-8 text-right text-sm"><span className="text-muted">Signé : </span><span className="font-semibold">{post.signed_by}</span></p>}
     </article>
   );
 }
