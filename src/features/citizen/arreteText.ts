@@ -68,7 +68,7 @@ export function visaRuns(line: string): Run[] {
   return [{ text: head.trimEnd(), bold: true }, ...(rest ? runs((rest.startsWith(' ') || rest.startsWith(',') ? '' : ' ') + rest) : [])];
 }
 
-const HEADING = /^(TITRE|ARTICLE|Article|CHAPITRE|Chapitre|SECTION|Section)\s+\S/;
+const HEADING = /^(TITRE|ARTICLE|CHAPITRE|SECTION)\b|^(Titre|Article|Chapitre|Section)\s+(\d|[IVXLC]+\b|1er\b|premier\b)/;
 const BULLET = /^\s*[-•*]\s+(.*)$/;
 
 export function parseDispositif(text: string): Block[] {
@@ -101,6 +101,69 @@ export function parseDispositif(text: string): Block[] {
 
 export const parseVisas = (text: string): Run[][] =>
   text.replace(/\r\n?/g, '\n').split('\n').map((l) => l.trim()).filter(Boolean).map(visaRuns);
+
+// -----------------------------------------------------------------------------
+// Édition par blocs (visas, titres, articles) ↔ texte enregistré
+// -----------------------------------------------------------------------------
+export const VISA_KINDS = ['VU', 'CONSIDÉRANT', 'SUR proposition', 'APRÈS avis', ''] as const;
+export type VisaKind = (typeof VISA_KINDS)[number];
+export interface VisaItem { kind: VisaKind; text: string }
+
+export function parseVisaItems(text: string): VisaItem[] {
+  return text.replace(/\r\n?/g, '\n').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+    for (const k of VISA_KINDS) {
+      if (k && l.toLocaleUpperCase('fr-FR').startsWith(k.toLocaleUpperCase('fr-FR') + ' ')) return { kind: k, text: l.slice(k.length + 1).trim() };
+    }
+    return { kind: '' as VisaKind, text: l };
+  });
+}
+export const visasText = (items: VisaItem[]) =>
+  items.map((v) => `${v.kind} ${v.text.replace(/\s*\n\s*/g, ' ').trim()}`.trim()).filter((l) => l && !VISA_KINDS.includes(l as VisaKind)).join('\n');
+
+export type Section =
+  | { type: 'titre'; title: string }
+  | { type: 'article'; title: string; content: string }
+  | { type: 'texte'; content: string };
+
+const ROMAN: [number, string][] = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+export function roman(n: number): string {
+  let out = '';
+  for (const [v, r] of ROMAN) while (n >= v) { out += r; n -= v; }
+  return out;
+}
+
+const TITRE_RE = /^(?:#{1,3}\s+)?(?:TITRE|Titre)\b\s*(?:[IVXLCDM]+\b|\d+)?\s*(?:[—–:.-]\s*)?(.*)$/;
+const ARTICLE_RE = /^(?:#{1,3}\s+)?(?:ARTICLE\b|Article\s+(?=\d|1er|premier))\s*(?:1er|premier|PREMIER|\d+)?\s*(?:[—–:.-]\s*)?(.*)$/;
+
+/** Texte du dispositif → blocs éditables (numéros retirés : ils sont recalculés). */
+export function parseSections(text: string): Section[] {
+  const out: { s: Section; lines: string[] }[] = [];
+  let cur: { s: Section; lines: string[] } | null = null;
+  for (const raw of text.replace(/\r\n?/g, '\n').split('\n')) {
+    const line = raw.trimEnd();
+    const t = line.trim();
+    const mt = /^(?:#{1,3}\s+)?(TITRE|Titre)\b/.test(t) ? TITRE_RE.exec(t) : null;
+    const ma = !mt && (/^(?:#{1,3}\s+)?ARTICLE\b/.test(t) || /^(?:#{1,3}\s+)?Article\s+(\d|1er|premier)/.test(t)) ? ARTICLE_RE.exec(t) : null;
+    if (mt) { out.push({ s: { type: 'titre', title: mt[1]!.trim() }, lines: [] }); cur = null; continue; }
+    if (ma) { cur = { s: { type: 'article', title: ma[1]!.trim(), content: '' }, lines: [] }; out.push(cur); continue; }
+    if (!cur) { if (!t) continue; cur = { s: { type: 'texte', content: '' }, lines: [] }; out.push(cur); }
+    cur.lines.push(line);
+  }
+  return out.map(({ s, lines }) => (s.type === 'titre' ? s : { ...s, content: lines.join('\n').replace(/^\n+|\s+$/g, '') }));
+}
+
+/** Blocs → texte enregistré, numérotation automatique (TITRE I, II… ; ARTICLE 1, 2…). */
+export function sectionsText(sections: Section[]): string {
+  let t = 0; let a = 0; let out = '';
+  sections.forEach((s, i) => {
+    const prev = sections[i - 1];
+    if (i > 0) out += s.type === 'article' && prev?.type === 'titre' ? '\n' : '\n\n';
+    if (s.type === 'titre') { t += 1; out += `TITRE ${roman(t)}${s.title.trim() ? ` — ${s.title.trim().toLocaleUpperCase('fr-FR')}` : ''}`; }
+    else if (s.type === 'article') { a += 1; out += `ARTICLE ${a}${s.title.trim() ? ` — ${s.title.trim()}` : ''}${s.content.trim() ? `\n${s.content.replace(/\s+$/, '')}` : ''}`; }
+    else out += s.content.replace(/\s+$/, '');
+  });
+  return out;
+}
 
 /** Données du document à partir d'une publication (aperçu, espace citoyen). */
 export function arreteDocOf(p: {

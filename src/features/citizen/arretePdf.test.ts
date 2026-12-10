@@ -66,3 +66,27 @@ describe('arrêté au modèle officiel', () => {
     if (process.env.ARRETE_OUT) writeFileSync(process.env.ARRETE_OUT.replace('.pdf', '-long.pdf'), long);
   });
 });
+
+describe('édition par blocs', () => {
+  it('visas : aller-retour', async () => {
+    const { parseVisaItems, visasText } = await import('./arreteText');
+    const items = parseVisaItems(SAMPLE.visas);
+    expect(items.map((v) => v.kind)).toEqual(['VU', 'VU', 'VU', 'CONSIDÉRANT', 'CONSIDÉRANT', 'SUR proposition']);
+    expect(visasText(items)).toBe(SAMPLE.visas);
+    expect(visasText([{ kind: 'VU', text: '' }, { kind: '', text: 'libre' }])).toBe('libre');
+  });
+  it('dispositif : numérotation automatique et aller-retour', async () => {
+    const { parseSections, sectionsText } = await import('./arreteText');
+    const s = parseSections(SAMPLE.dispositif);
+    expect(s.map((x) => x.type)).toEqual(['titre', 'article', 'article', 'titre', 'article']);
+    expect(s[0]).toEqual({ type: 'titre', title: 'DISPOSITIONS GÉNÉRALES' });
+    expect(sectionsText(s)).toBe(SAMPLE.dispositif.replace(/ 🚨$/, ' 🚨'));
+    // Suppression d'un article : renumérotation
+    const t = sectionsText(s.filter((_, i) => i !== 1));
+    expect(t).toMatch(/^TITRE I — DISPOSITIONS GÉNÉRALES\nARTICLE 1 — Renforcement/);
+    expect(t).toContain('TITRE II — CONTRÔLES');
+    expect(t).toContain('ARTICLE 2 — Contrôles');
+    expect(parseSections('Préambule\n\nArticle 1er : Objet\nTexte')).toEqual([{ type: 'texte', content: 'Préambule' }, { type: 'article', title: 'Objet', content: 'Texte' }]);
+    expect(parseSections('Article L. 211-3 du code')).toEqual([{ type: 'texte', content: 'Article L. 211-3 du code' }]);
+  });
+});

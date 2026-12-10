@@ -12,7 +12,7 @@ export function ArretePdf({ doc }: { doc: ArreteDoc }) {
   const [out, setOut] = useState<{ bytes?: Uint8Array; error?: string }>({});
   useEffect(() => {
     let off = false;
-    setOut({});
+    // L'aperçu précédent reste affiché pendant la mise à jour (aperçu en direct).
     import('./arretePdf').then(async (m) => m.buildArretePdf(doc, await m.loadArreteAssets()))
       .then((bytes) => { if (!off) setOut({ bytes }); })
       .catch((e: unknown) => { if (!off) setOut({ error: errorMessage(e) }); });

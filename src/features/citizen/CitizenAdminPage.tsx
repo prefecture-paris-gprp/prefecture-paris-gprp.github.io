@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Archive, Ban, Eye, ExternalLink, FileText, ImagePlus, Megaphone, Paperclip, Pencil, Pin, Plus, ScrollText, Send, Trash2, Undo2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -17,6 +17,7 @@ import { fileSize, RichText } from '@/features/info/api';
 import { ARRETE_STATE, arreteState, POST_STATUS, type ArreteState, type PostFile, type PostKind, type PublicPost, type StaffPost } from './api';
 import { PostBody } from './CitizenPages';
 import { ArretePdf } from './ArreteDocument';
+import { DispositifEditor, VisasEditor } from './ArreteBlocks';
 import { arreteDocOf, DEFAULT_SIGNATURE } from './arreteText';
 
 type Action = 'publier' | 'depublier' | 'archiver' | 'abroger' | 'supprimer';
@@ -105,7 +106,7 @@ export function CitizenAdminPage() {
 const MAX = 15 * 1024 * 1024;
 const safeName = (n: string) => n.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.-]+/g, '_').replace(/^_+/, '').slice(-120) || 'fichier';
 
-function PostEditor({ item, kind, onClose, onSaved }: { item: StaffPost | null; kind: PostKind; onClose: () => void; onSaved: () => Promise<void> }) {
+export function PostEditor({ item, kind, onClose, onSaved }: { item: StaffPost | null; kind: PostKind; onClose: () => void; onSaved: () => Promise<void> }) {
   const toast = useToast();
   const arrete = kind === 'arrete';
   const [title, setTitle] = useState(item?.title ?? '');
@@ -121,7 +122,7 @@ function PostEditor({ item, kind, onClose, onSaved }: { item: StaffPost | null; 
   const [qualite, setQualite] = useState(item?.model?.qualite ?? DEFAULT_SIGNATURE);
   const [faitLe, setFaitLe] = useState(item?.model?.faitLe ?? '');
   const [numero, setNumero] = useState(item?.model?.numero ?? '');
-  const [pdf, setPdf] = useState<ReturnType<typeof arreteDocOf> | null>(null);
+  const [tab, setTab] = useState<'form' | 'apercu'>('form');
   const [uploading, setUploading] = useState(0);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState(false);
@@ -140,8 +141,13 @@ function PostEditor({ item, kind, onClose, onSaved }: { item: StaffPost | null; 
   const badNumero = arrete && !item?.ref && !!numero.trim() && !/^\d{4}-\d{5}$/.test(numero.trim());
   const invalid = title.trim().length < 2 || uploading > 0 || (arrete && !body.trim() && files.length === 0) || (!!from && !!until && until < from) || badNumero;
   const model = arrete ? { visas, qualite, faitLe: faitLe || null, numero: item?.ref ? null : numero.trim() || null } : null;
-  const showPdf = () => setPdf(arreteDocOf({ ref: item?.ref ?? null, title, body, signed_by: signed || null, published_at: item?.published_at ?? null,
-    ended_at: null, model: { visas, qualite, faitLe: faitLe || undefined, numero: numero.trim() || undefined } }, dayKey(new Date())));
+  const liveDoc = useMemo(() => (arrete ? arreteDocOf({ ref: item?.ref ?? null, title: title.trim() || 'Portant …', body, signed_by: signed || null,
+    published_at: item?.published_at ?? null, ended_at: null,
+    model: { visas, qualite: qualite.trim() ? qualite : undefined, faitLe: faitLe || undefined, numero: numero.trim() || undefined } }, dayKey(new Date())) : null),
+  [arrete, item?.ref, item?.published_at, title, body, signed, visas, qualite, faitLe, numero]);
+  // Aperçu recomposé une demi-seconde après la dernière frappe
+  const [shown, setShown] = useState(liveDoc);
+  useEffect(() => { const t = window.setTimeout(() => setShown(liveDoc), 500); return () => window.clearTimeout(t); }, [liveDoc]);
   const save = async (publish: boolean) => {
     setBusy(true);
     try {
@@ -154,17 +160,21 @@ function PostEditor({ item, kind, onClose, onSaved }: { item: StaffPost | null; 
   const published = item?.status === 'publie';
 
   return (
-    <Modal open size="lg" title={item ? (arrete ? 'Modifier l’arrêté' : 'Modifier l’information') : (arrete ? 'Nouvel arrêté' : 'Nouvelle information citoyenne')} onClose={() => !busy && onClose()} footer={<>
+    <Modal open size={arrete ? 'xl' : 'lg'} title={item ? (arrete ? 'Modifier l’arrêté' : 'Modifier l’information') : (arrete ? 'Nouvel arrêté' : 'Nouvelle information citoyenne')} onClose={() => !busy && onClose()} footer={<>
       <Button variant="secondary" onClick={onClose} disabled={busy}>Annuler</Button>
-      {arrete
-        ? <Button variant="secondary" disabled={title.trim().length < 2} onClick={showPdf}><Eye /> Aperçu PDF</Button>
-        : <Button variant="secondary" onClick={() => setPreview(!preview)}>{preview ? 'Modifier le texte' : 'Aperçu du texte'}</Button>}
+      {!arrete && <Button variant="secondary" onClick={() => setPreview(!preview)}>{preview ? 'Modifier le texte' : 'Aperçu du texte'}</Button>}
       {published
         ? <Button loading={busy} disabled={invalid} onClick={() => void save(false)}>Enregistrer</Button>
         : <><Button variant="secondary" loading={busy} disabled={invalid} onClick={() => void save(false)}>Enregistrer le brouillon</Button>
           <Button loading={busy} disabled={invalid} onClick={() => void save(true)}><Send /> Publier</Button></>}
     </>}>
-      <div className="space-y-4">
+      {arrete && <div className="flex gap-2 lg:hidden" role="tablist">
+        {([['form', 'Rédaction', Pencil], ['apercu', 'Aperçu', Eye]] as const).map(([k, l, I]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+            className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-sm ${tab === k ? 'border-primary bg-primary text-primary-ink' : 'border-border'}`}><I className="h-4 w-4" />{l}</button>))}
+      </div>}
+      <div className={arrete ? 'lg:grid lg:grid-cols-2 lg:gap-6' : ''}>
+      <div className={`space-y-4 ${arrete && tab === 'apercu' ? 'hidden lg:block' : ''}`}>
         <TextField label={arrete ? 'Objet de l’arrêté (« portant… »)' : 'Titre'} required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)}
           placeholder={arrete ? 'Portant renforcement des mesures de sécurité sur le territoire de Paris' : undefined}
           hint={arrete ? 'Écrit en capitales sous le numéro, comme sur le modèle.' : undefined} />
@@ -176,16 +186,13 @@ function PostEditor({ item, kind, onClose, onSaved }: { item: StaffPost | null; 
           <TextField label="Catégorie (facultatif)" maxLength={60} value={category} onChange={(e) => setCategory(e.target.value)} placeholder={arrete ? 'Circulation, sécurité…' : 'Démarches, fermeture…'} />
         </div>
         <TextArea label="Résumé (facultatif)" rows={2} maxLength={500} value={summary} onChange={(e) => setSummary(e.target.value)} />
-        {arrete && <TextArea label="Visas et considérants" rows={7} maxLength={20000} value={visas} onChange={(e) => setVisas(e.target.value)}
-          placeholder={'VU le Code de la sécurité intérieure, notamment ses articles L. 211-1 et suivants ;\nCONSIDÉRANT que … ;\nSUR proposition du Secrétaire général de la Zone de Défense et de Sécurité de Paris ;'}
-          hint={<>Un visa par ligne, sous « Le Préfet de police, ». Le premier mot en capitales (<b>VU</b>, <b>CONSIDÉRANT</b>, <b>SUR proposition</b>…) est mis en gras.</>} />}
-        {preview && !arrete
-          ? <div className="min-h-[160px] rounded-lg border border-border p-3">{body.trim() ? <RichText text={body} /> : <p className="text-sm text-muted">Aucun texte.</p>}</div>
-          : <TextArea label={arrete ? 'Dispositif (après « ARRÊTE : »)' : 'Texte'} rows={arrete ? 14 : 10} maxLength={40000} value={body} onChange={(e) => setBody(e.target.value)}
-              placeholder={arrete ? 'TITRE I — DISPOSITIONS GÉNÉRALES\nARTICLE 1 — Objet et durée d’application\nLe présent arrêté …\n\nARTICLE 2 — …\nIl porte notamment sur :\n- la protection des bâtiments ;\n- …' : undefined}
-              hint={arrete
-                ? <>Lignes <code>TITRE …</code> et <code>ARTICLE …</code> : intitulés ; <code>- élément</code> : liste à puces ; <code>**gras**</code> ; ligne vide : nouveau paragraphe. Le dispositif commence sur une nouvelle page.</>
-                : <>Mise en forme : <code>**gras**</code>, <code>*italique*</code>, <code># Titre</code>, <code>- élément de liste</code> ; les liens https sont cliquables.</>} />}
+        {arrete && <VisasEditor value={visas} onChange={setVisas} />}
+        {arrete
+          ? <DispositifEditor value={body} onChange={setBody} />
+          : preview
+            ? <div className="min-h-[160px] rounded-lg border border-border p-3">{body.trim() ? <RichText text={body} /> : <p className="text-sm text-muted">Aucun texte.</p>}</div>
+            : <TextArea label="Texte" rows={10} maxLength={40000} value={body} onChange={(e) => setBody(e.target.value)}
+                hint={<>Mise en forme : <code>**gras**</code>, <code>*italique*</code>, <code># Titre</code>, <code>- élément de liste</code> ; les liens https sont cliquables.</>} />}
         {arrete && <>
           <div className="grid gap-3 sm:grid-cols-2">
             <TextField label="Signataire" maxLength={160} value={signed} onChange={(e) => setSigned(e.target.value)} placeholder="Prénom NOM" hint="En gras sous le bloc de signature." />
@@ -221,7 +228,13 @@ function PostEditor({ item, kind, onClose, onSaved }: { item: StaffPost | null; 
         </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} /> Mettre à la une (en haut de la liste)</label>
       </div>
-      {pdf && <Modal open size="lg" title="Aperçu de l’arrêté" onClose={() => setPdf(null)}><ArretePdf doc={pdf} /></Modal>}
+      {arrete && shown && <div className={tab === 'form' ? 'hidden lg:block' : 'mt-4 lg:mt-0'}>
+        <div className="lg:sticky lg:top-0">
+          <p className="field-label mb-2">Aperçu en direct</p>
+          <div className="lg:max-h-[calc(90vh-12rem)] lg:overflow-y-auto"><ArretePdf key={tab} doc={shown} /></div>
+        </div>
+      </div>}
+      </div>
     </Modal>
   );
 }
