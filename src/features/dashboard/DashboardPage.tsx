@@ -3,7 +3,7 @@ import { TodoCard } from '@/features/mgmt/TasksPage';
 import { PresenceRanking } from './PresenceRanking';
 import { frDate } from '@shared/dates.ts';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Bell, Building2, CalendarClock, FileSpreadsheet, Siren, UserPlus, Users } from 'lucide-react';
+import { ArrowRight, Bell, Building2, CalendarClock, FileSpreadsheet, Siren, Truck, UserPlus, Users } from 'lucide-react';
 import { useAuth } from '@/auth/AuthProvider';
 import { Card, StatCard } from '@/components/ui/Card';
 import { useQuery, unwrap } from '@/lib/useQuery';
@@ -27,7 +27,7 @@ const head = { count: 'exact' as const, head: true };
 const greeting = () => { const h = new Date().getHours(); return h < 6 || h >= 18 ? 'Bonsoir' : 'Bonjour'; };
 
 export function DashboardPage() {
-  const { profile, can, companies, budgetAccounts, gradeName, serviceName, isStaff } = useAuth();
+  const { profile, can, companies, budgetAccounts, convoys, gradeName, serviceName, isStaff } = useAuth();
   const { items, unread } = useNotifications(6);
   const approved = profile?.status === 'approved';
   const shortcuts = NAVIGATION.flatMap((g) => g.items).filter((i) => i.to !== '/' && i.check && can(i.check));
@@ -47,7 +47,7 @@ export function DashboardPage() {
         <div className="min-w-0 flex-1">
           <p className="text-sm text-muted">{new Intl.DateTimeFormat('fr-FR', { weekday: 'long', timeZone: 'Europe/Paris' }).format(new Date()).replace(/^./, (c) => c.toUpperCase())} {frDate(new Date())}</p>
           <h1 className="text-2xl font-semibold tracking-tight">{greeting()}{name ? `, ${name}` : ''}</h1>
-          <p className="text-sm text-muted">{[gradeName, serviceName].filter(Boolean).join(' · ') || (approved ? 'Grade non attribué' : budgetAccounts.length > 0 && companies.length === 0 ? 'Service public' : 'Espace entreprise')}</p>
+          <p className="text-sm text-muted">{[gradeName, serviceName].filter(Boolean).join(' · ') || (approved ? 'Grade non attribué' : budgetAccounts.length > 0 && companies.length === 0 ? 'Service public' : convoys.length > 0 && companies.length === 0 ? 'Collecteur de fonds' : 'Espace entreprise')}</p>
         </div>
       </section>
 
@@ -78,6 +78,16 @@ export function DashboardPage() {
           {(isStaff || can({ any: ['paie.read', 'paie.hours'] })) && <PresenceRanking />}
           {(approved || companies.length > 0) && <TodoCard tasksLink={approved} />}
           {companies.length > 0 && <MyCompaniesCard />}
+          {convoys.length > 0 && (
+            <Card title="Mes collectes" icon={<Truck />}>
+              <ul className="space-y-1">{convoys.map((c) => (
+                <li key={c.company_id}>
+                  <Link className="flex items-center justify-between rounded-lg px-3 py-2 text-sm hover:bg-surface-2" to={`/convoyage/${c.company_id}`}>
+                    <span className="font-medium">Convoyage — {c.name}</span><span className="text-xs text-muted">Collecteur</span>
+                  </Link>
+                </li>))}
+              </ul>
+            </Card>)}
           {approved && (
             <Card title="Accès rapides" icon={<ArrowRight />}>
               {shortcuts.length === 0 ? (

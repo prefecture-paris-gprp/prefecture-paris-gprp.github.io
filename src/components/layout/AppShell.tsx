@@ -37,7 +37,7 @@ export function Brand({ compact = false }: { compact?: boolean }) {
 
 /** Pastille de profil : photo, prénom NOM, grade — menu personnel. */
 function ProfileChip() {
-  const { profile, gradeName, signOut, companies, budgetAccounts, isStaff } = useAuth();
+  const { profile, gradeName, signOut, companies, budgetAccounts, convoys, isStaff } = useAuth();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const location = useLocation();
@@ -50,7 +50,8 @@ function ProfileChip() {
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
   }, [open]);
   const name = profile?.rp_name ?? profile?.discord_username ?? 'Mon compte';
-  const subtitle = gradeName ?? (isStaff ? 'Grade non attribué' : budgetAccounts.length > 0 && companies.length === 0 ? 'Service public' : 'Espace entreprise');
+  const subtitle = gradeName ?? (isStaff ? 'Grade non attribué' : budgetAccounts.length > 0 && companies.length === 0 ? 'Service public'
+    : convoys.length > 0 && companies.length === 0 ? 'Collecteur de fonds' : 'Espace entreprise');
   return (
     <div className="relative" ref={ref}>
       <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}
@@ -88,7 +89,7 @@ function ProfileChip() {
 }
 
 export function AppShell() {
-  const { profile, can, companies, budgetAccounts, isStaff } = useAuth();
+  const { profile, can, companies, budgetAccounts, convoys, isStaff } = useAuth();
   const { unread } = useNotifications(50);
   const [open, setOpen] = useState(false);
   const [dark, setDark] = useTheme();
@@ -152,6 +153,17 @@ export function AppShell() {
               {companies.filter((c) => c.convoyeur).map((c) => (
                 <NavLink key={`cv-${c.company_id}`} to={`/convoyage/${c.company_id}`} className={linkCls}>
                   <Truck className="h-[18px] w-[18px] shrink-0" aria-hidden /><span className="truncate">Convoyage de fonds</span>
+                </NavLink>))}
+            </div>
+          </div>
+        )}
+        {convoys.length > 0 && (
+          <div>
+            <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">Mes collectes</p>
+            <div className="space-y-0.5">
+              {convoys.map((c) => (
+                <NavLink key={`ag-${c.company_id}`} to={`/convoyage/${c.company_id}`} className={linkCls}>
+                  <Truck className="h-[18px] w-[18px] shrink-0" aria-hidden /><span className="truncate">Convoyage — {c.name}</span>
                 </NavLink>))}
             </div>
           </div>

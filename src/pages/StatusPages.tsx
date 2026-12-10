@@ -39,11 +39,11 @@ function Shell({ title, icon, tone, children }: { title: string; icon: React.Rea
 }
 
 export function PendingPage() {
-  const { loading, session, profile, companies, budgetAccounts, refresh } = useAuth();
+  const { loading, session, profile, companies, budgetAccounts, convoys, refresh } = useAuth();
   const [editing, setEditing] = useState(false);
   if (loading) return <FullPageSpinner />;
   if (!session) return <Navigate to="/connexion" replace />;
-  if (profile && (profile.status !== 'pending' || companies.length > 0 || budgetAccounts.length > 0)) return <Navigate to="/" replace />;
+  if (profile && (profile.status !== 'pending' || companies.length > 0 || budgetAccounts.length > 0 || convoys.length > 0)) return <Navigate to="/" replace />;
   if (profile && (!profile.requested_at || editing)) {
     return (
       <Shell title="Demande d’accès" icon={<Send />} tone="info">

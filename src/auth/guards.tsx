@@ -6,14 +6,14 @@ import { ForbiddenPage } from '@/pages/ForbiddenPage';
 
 /** Exige une session. Redirige vers l'écran adapté au statut du compte. */
 export function RequireSession() {
-  const { loading, session, profile, companies, budgetAccounts } = useAuth();
+  const { loading, session, profile, companies, budgetAccounts, convoys } = useAuth();
   const location = useLocation();
   if (loading) return <FullPageSpinner />;
   if (!session) return <Navigate to="/connexion" replace state={{ from: location.pathname }} />;
   if (!profile) return <FullPageSpinner />;
   if (['suspended', 'refused', 'revoked'].includes(profile.status)) return <Navigate to="/acces-bloque" replace />;
-  // Un compte en attente sans espace entreprise ni service public attend l'approbation.
-  if (profile.status === 'pending' && companies.length === 0 && budgetAccounts.length === 0) return <Navigate to="/en-attente" replace />;
+  // Un compte en attente sans espace entreprise, service public ni convoyage attend l'approbation.
+  if (profile.status === 'pending' && companies.length === 0 && budgetAccounts.length === 0 && convoys.length === 0) return <Navigate to="/en-attente" replace />;
   return <Outlet />;
 }
 
