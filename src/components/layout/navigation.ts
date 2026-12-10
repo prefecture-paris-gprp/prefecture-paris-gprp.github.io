@@ -62,6 +62,7 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/entreprises', label: 'Entreprises', icon: Building2, check: { any: ['finance.read', 'companies.manage'] } },
     { to: '/fiscalite/declarations', label: 'Déclarations', icon: FileSpreadsheet, check: { any: ['finance.read', 'finance.declarations'] } },
     { to: '/fiscalite/suivi', label: 'Suivi des déclarations', icon: ListChecks, check: { any: ['finance.read', 'finance.declarations'] } },
+    { to: '/fiscalite/relances', label: 'Relances et mises en demeure', icon: AlertOctagon, check: { any: ['finance.read', 'finance.declarations'] } },
     { to: '/fiscalite/alertes', label: 'Alertes des déclarations', icon: Siren, check: { any: ['finance.read', 'finance.declarations', 'finance.rules'] } },
     { to: '/fiscalite/regles', label: 'Règles fiscales', icon: Scale, check: { any: ['finance.read', 'finance.rules'] } },
     { to: '/fiscalite/controles', label: 'Contrôles fiscaux', icon: SearchCheck, check: { any: ['finance.controls'] } },
