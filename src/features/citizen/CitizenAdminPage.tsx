@@ -16,6 +16,8 @@ import { dayKey } from '@/features/calendar/dates';
 import { fileSize, RichText } from '@/features/info/api';
 import { ARRETE_STATE, arreteState, POST_STATUS, type ArreteState, type PostFile, type PostKind, type PublicPost, type StaffPost } from './api';
 import { PostBody } from './CitizenPages';
+import { ArretePdf } from './ArreteDocument';
+import { arreteDocOf, DEFAULT_SIGNATURE } from './arreteText';
 
 type Action = 'publier' | 'depublier' | 'archiver' | 'abroger' | 'supprimer';
 const ACTION: Record<Action, { title: string; label: string; tone: 'primary' | 'danger'; reason?: 'required' | 'optional'; text: string }> = {
@@ -90,7 +92,7 @@ export function CitizenAdminPage() {
       <ConfirmDialog open={!!act} title={act ? ACTION[act.action].title : ''} tone={act ? ACTION[act.action].tone : 'primary'} confirmLabel={act ? ACTION[act.action].label : ''}
         reason={act ? ACTION[act.action].reason : undefined}
         message={act && <><p className="font-medium">{act.post.ref ? `${act.post.ref} — ` : ''}{act.post.title}</p><p className="mt-1">{ACTION[act.action].text}</p>
-          {act.action === 'publier' && act.post.kind === 'arrete' && !act.post.ref && <p className="mt-1">Un numéro d’arrêté (AP-année-n°) sera attribué.</p>}</>}
+          {act.action === 'publier' && act.post.kind === 'arrete' && !act.post.ref && <p className="mt-1">Un numéro d’arrêté (année-n°, ex. 2026-00007) sera attribué{act.post.model?.numero ? ` : ${act.post.model.numero}` : ''}.</p>}</>}
         onClose={() => setAct(null)}
         onConfirm={async (reason) => {
           unwrap(await supabase.rpc('citizen_post_action', { p_id: act!.post.id, p_action: act!.action, p_reason: reason || null }));
@@ -114,7 +116,12 @@ function PostEditor({ item, kind, onClose, onSaved }: { item: StaffPost | null; 
   const [pinned, setPinned] = useState(item?.pinned ?? false);
   const [from, setFrom] = useState(item?.effective_from ?? '');
   const [until, setUntil] = useState(item?.effective_until ?? '');
-  const [signed, setSigned] = useState(item?.signed_by ?? (arrete ? 'Le Préfet de Police' : ''));
+  const [signed, setSigned] = useState(item?.signed_by ?? '');
+  const [visas, setVisas] = useState(item?.model?.visas ?? '');
+  const [qualite, setQualite] = useState(item?.model?.qualite ?? DEFAULT_SIGNATURE);
+  const [faitLe, setFaitLe] = useState(item?.model?.faitLe ?? '');
+  const [numero, setNumero] = useState(item?.model?.numero ?? '');
+  const [pdf, setPdf] = useState<ReturnType<typeof arreteDocOf> | null>(null);
   const [uploading, setUploading] = useState(0);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState(false);
@@ -130,12 +137,16 @@ function PostEditor({ item, kind, onClose, onSaved }: { item: StaffPost | null; 
       setFiles((cur) => [...cur, { path, name: file.name, mime: file.type || 'application/octet-stream', size: file.size }]);
     }
   }
-  const invalid = title.trim().length < 2 || uploading > 0 || (arrete && !body.trim() && files.length === 0) || (!!from && !!until && until < from);
+  const badNumero = arrete && !item?.ref && !!numero.trim() && !/^\d{4}-\d{5}$/.test(numero.trim());
+  const invalid = title.trim().length < 2 || uploading > 0 || (arrete && !body.trim() && files.length === 0) || (!!from && !!until && until < from) || badNumero;
+  const model = arrete ? { visas, qualite, faitLe: faitLe || null, numero: item?.ref ? null : numero.trim() || null } : null;
+  const showPdf = () => setPdf(arreteDocOf({ ref: item?.ref ?? null, title, body, signed_by: signed || null, published_at: item?.published_at ?? null,
+    ended_at: null, model: { visas, qualite, faitLe: faitLe || undefined, numero: numero.trim() || undefined } }, dayKey(new Date())));
   const save = async (publish: boolean) => {
     setBusy(true);
     try {
       unwrap(await supabase.rpc('citizen_post_save', { p_id: item?.id ?? null, p_publish: publish, p_data: {
-        kind, title, summary, category, body, files, pinned, effective_from: from || null, effective_until: until || null, signed_by: signed } }));
+        kind, title, summary, category, body, files, pinned, effective_from: from || null, effective_until: until || null, signed_by: signed, model } }));
       toast('success', publish ? 'Publié dans l’espace citoyen' : 'Enregistré');
       await onSaved();
     } catch (e) { toast('danger', errorMessage(e)); setBusy(false); }
@@ -145,25 +156,44 @@ function PostEditor({ item, kind, onClose, onSaved }: { item: StaffPost | null; 
   return (
     <Modal open size="lg" title={item ? (arrete ? 'Modifier l’arrêté' : 'Modifier l’information') : (arrete ? 'Nouvel arrêté' : 'Nouvelle information citoyenne')} onClose={() => !busy && onClose()} footer={<>
       <Button variant="secondary" onClick={onClose} disabled={busy}>Annuler</Button>
-      <Button variant="secondary" onClick={() => setPreview(!preview)}>{preview ? 'Modifier le texte' : 'Aperçu du texte'}</Button>
+      {arrete
+        ? <Button variant="secondary" disabled={title.trim().length < 2} onClick={showPdf}><Eye /> Aperçu PDF</Button>
+        : <Button variant="secondary" onClick={() => setPreview(!preview)}>{preview ? 'Modifier le texte' : 'Aperçu du texte'}</Button>}
       {published
         ? <Button loading={busy} disabled={invalid} onClick={() => void save(false)}>Enregistrer</Button>
         : <><Button variant="secondary" loading={busy} disabled={invalid} onClick={() => void save(false)}>Enregistrer le brouillon</Button>
           <Button loading={busy} disabled={invalid} onClick={() => void save(true)}><Send /> Publier</Button></>}
     </>}>
       <div className="space-y-4">
-        <TextField label={arrete ? 'Objet de l’arrêté' : 'Titre'} required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)}
-          placeholder={arrete ? 'Portant interdiction de…' : undefined} />
+        <TextField label={arrete ? 'Objet de l’arrêté (« portant… »)' : 'Titre'} required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)}
+          placeholder={arrete ? 'Portant renforcement des mesures de sécurité sur le territoire de Paris' : undefined}
+          hint={arrete ? 'Écrit en capitales sous le numéro, comme sur le modèle.' : undefined} />
         <div className="grid gap-3 sm:grid-cols-2">
+          {arrete && (item?.ref
+            ? <TextField label="Numéro de l’arrêté" value={item.ref} disabled hint="Attribué à la publication, définitif." />
+            : <TextField label="Numéro (facultatif)" maxLength={10} value={numero} onChange={(e) => setNumero(e.target.value)} placeholder="Automatique"
+                error={badNumero ? 'Format AAAA-NNNNN, ex. 2026-00007' : undefined} hint="Vide : numéro suivant de l’année, attribué à la publication." />)}
           <TextField label="Catégorie (facultatif)" maxLength={60} value={category} onChange={(e) => setCategory(e.target.value)} placeholder={arrete ? 'Circulation, sécurité…' : 'Démarches, fermeture…'} />
-          {arrete && <TextField label="Signataire" maxLength={160} value={signed} onChange={(e) => setSigned(e.target.value)} />}
         </div>
         <TextArea label="Résumé (facultatif)" rows={2} maxLength={500} value={summary} onChange={(e) => setSummary(e.target.value)} />
-        {preview
+        {arrete && <TextArea label="Visas et considérants" rows={7} maxLength={20000} value={visas} onChange={(e) => setVisas(e.target.value)}
+          placeholder={'VU le Code de la sécurité intérieure, notamment ses articles L. 211-1 et suivants ;\nCONSIDÉRANT que … ;\nSUR proposition du Secrétaire général de la Zone de Défense et de Sécurité de Paris ;'}
+          hint={<>Un visa par ligne, sous « Le Préfet de police, ». Le premier mot en capitales (<b>VU</b>, <b>CONSIDÉRANT</b>, <b>SUR proposition</b>…) est mis en gras.</>} />}
+        {preview && !arrete
           ? <div className="min-h-[160px] rounded-lg border border-border p-3">{body.trim() ? <RichText text={body} /> : <p className="text-sm text-muted">Aucun texte.</p>}</div>
-          : <TextArea label={arrete ? 'Texte de l’arrêté' : 'Texte'} rows={10} maxLength={40000} value={body} onChange={(e) => setBody(e.target.value)}
-              placeholder={arrete ? '# Article 1\n…\n\n# Article 2\n…' : undefined}
-              hint={<>Mise en forme : <code>**gras**</code>, <code>*italique*</code>, <code># Titre</code>, <code>- élément de liste</code> ; les liens https sont cliquables.</>} />}
+          : <TextArea label={arrete ? 'Dispositif (après « ARRÊTE : »)' : 'Texte'} rows={arrete ? 14 : 10} maxLength={40000} value={body} onChange={(e) => setBody(e.target.value)}
+              placeholder={arrete ? 'TITRE I — DISPOSITIONS GÉNÉRALES\nARTICLE 1 — Objet et durée d’application\nLe présent arrêté …\n\nARTICLE 2 — …\nIl porte notamment sur :\n- la protection des bâtiments ;\n- …' : undefined}
+              hint={arrete
+                ? <>Lignes <code>TITRE …</code> et <code>ARTICLE …</code> : intitulés ; <code>- élément</code> : liste à puces ; <code>**gras**</code> ; ligne vide : nouveau paragraphe. Le dispositif commence sur une nouvelle page.</>
+                : <>Mise en forme : <code>**gras**</code>, <code>*italique*</code>, <code># Titre</code>, <code>- élément de liste</code> ; les liens https sont cliquables.</>} />}
+        {arrete && <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <TextField label="Signataire" maxLength={160} value={signed} onChange={(e) => setSigned(e.target.value)} placeholder="Prénom NOM" hint="En gras sous le bloc de signature." />
+            <TextField label="Fait à Paris, le (facultatif)" type="date" value={faitLe} onChange={(e) => setFaitLe(e.target.value)} hint="Vide : date de publication" />
+          </div>
+          <TextArea label="Bloc de signature" rows={4} maxLength={600} value={qualite} onChange={(e) => setQualite(e.target.value)}
+            hint={<>Une ligne par ligne, alignées à droite ; <code>**SIGNÉ**</code> en gras. Vide : bloc par défaut.</>} />
+        </>}
         {arrete && <div className="grid gap-3 sm:grid-cols-2">
           <TextField label="En vigueur à partir du (facultatif)" type="date" value={from} onChange={(e) => setFrom(e.target.value)} hint="Vide : dès la publication" />
           <TextField label="Jusqu’au (facultatif)" type="date" value={until} onChange={(e) => setUntil(e.target.value)} hint="Vide : sans limite" />
@@ -191,6 +221,7 @@ function PostEditor({ item, kind, onClose, onSaved }: { item: StaffPost | null; 
         </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} /> Mettre à la une (en haut de la liste)</label>
       </div>
+      {pdf && <Modal open size="lg" title="Aperçu de l’arrêté" onClose={() => setPdf(null)}><ArretePdf doc={pdf} /></Modal>}
     </Modal>
   );
 }

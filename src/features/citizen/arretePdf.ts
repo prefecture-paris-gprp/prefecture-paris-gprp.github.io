@@ -1,0 +1,213 @@
+// Composition PDF de l'arrêté au modèle officiel (voir arreteText.ts pour la syntaxe).
+import { PDFDocument, rgb, degrees, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib';
+import fontkit from '@pdf-lib/fontkit';
+import { DEFAULT_SIGNATURE, longDate, parseDispositif, parseVisas, runs, type ArreteDoc, type Run } from './arreteText';
+
+export { DEFAULT_SIGNATURE };
+export interface ArreteAssets {
+  cadre: Uint8Array; logoPrefecture: Uint8Array; logoRepublique: Uint8Array;
+  sans: Uint8Array; sansBold: Uint8Array; serif: Uint8Array; serifBold: Uint8Array;
+}
+
+// -----------------------------------------------------------------------------
+// Composition
+// -----------------------------------------------------------------------------
+const CM = 72 / 2.54;
+const W = 21 * CM; const H = 29.7 * CM;
+const LEFT = 1.372 * CM; const WIDTH = 18.256 * CM;
+const TOP = 5.35 * CM; const BOTTOM = 28.1 * CM;
+const BODY = 10; const LEAD = 12.2; const PARA = 14;
+const BLACK = rgb(0, 0, 0);
+
+interface Fonts { sans: PDFFont; sansBold: PDFFont; serif: PDFFont; serifBold: PDFFont }
+interface Word { text: string; font: PDFFont; size: number; w: number; space: boolean }
+
+/** Caractères absents des polices remplacés (pas de carré vide dans le PDF). */
+function cleaner(fonts: Fonts) {
+  const sets = new Map<PDFFont, Set<number>>();
+  for (const f of Object.values(fonts)) sets.set(f, new Set(f.getCharacterSet()));
+  return (s: string, f: PDFFont) => {
+    const set = sets.get(f)!;
+    return Array.from(s.normalize('NFC').replace(/[\u2028\u2029\u00ad]/g, '').replace(/[\u2009\u202f]/g, '\u00a0'))
+      .map((ch) => (set.has(ch.codePointAt(0)!) ? ch : ch === '\u00a0' ? ' ' : ch === '\u2019' ? "'" : ch.codePointAt(0)! > 0x2bff ? '' : '?')).join('');
+  };
+}
+
+class Composer {
+  pages: PDFPage[] = [];
+  page!: PDFPage;
+  y = 0;
+  constructor(private pdf: PDFDocument, private f: Fonts, private img: { cadre: PDFImage; pp: PDFImage; rf: PDFImage },
+    private clean: (s: string, f: PDFFont) => string, private watermark: { text: string; color: [number, number, number] } | null) {}
+
+  newPage() {
+    this.page = this.pdf.addPage([W, H]);
+    this.pages.push(this.page);
+    this.page.drawImage(this.img.cadre, { x: 0, y: 0, width: W, height: H });
+    this.page.drawImage(this.img.pp, { x: 1.27 * CM, y: H - (0.82 + 3.929) * CM, width: 6.101 * CM, height: 3.929 * CM });
+    this.page.drawImage(this.img.rf, { x: 7.362 * CM, y: H - (0.82 + 4.179) * CM, width: 6.276 * CM, height: 4.179 * CM });
+    if (this.watermark) {
+      const [r, g, b] = this.watermark.color;
+      const size = 96; const font = this.f.sansBold; const t = this.clean(this.watermark.text, font);
+      const w = font.widthOfTextAtSize(t, size);
+      const a = Math.PI / 4.6;
+      this.page.drawText(t, { x: W / 2 - (w / 2) * Math.cos(a) + (size / 3) * Math.sin(a), y: H / 2 - (w / 2) * Math.sin(a) - (size / 3) * Math.cos(a),
+        size, font, color: rgb(r, g, b), opacity: 0.13, rotate: degrees((a * 180) / Math.PI) });
+    }
+    this.y = TOP;
+  }
+  room(h: number) { if (this.y + h > BOTTOM) this.newPage(); }
+  space(h: number) { if (this.y > TOP + 0.1) this.y += h; }
+
+  words(rs: Run[], size: number, regular: PDFFont, bold: PDFFont): Word[] {
+    const out: Word[] = [];
+    for (const r of rs) {
+      const font = r.bold ? bold : regular;
+      const parts = this.clean(r.text, font).split(/( +)/);
+      for (const p of parts) {
+        if (!p) continue;
+        if (/^ +$/.test(p)) { if (out.length) out[out.length - 1]!.space = true; continue; }
+        out.push({ text: p, font, size, w: font.widthOfTextAtSize(p, size), space: false });
+      }
+    }
+    return out;
+  }
+
+  /** Découpe en lignes (mot trop long coupé). */
+  wrap(ws: Word[], width: number): Word[][] {
+    const lines: Word[][] = []; let cur: Word[] = []; let w = 0;
+    const sp = (x: Word) => x.font.widthOfTextAtSize(' ', x.size);
+    for (const word of ws) {
+      const add = (cur.length && cur[cur.length - 1]!.space ? sp(cur[cur.length - 1]!) : 0) + word.w;
+      if (cur.length && w + add > width) { lines.push(cur); cur = []; w = 0; }
+      if (!cur.length && word.w > width) {
+        let s = '';
+        for (const ch of Array.from(word.text)) {
+          if (s && word.font.widthOfTextAtSize(s + ch, word.size) > width) { lines.push([{ ...word, text: s, w: word.font.widthOfTextAtSize(s, word.size), space: false }]); s = ''; }
+          s += ch;
+        }
+        cur = [{ ...word, text: s, w: word.font.widthOfTextAtSize(s, word.size) }]; w = cur[0]!.w; continue;
+      }
+      w += cur.length ? add : word.w;
+      cur.push(word);
+    }
+    if (cur.length) lines.push(cur);
+    return lines;
+  }
+
+  drawLine(line: Word[], x: number, width: number, align: 'left' | 'center' | 'right' | 'justify', lead: number) {
+    const sp = (wd: Word) => wd.font.widthOfTextAtSize(' ', wd.size);
+    const natural = line.reduce((s, wd, i) => s + wd.w + (i < line.length - 1 && wd.space ? sp(wd) : 0), 0);
+    const gaps = line.slice(0, -1).filter((wd) => wd.space).length;
+    let extra = 0; let cx = x;
+    if (align === 'center') cx = x + (width - natural) / 2;
+    else if (align === 'right') cx = x + width - natural;
+    else if (align === 'justify' && gaps > 0) extra = (width - natural) / gaps;
+    const size = Math.max(...line.map((wd) => wd.size));
+    const base = H - (this.y + size * 0.95);
+    line.forEach((wd, i) => {
+      this.page.drawText(wd.text, { x: cx, y: base, size: wd.size, font: wd.font, color: BLACK });
+      cx += wd.w + (i < line.length - 1 && wd.space ? sp(wd) + extra : 0);
+    });
+    this.y += lead;
+  }
+
+  /** Paragraphe : lignes coupées, justifié (sauf dernière ligne). */
+  para(rs: Run[], opts: { size?: number; lead?: number; regular?: PDFFont; bold?: PDFFont; align?: 'left' | 'center' | 'right' | 'justify'; indent?: number } = {}) {
+    const size = opts.size ?? BODY; const lead = opts.lead ?? LEAD; const x = LEFT + (opts.indent ?? 0); const width = WIDTH - (opts.indent ?? 0);
+    const lines = this.wrap(this.words(rs, size, opts.regular ?? this.f.sans, opts.bold ?? this.f.sansBold), width);
+    lines.forEach((l, i) => {
+      this.room(lead);
+      const align = opts.align ?? 'justify';
+      this.drawLine(l, x, width, align === 'justify' && i === lines.length - 1 ? 'left' : align, lead);
+    });
+    return lines.length;
+  }
+  lineCount(rs: Run[], size: number, indent = 0) {
+    return this.wrap(this.words(rs, size, this.f.sans, this.f.sansBold), WIDTH - indent).length;
+  }
+}
+
+export async function buildArretePdf(doc: ArreteDoc, a: ArreteAssets): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create();
+  pdf.registerFontkit(fontkit);
+  const projet = !doc.numero;
+  pdf.setTitle(`Arrêté n°${doc.numero ?? 'projet'} ${doc.portant}`.slice(0, 250));
+  pdf.setAuthor('Préfecture de police');
+  pdf.setCreator('Préfecture de Paris — intranet');
+  pdf.setProducer('Préfecture de Paris');
+  const f: Fonts = {
+    sans: await pdf.embedFont(a.sans, { subset: true }), sansBold: await pdf.embedFont(a.sansBold, { subset: true }),
+    serif: await pdf.embedFont(a.serif, { subset: true }), serifBold: await pdf.embedFont(a.serifBold, { subset: true }),
+  };
+  const img = { cadre: await pdf.embedJpg(a.cadre), pp: await pdf.embedJpg(a.logoPrefecture), rf: await pdf.embedJpg(a.logoRepublique) };
+  const wm = doc.abrogeLe ? { text: 'ABROGÉ', color: [0.75, 0.1, 0.1] as [number, number, number] }
+    : projet || doc.projet ? { text: 'PROJET', color: [0.2, 0.2, 0.2] as [number, number, number] } : null;
+  const c = new Composer(pdf, f, img, cleaner(f), wm);
+
+  // Page 1 : en-tête et visas
+  c.newPage();
+  c.para([{ text: 'PRÉFECTURE DE PARIS', bold: false }], { size: 14, lead: 18, regular: f.serif, align: 'center' });
+  c.y += 8;
+  c.para([{ text: `ARRÊTÉ n°${doc.numero ?? '(attribué à la publication)'}`, bold: true }], { align: 'center', lead: 13 });
+  c.y += 8;
+  c.para([{ text: doc.portant.toLocaleUpperCase('fr-FR'), bold: true }], { align: 'center', lead: 14 });
+  c.y += 6;
+  c.para([{ text: 'Le Préfet de police,', bold: true }], { size: 9.5, regular: f.serifBold, bold: f.serifBold, align: 'left' });
+  for (const v of parseVisas(doc.visas)) { c.y += PARA; c.para(v); }
+
+  // Dispositif : nouvelle page
+  c.newPage();
+  c.para([{ text: 'ARRÊTE :', bold: true }], { align: 'left' });
+  for (const b of parseDispositif(doc.dispositif)) {
+    if (b.type === 'titre' || b.type === 'article') {
+      if (b.gap) c.space(b.type === 'titre' ? 10 : 9);
+      c.room(LEAD * 3);   // titre jamais seul en bas de page
+      c.para([{ text: b.type === 'titre' ? b.text.toLocaleUpperCase('fr-FR') : b.text, bold: true }],
+        { size: 9.5, lead: 12, regular: f.serifBold, bold: f.serifBold, align: 'left' });
+    } else if (b.type === 'para') {
+      if (b.gap) c.space(PARA);
+      for (const l of b.lines) c.para(l);
+    } else if (b.type === 'list') {
+      if (b.gap) c.space(PARA);
+      for (const it of b.items) {
+        c.room(LEAD + 3);
+        const yb = c.y; const pg = c.page;
+        c.para(it, { indent: 1.27 * CM, align: 'left', lead: LEAD + 2.6 });
+        pg.drawText('•', { x: LEFT + 0.7 * CM, y: H - (yb + BODY * 0.95), size: BODY, font: f.sans, color: BLACK });
+      }
+    }
+  }
+
+  // Signature : bloc insécable, aligné à droite
+  const sig = [
+    [{ text: `Fait à Paris, le ${longDate(doc.faitLe)}.`, bold: false }],
+    null,
+    ...doc.signature.replace(/\r\n?/g, '\n').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => runs(l)),
+    ...(doc.signataire.trim() ? [[{ text: doc.signataire.trim(), bold: true }]] : []),
+  ];
+  const sigH = sig.reduce((h, l) => h + (l ? c.lineCount(l, BODY) * LEAD : PARA), 0) + PARA * 2;
+  c.space(PARA * 2);
+  c.room(sigH);
+  for (const l of sig) {
+    if (!l) { c.y += PARA; continue; }
+    c.para(l, { align: 'right', regular: f.sans, bold: f.serifBold });
+  }
+  return pdf.save();
+}
+
+// -----------------------------------------------------------------------------
+// Fichiers du modèle (servis par le site)
+// -----------------------------------------------------------------------------
+let assets: Promise<ArreteAssets> | null = null;
+export function loadArreteAssets(): Promise<ArreteAssets> {
+  const get = (p: string) => fetch(`${import.meta.env.BASE_URL}${p}`).then(async (r) => {
+    if (!r.ok) throw new Error(`Modèle d’arrêté indisponible (${p})`);
+    return new Uint8Array(await r.arrayBuffer());
+  });
+  assets ??= Promise.all([get('modeles/arrete/cadre.jpg'), get('modeles/arrete/logo-prefecture.jpg'), get('modeles/arrete/logo-republique.jpg'),
+    get('fonts/PrefSans-Regular.ttf'), get('fonts/PrefSans-Bold.ttf'), get('fonts/PrefSerif-Regular.ttf'), get('fonts/PrefSerif-Bold.ttf')])
+    .then(([cadre, logoPrefecture, logoRepublique, sans, sansBold, serif, serifBold]) => ({ cadre, logoPrefecture, logoRepublique, sans, sansBold, serif, serifBold }))
+    .catch((e: unknown) => { assets = null; throw e; });
+  return assets;
+}

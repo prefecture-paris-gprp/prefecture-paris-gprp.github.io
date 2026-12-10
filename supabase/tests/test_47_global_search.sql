@@ -12,7 +12,7 @@ select public.citizen_post_save(null, '{"kind":"arrete","title":"Fermeture du po
 select tests.ok(exists (select 1 from public.global_search('zoe berenice') where kind = 'agent' and link like '/rh/agents/%'), 'agent trouvé sans accents ni majuscules');
 select tests.ok(exists (select 1 from public.global_search('BÉRÉ') where kind = 'agent'), 'recherche partielle avec accents');
 select tests.ok(not exists (select 1 from public.global_search('éclair') where kind = 'entreprise'), 'entreprise invisible sans droit finances');
-select tests.ok(exists (select 1 from public.global_search('éclair') where kind = 'citoyen' and title like 'AP-%'), 'arrêté trouvé');
+select tests.ok(exists (select 1 from public.global_search('éclair') where kind = 'citoyen' and title ~ '^[0-9]{4}-'), 'arrêté trouvé');
 select tests.ok((select count(*) from public.global_search('z')) = 0, 'au moins 2 caractères');
 select tests.ok((select count(*) from public.global_search('%%')) = 0, 'jokers neutralisés');
 select tests.logout();
