@@ -34,7 +34,7 @@ export function DashboardPage() {
   const canAdmin = can({ any: ['admin.users'] });
   const canReview = can({ any: ['finance.declarations'] });
   const canHr = can({ any: ['rh.read'] });
-  const pending = useQuery(async () => (canAdmin ? count(supabase.from('profiles').select('id', head).eq('status', 'pending').or('access_kind.is.null,access_kind.eq.prefecture')) : null), [canAdmin]);
+  const pending = useQuery(async () => (canAdmin ? count(supabase.from('profiles').select('id', head).eq('status', 'pending').not('requested_at', 'is', null).or('access_kind.is.null,access_kind.eq.prefecture')) : null), [canAdmin]);
   const toReview = useQuery(async () => (canReview ? count(supabase.from('tax_declarations').select('id', head).eq('status', 'submitted')) : null), [canReview]);
   const graves = useQuery(async () => (canReview ? count(supabase.from('declaration_alerts').select('id', head).eq('level', 3).is('resolved_at', null)) : null), [canReview]);
   const staff = useQuery(async () => (canHr ? count(supabase.from('agents').select('id', head).is('departure_date', null)) : null), [canHr]);

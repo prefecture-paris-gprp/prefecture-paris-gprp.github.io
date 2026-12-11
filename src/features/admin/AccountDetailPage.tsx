@@ -13,7 +13,7 @@ import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
 import type { AccessEvent, AccountStatus, PermissionRow, Profile } from '@/types/db';
-import { STATUS_LABEL } from './AccountsPage';
+import { STATUS_LABEL, statusBadge } from './AccountsPage';
 import { useReferentials } from './useReferentials';
 import { ResetAccessDialog } from './ResetAccessDialog';
 
@@ -102,7 +102,7 @@ export function AccountDetailPage() {
             <Button key={a.status} size="sm" variant={a.tone === 'danger' ? 'danger' : 'primary'} onClick={() => setAction(a)}>{a.label}</Button>))}
             {(profile.status !== 'pending' || profile.requested_at) && <Button size="sm" variant="secondary" onClick={() => setResetting(true)}>Retirer des effectifs</Button>}</>}>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-              <dt className="text-muted">Statut</dt><dd><Badge tone={STATUS_LABEL[profile.status].tone}>{STATUS_LABEL[profile.status].label}</Badge></dd>
+              <dt className="text-muted">Statut</dt><dd><Badge tone={statusBadge(profile).tone}>{statusBadge(profile).label}</Badge></dd>
               <dt className="text-muted">Pseudonyme Discord</dt><dd>{profile.discord_username ?? '—'}</dd>
               <dt className="text-muted">Identifiant Discord</dt><dd className="font-mono">{profile.discord_id ?? '—'}</dd>
               <dt className="text-muted">Demande</dt><dd>{formatDateTime(profile.created_at)}</dd>
