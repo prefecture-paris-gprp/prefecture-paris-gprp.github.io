@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Archive, Ban, Eye, ExternalLink, FileText, ImagePlus, Megaphone, Paperclip, Pencil, Pin, Plus, ScrollText, Send, Trash2, Undo2 } from 'lucide-react';
+import { Archive, Ban, Eye, ExternalLink, FileText, ImagePlus, Megaphone, Paperclip, Pencil, Pin, Plus, ScrollText, Send, Sparkles, Trash2, Undo2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { PageHeader } from '@/components/ui/Card';
@@ -18,7 +18,8 @@ import { ARRETE_STATE, arreteState, POST_STATUS, type ArreteState, type PostFile
 import { PostBody } from './CitizenPages';
 import { ArretePdf } from './ArreteDocument';
 import { DispositifEditor, VisasEditor } from './ArreteBlocks';
-import { arreteDocOf, DEFAULT_SIGNATURE } from './arreteText';
+import { ArreteAiModal, type Draft } from './ArreteAi';
+import { arreteDocOf, DEFAULT_SIGNATURE, sectionsText, visasText } from './arreteText';
 
 type Action = 'publier' | 'depublier' | 'archiver' | 'abroger' | 'supprimer';
 const ACTION: Record<Action, { title: string; label: string; tone: 'primary' | 'danger'; reason?: 'required' | 'optional'; text: string }> = {
@@ -123,6 +124,25 @@ export function PostEditor({ item, kind, onClose, onSaved }: { item: StaffPost |
   const [faitLe, setFaitLe] = useState(item?.model?.faitLe ?? '');
   const [numero, setNumero] = useState(item?.model?.numero ?? '');
   const [tab, setTab] = useState<'form' | 'apercu'>('form');
+  const [ai, setAi] = useState(false);
+  const [blocks, setBlocks] = useState(0);   // remonte les éditeurs par blocs après une rédaction IA
+  const [undo, setUndo] = useState<{ title: string; visas: string; body: string; summary: string; category: string; from: string; until: string } | null>(null);
+  const applyDraft = (d: Draft) => {
+    setUndo({ title, visas, body, summary, category, from, until });
+    if (d.portant) setTitle(d.portant);
+    setVisas(visasText(d.visas));
+    setBody(sectionsText(d.sections));
+    if (d.resume && !summary.trim()) setSummary(d.resume);
+    if (d.categorie && !category.trim()) setCategory(d.categorie);
+    if (d.effectiveFrom) setFrom(d.effectiveFrom);
+    if (d.effectiveUntil) setUntil(d.effectiveUntil);
+    setBlocks((n) => n + 1); setAi(false);
+  };
+  const undoDraft = () => {
+    if (!undo) return;
+    setTitle(undo.title); setVisas(undo.visas); setBody(undo.body); setSummary(undo.summary); setCategory(undo.category); setFrom(undo.from); setUntil(undo.until);
+    setUndo(null); setBlocks((n) => n + 1);
+  };
   const [uploading, setUploading] = useState(0);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState(false);
@@ -175,6 +195,12 @@ export function PostEditor({ item, kind, onClose, onSaved }: { item: StaffPost |
       </div>}
       <div className={arrete ? 'lg:grid lg:grid-cols-2 lg:gap-6' : ''}>
       <div className={`space-y-4 ${arrete && tab === 'apercu' ? 'hidden lg:block' : ''}`}>
+        {arrete && <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-primary-soft/40 p-3">
+          <Sparkles className="h-4 w-4 text-primary" />
+          <p className="min-w-0 flex-1 text-sm">Décrivez le thème et les mesures : Gemini rédige l’arrêté dans l’éditeur.</p>
+          {undo && <Button size="sm" variant="ghost" onClick={undoDraft}><Undo2 /> Annuler la rédaction IA</Button>}
+          <Button size="sm" onClick={() => setAi(true)}><Sparkles /> Rédiger avec l’IA</Button>
+        </div>}
         <TextField label={arrete ? 'Objet de l’arrêté (« portant… »)' : 'Titre'} required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)}
           placeholder={arrete ? 'Portant renforcement des mesures de sécurité sur le territoire de Paris' : undefined}
           hint={arrete ? 'Écrit en capitales sous le numéro, comme sur le modèle.' : undefined} />
@@ -186,9 +212,9 @@ export function PostEditor({ item, kind, onClose, onSaved }: { item: StaffPost |
           <TextField label="Catégorie (facultatif)" maxLength={60} value={category} onChange={(e) => setCategory(e.target.value)} placeholder={arrete ? 'Circulation, sécurité…' : 'Démarches, fermeture…'} />
         </div>
         <TextArea label="Résumé (facultatif)" rows={2} maxLength={500} value={summary} onChange={(e) => setSummary(e.target.value)} />
-        {arrete && <VisasEditor value={visas} onChange={setVisas} />}
+        {arrete && <VisasEditor key={`v${blocks}`} value={visas} onChange={setVisas} />}
         {arrete
-          ? <DispositifEditor value={body} onChange={setBody} />
+          ? <DispositifEditor key={`d${blocks}`} value={body} onChange={setBody} />
           : preview
             ? <div className="min-h-[160px] rounded-lg border border-border p-3">{body.trim() ? <RichText text={body} /> : <p className="text-sm text-muted">Aucun texte.</p>}</div>
             : <TextArea label="Texte" rows={10} maxLength={40000} value={body} onChange={(e) => setBody(e.target.value)}
@@ -235,6 +261,7 @@ export function PostEditor({ item, kind, onClose, onSaved }: { item: StaffPost |
         </div>
       </div>}
       </div>
+      {ai && <ArreteAiModal current={{ portant: title, visas, dispositif: body }} onApply={applyDraft} onClose={() => setAi(false)} />}
     </Modal>
   );
 }
