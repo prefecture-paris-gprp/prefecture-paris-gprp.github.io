@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { FullPageSpinner } from '@/components/ui/Spinner';
 import { Brand } from '@/components/layout/AppShell';
-import { Briefcase, Plus, Send, UserPlus } from 'lucide-react';
+import { Briefcase, Plus, Send, Sparkles, Undo2, UserPlus } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { useAuth } from '@/auth/AuthProvider';
@@ -14,7 +14,7 @@ import { Modal } from '@/components/ui/Modal';
 import { DataTable } from '@/components/ui/DataTable';
 import { SelectField, TextArea, TextField } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/Toast';
-import { errorMessage } from '@/lib/errors';
+import { errorMessage, invokeError } from '@/lib/errors';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { Pill, Tabs, useTab } from './ui';
 
@@ -167,10 +167,45 @@ function OpeningForm({ opening, services, onClose, onDone }: { opening: Opening 
       <div className="space-y-3">
         <TextField label="Intitulé du poste" required value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} />
         <SelectField label="Service" value={v.service} onChange={(e) => setV({ ...v, service: e.target.value })}><option value="">Tous services</option>{services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</SelectField>
-        <TextArea label="Description (missions, profil recherché)" rows={4} value={v.description} onChange={(e) => setV({ ...v, description: e.target.value })} />
+        <AiFiche titre={v.title} service={v.service} description={v.description} onDraft={(description) => setV((cur) => ({ ...cur, description }))} />
+        <TextArea label="Description (missions, profil recherché)" rows={v.description.length > 300 ? 12 : 4} maxLength={4000} value={v.description} onChange={(e) => setV({ ...v, description: e.target.value })} />
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.open} onChange={(e) => setV({ ...v, open: e.target.checked })} /> Poste ouvert aux candidatures</label>
       </div>
     </Modal>
+  );
+}
+
+/** Rédaction de la fiche de poste par l'IA (Edge Function recrutement-ai). */
+function AiFiche({ titre, service, description, onDraft }: { titre: string; service: string; description: string; onDraft: (d: string) => void }) {
+  const [consignes, setConsignes] = useState('');
+  const [improve, setImprove] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [previous, setPrevious] = useState<string | null>(null);
+  const run = async () => {
+    setBusy(true); setError(null);
+    try {
+      const { data, error: err } = await supabase.functions.invoke('recrutement-ai', { body: {
+        titre, service: service || null, consignes, actuel: improve ? description : '' } });
+      if (err) throw new Error(await invokeError(err));
+      const d = (data as { description?: string } | null)?.description;
+      if (!d) throw new Error('Réponse vide. Réessayez.');
+      setPrevious(description); onDraft(d);
+    } catch (e) { setError(errorMessage(e)); }
+    setBusy(false);
+  };
+  return (
+    <div className="space-y-2 rounded-xl border border-border bg-surface-2/50 p-3">
+      <p className="flex items-center gap-2 text-sm font-medium"><Sparkles className="h-4 w-4" /> Rédaction assistée</p>
+      <TextArea label="Consignes pour l’IA (facultatif)" rows={2} maxLength={2000} placeholder="Ex. : poste de nuit, permis B exigé, ton dynamique…" value={consignes} onChange={(e) => setConsignes(e.target.value)} />
+      {description.trim() && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={improve} onChange={(e) => setImprove(e.target.checked)} /> Partir de la description actuelle</label>}
+      {error && <Alert tone="danger">{error}</Alert>}
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" disabled={!titre.trim() || busy} onClick={run}><Sparkles /> {busy ? 'Rédaction…' : 'Rédiger la fiche avec l’IA'}</Button>
+        {previous !== null && !busy && <Button size="sm" variant="secondary" onClick={() => { onDraft(previous); setPrevious(null); }}><Undo2 /> Annuler la rédaction IA</Button>}
+      </div>
+      {!titre.trim() && <p className="text-xs text-muted">Saisissez d’abord l’intitulé du poste.</p>}
+    </div>
   );
 }
 
