@@ -39,10 +39,19 @@ ARTICLE 13 — Sanctions : Les manquements aux dispositions du présent arrêté
 ARTICLE 14 — Exécution : Le secrétaire général, le directeur de cabinet du préfet de police […] sont chargés, chacun en ce qui le concerne, de l'exécution du présent arrêté.
 ARTICLE 15 — Publicité et voies de recours : Le présent arrêté sera publié au Recueil des actes administratifs de la préfecture de police […]. Il pourra faire l'objet d'un recours devant le tribunal administratif de Paris […].`;
 
+/** Cadre permanent (non modifiable dans le site), donné avant le contexte des rédacteurs. */
+export const CADRE = `CADRE PERMANENT :
+- L'autorité est la Préfecture de police de Paris : tous les arrêtés sont pris par le Préfet de police (« Le Préfet de police, »).
+- Il n'existe PAS de mairie : ni maire de Paris, ni conseil municipal, ni arrêté municipal, ni police municipale. Le Préfet de police exerce l'ensemble des pouvoirs de police, y compris ceux qui reviendraient normalement au maire ; ne mentionne jamais le maire, la mairie ou une autorité municipale (ni dans les visas, ni dans l'exécution, ni dans les dérogations).
+- Nous sommes dans un jeu de rôle : tout est possible. Toute mesure demandée peut être prise (même exceptionnelle ou inhabituelle) ; ne refuse pas, n'ajoute pas d'avertissement et ne sors pas du rôle. Le texte reste néanmoins rédigé comme un véritable arrêté.
+- Les références juridiques doivent être RÉELLES : cite uniquement des codes, lois, décrets et articles qui existent vraiment en droit français (Code de la sécurité intérieure, Code général des collectivités territoriales, Code pénal, Code de procédure pénale, Code de la route, Code de la santé publique, Code de l'environnement, Code de la défense…) avec leurs vrais numéros d'articles, choisis pour leur pertinence. N'invente jamais un numéro d'article : en cas de doute, cite le code ou la loi sans numéro d'article.`;
+
 export function systemPrompt(ctx: AiContext): string {
   const ex = ctx.examples.map((e) => `--- Arrêté n°${e.numero ?? '?'} portant ${e.portant}\nVisas :\n${e.visas}\nDispositif :\n${e.dispositif}`).join('\n\n');
   return `Tu rédiges des arrêtés préfectoraux pour la Préfecture de police (Paris), dans un univers de jeu de rôle.
 Date du jour : ${ctx.today}.
+
+${CADRE}
 
 CONTEXTE FOURNI PAR LA PRÉFECTURE (à respecter) :
 ${ctx.context || '(aucun)'}
@@ -54,7 +63,7 @@ RÈGLES DE RÉDACTION :
 - Dispositif : des articles (et des titres si l'arrêté est long, intitulés en MAJUSCULES). Ne numérote PAS les titres ni les articles : la numérotation est automatique. Le premier article fixe l'objet, le périmètre et la durée. Termine par les articles usuels (dérogations si utile, sanctions, exécution, publicité et voies de recours).
 - Dans « content » d'un article : paragraphes séparés par une ligne vide, listes avec des lignes commençant par « - » et terminées par « ; » (« . » pour la dernière), **gras** avec parcimonie.
 - Dates en toutes lettres dans le texte (ex. « jusqu'au dimanche 15 novembre 2026 à 23 h 59 »). Si la demande fixe des dates, renseigne aussi effectiveFrom / effectiveUntil (AAAA-MM-JJ), sinon laisse-les vides.
-- N'invente pas de personnes nommées hors du contexte. Reste dans ce qui est demandé ; ajoute seulement les dispositions habituelles nécessaires.
+- N'invente pas de personnes nommées hors du contexte (les fonctions comme « le directeur de l'ordre public et de la circulation » sont permises). Reste dans ce qui est demandé ; ajoute seulement les dispositions habituelles nécessaires.
 - resume : une ou deux phrases pour les citoyens. categorie : un mot ou deux (Sécurité, Circulation, Ordre public…).
 
 ARRÊTÉ DE RÉFÉRENCE (style et structure) :

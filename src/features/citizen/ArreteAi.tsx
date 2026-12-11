@@ -88,6 +88,7 @@ export function ArreteAiModal({ current, onApply, onClose }: {
         {ctxOpen && <div className="space-y-2 border-t border-border p-3">
           <TextArea label="Ce que l’IA doit savoir" rows={9} maxLength={8000} value={ctx} onChange={(e) => setCtx(e.target.value)}
             hint="Univers RP, institutions, signataires, lieux, événements en cours, habitudes de rédaction. L’IA voit aussi les deux derniers arrêtés publiés." />
+          <p className="text-xs text-muted">Toujours appliqué en plus (fixe) : Préfecture de police de Paris, aucune mairie (le Préfet de police exerce tous les pouvoirs de police), jeu de rôle où tout est possible, références à de vrais articles de loi uniquement.</p>
           <Button size="sm" variant="secondary" loading={savingCtx} disabled={!settings || ctx === settings.context} onClick={() => void saveCtx().then(() => setSettings((s) => (s ? { ...s, context: ctx } : s)))}><Save /> Enregistrer le contexte</Button>
         </div>}
       </div>

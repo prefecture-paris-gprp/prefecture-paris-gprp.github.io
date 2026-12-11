@@ -6,6 +6,9 @@ describe('rédaction IA des arrêtés', () => {
     const s = systemPrompt({ context: 'Serveur RP Grand Paris', today: '2026-12-11', examples: [{ numero: '2026-00006', portant: 'Portant test', visas: 'VU x ;', dispositif: 'ARTICLE 1' }] });
     expect(s).toContain('Serveur RP Grand Paris');
     expect(s).toContain('2026-12-11');
+    expect(s).toContain('Il n\'existe PAS de mairie');
+    expect(s).toContain('RÉELLES');
+    expect(s.indexOf('CADRE PERMANENT')).toBeLessThan(s.indexOf('Serveur RP Grand Paris'));
     expect(s).toContain('Arrêté n°2026-00006 portant Portant test');
     expect(userPrompt({ theme: 'Feux', demande: 'Interdire', brouillon: { dispositif: 'ARTICLE 1 — A' } })).toContain('BROUILLON ACTUEL');
     expect(userPrompt({ theme: 'Feux', demande: 'Interdire', brouillon: null })).not.toContain('BROUILLON');
