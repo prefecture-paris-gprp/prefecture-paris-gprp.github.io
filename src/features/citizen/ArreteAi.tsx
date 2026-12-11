@@ -7,21 +7,12 @@ import { Button } from '@/components/ui/Button';
 import { TextArea, TextField } from '@/components/ui/Field';
 import { Alert } from '@/components/ui/Feedback';
 import { useToast } from '@/components/ui/Toast';
-import { errorMessage } from '@/lib/errors';
+import { errorMessage, invokeError } from '@/lib/errors';
 import type { Draft } from '@shared/arreteAi.ts';
 
 export type { Draft };
 interface Settings { context: string; used: number; limit: number }
 
-/** Message d'erreur renvoyé par l'Edge Function (corps JSON { error }). */
-async function invokeError(error: unknown): Promise<string> {
-  const ctx = (error as { context?: Response }).context;
-  if (ctx && typeof ctx.json === 'function') {
-    const b = await ctx.json().catch(() => null) as { error?: string } | null;
-    if (b?.error) return b.error;
-  }
-  return errorMessage(error);
-}
 
 /** Rédaction d'un arrêté par Gemini : thème + demande (+ brouillon actuel) → brouillon structuré. */
 export function ArreteAiModal({ current, onApply, onClose }: {

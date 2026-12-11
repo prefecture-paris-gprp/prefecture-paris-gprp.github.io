@@ -45,7 +45,7 @@ jobs:
           node-version: 22
       - name: Déployer les fonctions
         run: |
-          for fn in discord-dispatch generate-assessment-pdf generate-hr-pdf push-dispatch import-backup budget-docs chatbot arrete-ai; do
+          for fn in discord-dispatch generate-assessment-pdf generate-hr-pdf push-dispatch import-backup budget-docs chatbot arrete-ai recrutement-ai; do
             echo "→ $fn"
             npx -y supabase@2.40.7 functions deploy "$fn" --project-ref "$PROJECT_REF" \
               --use-api --import-map supabase/functions/deno.json --no-verify-jwt

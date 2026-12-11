@@ -36,3 +36,13 @@ export function toAppError(err: unknown): AppError {
 export function errorMessage(err: unknown): string {
   return toAppError(err).message;
 }
+
+/** Message d'erreur renvoyé par l'Edge Function (corps JSON { error }). */
+export async function invokeError(error: unknown): Promise<string> {
+  const ctx = (error as { context?: Response }).context;
+  if (ctx && typeof ctx.json === 'function') {
+    const b = await ctx.json().catch(() => null) as { error?: string } | null;
+    if (b?.error) return b.error;
+  }
+  return errorMessage(error);
+}
