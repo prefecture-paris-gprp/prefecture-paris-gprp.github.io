@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { unwrap } from '@/lib/useQuery';
+import type { ChatAction } from './actions';
 
 export type ChatStatus = 'bot' | 'attente' | 'conseiller' | 'clos';
 export interface ChatConfig { enabled: boolean; ai_enabled: boolean; online: boolean }
@@ -10,6 +11,7 @@ export interface Conversation {
 export interface ChatMessage {
   id: string; conversation_id: string; sender: 'user' | 'bot' | 'conseiller' | 'systeme'; author_name: string | null; body: string;
   ask_feedback: boolean; feedback: 'oui' | 'non' | null; created_at: string;
+  action?: ChatAction | null; action_status?: 'propose' | 'fait' | 'annule' | 'echec' | null;
 }
 
 export const CONV_COLUMNS = 'id, user_id, user_name, status, assigned_name, created_at, last_message_at, closed_at, closed_by_name, user_read_at, staff_read_at';
@@ -19,7 +21,7 @@ export async function chatConfig(): Promise<ChatConfig> {
 }
 
 export async function loadMessages(conversation: string): Promise<ChatMessage[]> {
-  return unwrap(await supabase.from('chat_messages').select('id, conversation_id, sender, author_name, body, ask_feedback, feedback, created_at')
+  return unwrap(await supabase.from('chat_messages').select('id, conversation_id, sender, author_name, body, ask_feedback, feedback, created_at, action, action_status')
     .eq('conversation_id', conversation).order('created_at')) as ChatMessage[];
 }
 

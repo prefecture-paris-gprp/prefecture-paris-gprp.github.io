@@ -15,6 +15,7 @@ import { currentSubscription, disablePush, enablePush, isIOS, isStandalone, push
 export const CATEGORIES: { code: string; label: string; hint: string }[] = [
   { code: 'messagerie', label: 'Messagerie', hint: 'Nouveaux messages' },
   { code: 'calendrier', label: 'Calendrier', hint: 'Rendez-vous, visiteurs arrivés' },
+  { code: 'contact', label: 'Contact', hint: 'Messages de contact et réponses de la Préfecture' },
   { code: 'securite', label: 'Sécurité', hint: 'Alertes, signalements, visiteurs attendus' },
   { code: 'contrats', label: 'Contrats', hint: 'Documents à signer, contre-signatures' },
   { code: 'paie', label: 'Paie', hint: 'Bulletins de paie' },

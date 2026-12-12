@@ -53,7 +53,7 @@ export function CitizenAppointmentsPage() {
 }
 
 /** Le compte doit être finalisé (carte d'identité vérifiée) pour demander un rendez-vous. */
-function IdentityGate() {
+export function IdentityGate() {
   const { session, userId } = useAuth();
   const toast = useToast();
   const uid = userId ?? session!.user.id;
@@ -105,7 +105,10 @@ function MyRequestsOnly() {
   return q.data && q.data.length > 0 ? <Requests readOnly /> : null;
 }
 
-function Requests({ readOnly = false }: { readOnly?: boolean }) {
+/** Demande « au nom de » : soi-même (citoyen) ou une organisation représentée. */
+export interface RequestAs { kind: 'citoyen' | 'entreprise' | 'service'; id: string | null; label: string }
+
+export function Requests({ readOnly = false, as }: { readOnly?: boolean; as?: RequestAs }) {
   const toast = useToast();
   const q = useQuery(async () => unwrap(await supabase.rpc('citizen_my_appointments')) as MyRequest[], []);
   const [creating, setCreating] = useState(false);
@@ -119,8 +122,8 @@ function Requests({ readOnly = false }: { readOnly?: boolean }) {
   return (
     <div className="space-y-6">
       {readOnly ? null : creating
-        ? <NewRequest onCancel={() => setCreating(false)} onDone={async () => { setCreating(false); await q.reload(); }} />
-        : <Button onClick={() => setCreating(true)}><CalendarPlus /> Nouvelle demande de rendez-vous</Button>}
+        ? <NewRequest as={as} onCancel={() => setCreating(false)} onDone={async () => { setCreating(false); await q.reload(); }} />
+        : <Button onClick={() => setCreating(true)}><CalendarPlus /> Nouvelle demande de rendez-vous{as && as.kind !== 'citoyen' ? ` (${as.label})` : ''}</Button>}
       <section>
         <h2 className="mb-3 text-lg font-semibold">Mes demandes</h2>
         <AsyncView state={q}>{(items) => items.length === 0 ? <EmptyState title="Aucune demande">Vos demandes et les réponses des agents apparaîtront ici.</EmptyState> : (
@@ -133,6 +136,7 @@ function Requests({ readOnly = false }: { readOnly?: boolean }) {
                 </div>
                 <p className="mt-2 font-semibold">{longDate(requestWhen(r))}</p>
                 <p className="text-sm text-muted">{r.agent_name}{r.service ? ` · ${r.service}` : ''} · {r.duration_minutes} min</p>
+                {r.on_behalf && <p className="text-xs text-muted">Au nom de : <strong>{r.on_behalf}</strong></p>}
                 <p className="mt-1 text-sm">{r.reason}</p>
                 {r.status === 'contre_proposition' && r.proposed_start && (
                   <div className="mt-3 rounded-lg bg-primary-soft/60 p-3 text-sm">
@@ -161,7 +165,7 @@ function Requests({ readOnly = false }: { readOnly?: boolean }) {
   );
 }
 
-function NewRequest({ onCancel, onDone }: { onCancel: () => void; onDone: () => Promise<void> }) {
+function NewRequest({ as, onCancel, onDone }: { as?: RequestAs; onCancel: () => void; onDone: () => Promise<void> }) {
   const toast = useToast();
   const agents = useQuery(async () => unwrap(await supabase.rpc('citizen_booking_agents')) as BookingAgent[], []);
   const [agent, setAgent] = useState<BookingAgent | null>(null);
@@ -177,7 +181,7 @@ function NewRequest({ onCancel, onDone }: { onCancel: () => void; onDone: () => 
 
   return (
     <div className="space-y-5 rounded-xl border border-border bg-surface p-4 shadow-sm sm:p-6">
-      <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-semibold">Nouvelle demande</h2><Button size="sm" variant="ghost" onClick={onCancel}>Fermer</Button></div>
+      <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-semibold">Nouvelle demande{as && as.kind !== 'citoyen' ? ` — au nom de ${as.label}` : ''}</h2><Button size="sm" variant="ghost" onClick={onCancel}>Fermer</Button></div>
       <section>
         <p className="field-label mb-2">1. Agent</p>
         <AsyncView state={agents}>{(list) => list.length === 0 ? <Alert tone="info">Aucun agent ne reçoit de demandes pour le moment. Réessayez plus tard.</Alert> : (
@@ -210,7 +214,7 @@ function NewRequest({ onCancel, onDone }: { onCancel: () => void; onDone: () => 
         <Button loading={busy} disabled={!ready} onClick={async () => {
           setBusy(true);
           try {
-            unwrap(await supabase.rpc('citizen_appointment_request', { p_agent: agent.id, p_start: slot, p_reason: reason }));
+            unwrap(await supabase.rpc('contact_appointment_request', { p_agent: agent.id, p_start: slot, p_reason: reason, p_kind: as?.kind ?? 'citoyen', p_org: as?.kind === 'citoyen' ? null : as?.id ?? null }));
             toast('success', 'Demande envoyée : l’agent va vous répondre');
             await onDone();
           } catch (e) { toast('danger', errorMessage(e)); setBusy(false); await slots.reload(); }

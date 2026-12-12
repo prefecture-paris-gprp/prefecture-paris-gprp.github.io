@@ -52,6 +52,7 @@ export function CitizenInboxPage() {
                   <span className="ml-auto text-muted">Reçue le {formatDateTime(r.created_at)}</span>
                 </div>
                 <p className="mt-2 font-semibold">{r.citizen_name}{r.discord_username && <span className="font-normal text-muted"> · @{r.discord_username}</span>}</p>
+                {r.on_behalf && <p className="text-sm"><Badge tone="info">{r.as_kind === 'service' ? 'Service public' : 'Entreprise'}</Badge> <strong>{r.on_behalf}</strong></p>}
                 {r.id_number && <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
                   {r.identity_verified ? <Badge tone="success">Identité vérifiée</Badge> : <Badge tone="danger">Identité non vérifiée</Badge>}
                   Né(e) le {formatDate(r.birth_date)} · carte n° <span className="font-mono">{r.id_number}</span></p>}

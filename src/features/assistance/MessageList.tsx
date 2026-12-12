@@ -6,17 +6,19 @@ import { ChatText } from './ChatText';
 const hour = (s: string) => new Date(s).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
 
 /** Fil de messages. « mine » : messages alignés à droite (la personne côté bulle, le conseiller côté Espace chatbot). */
-export function MessageList({ messages, mine, userName, onNavigate, after, empty }: {
+export function MessageList({ messages, mine, userName, onNavigate, after, empty, renderAction }: {
   messages: ChatMessage[]; mine: 'user' | 'staff'; userName?: string; onNavigate?: () => void; after?: ReactNode; empty?: ReactNode;
+  /** Carte d'action proposée par l'assistant (sous son message). */
+  renderAction?: (m: ChatMessage) => ReactNode;
 }) {
   const end = useRef<HTMLDivElement>(null);
-  const last = messages.at(-1)?.id;
+  const last = `${messages.at(-1)?.id}:${messages.at(-1)?.action_status ?? ''}`;
   useEffect(() => { end.current?.scrollIntoView?.({ block: 'end' }); }, [last, after]);
   return (
     <div className="space-y-2.5">
       {messages.length === 0 && empty}
       {messages.map((m) => {
-        if (m.sender === 'systeme') return <p key={m.id} className="px-2 text-center text-xs text-muted">{m.body}</p>;
+        if (m.sender === 'systeme') return <p key={m.id} className="px-2 text-center text-xs text-muted"><ChatText body={m.body} onNavigate={onNavigate} /></p>;
         const right = mine === 'user' ? m.sender === 'user' : m.sender === 'conseiller';
         const label = m.sender === 'bot' ? 'Assistant' : m.sender === 'conseiller' ? `Conseiller${m.author_name ? ` · ${m.author_name}` : ''}`
           : mine === 'staff' ? (userName ?? m.author_name ?? 'Utilisateur') : 'Vous';
@@ -30,6 +32,7 @@ export function MessageList({ messages, mine, userName, onNavigate, after, empty
             <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${right ? 'rounded-br-md bg-primary text-primary-ink' : 'rounded-bl-md bg-surface-2 text-ink'}`}>
               <ChatText body={m.body} onNavigate={onNavigate} inverse={right} />
             </div>
+            {m.action && renderAction?.(m)}
           </div>
         );
       })}

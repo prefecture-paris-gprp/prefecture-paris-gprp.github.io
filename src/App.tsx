@@ -78,6 +78,8 @@ import { CitizenArretesPage, CitizenHome, CitizenInfoPage } from '@/features/cit
 import { CitizenAppointmentsPage } from '@/features/citizen/CitizenAppointments';
 import { CitizenAdminPage } from '@/features/citizen/CitizenAdminPage';
 import { CitizenInboxPage } from '@/features/citizen/CitizenInboxPage';
+import { CitizenContactPage, ContactPage } from '@/features/contact/ContactPages';
+import { ContactInboxPage } from '@/features/contact/ContactInboxPage';
 import { CitizenIdentitiesPage } from '@/features/citizen/CitizenIdentitiesPage';
 import { AssistancePage } from '@/features/assistance/AssistancePage';
 import { ChatBubble } from '@/features/assistance/ChatBubble';
@@ -113,6 +115,7 @@ export function AppRoutes() {
         <Route path="arretes" element={<CitizenArretesPage />} />
         <Route path="arretes/:id" element={<CitizenArretesPage />} />
         <Route path="rendez-vous" element={<CitizenAppointmentsPage />} />
+        <Route path="contact" element={<CitizenContactPage />} />
       </Route>
       <Route path="/en-attente" element={<PendingPage />} />
       <Route path="/acces-bloque" element={<BlockedPage />} />
@@ -121,6 +124,7 @@ export function AppRoutes() {
         <Route element={<AppShell />}>
           <Route index element={<DashboardPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="contact" element={<ContactPage />} />
           <Route path="galerie" element={<GalleryPage />} />
           <Route path="notifications/reglages" element={<NotificationPreferencesPage />} />
           {/* Espace entreprise : dirigeant (même en attente côté Préfecture) ou agent habilité ; la RLS tranche. */}
@@ -235,6 +239,9 @@ export function AppRoutes() {
           </Route>
           <Route element={<RequirePermission check={{ any: ['crise.manage', 'admin.settings'] }} />}>
             <Route path="admin/cartes" element={<CartesSettingsPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['contact.manage'] }} />}>
+            <Route path="contacts" element={<ContactInboxPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['citizens.requests', 'calendar.read', 'calendar.write'] }} />}>
             <Route path="rendez-vous-citoyens" element={<CitizenInboxPage />} />

@@ -8,15 +8,17 @@ import { errorMessage } from '@/lib/errors';
 import { Button } from '@/components/ui/Button';
 import { chatConfig, CONV_COLUMNS, loadMessages, type ChatConfig, type ChatMessage, type Conversation } from './api';
 import { MessageList } from './MessageList';
+import { ActionCard } from './ActionCard';
+import { runChatAction } from './actions';
 
 const WELCOME: ChatMessage = {
   id: 'bienvenue', conversation_id: '', sender: 'bot', author_name: null, ask_feedback: false, feedback: null, created_at: new Date().toISOString(),
-  body: 'Bonjour ! Je suis l’assistant de la Préfecture. Posez votre question sur le site ou ses informations (entreprises, crises, vos contrats…). Si ma réponse ne vous aide pas, un conseiller peut prendre le relais.',
+  body: 'Bonjour ! Je suis l’assistant de la Préfecture. Posez votre question sur le site ou ses informations (entreprises, crises, vos contrats…), ou demandez-moi de faire quelque chose : je vous propose l’action et je ne fais rien sans votre confirmation. Si ma réponse ne vous aide pas, un conseiller peut prendre le relais.',
 };
 
 /** Bulle d'assistance en bas à droite de toutes les pages (retirée si l'administrateur désactive le chatbot). */
 export function ChatBubble() {
-  const { session, userId } = useAuth();
+  const { session, userId, profile } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
   const [config, setConfig] = useState<ChatConfig | null>(null);
@@ -100,6 +102,23 @@ export function ChatBubble() {
     }
   });
 
+  // Action proposée par l'assistant : exécutée avec les droits de la personne après confirmation.
+  const confirmAction = (m: ChatMessage) => run(`act-${m.id}`, async () => {
+    let res: { note: string; goto?: string };
+    try { res = await runChatAction(m.action!, profile?.access_kind === 'citoyen' && profile.status !== 'approved'); }
+    catch (e) {
+      const msg = errorMessage(e);
+      await supabase.rpc('chat_action_set', { p_message: m.id, p_status: 'echec', p_note: msg });
+      throw new Error(`Action non effectuée : ${msg}`);
+    }
+    unwrap(await supabase.rpc('chat_action_set', { p_message: m.id, p_status: 'fait', p_note: res.note }));
+    if (active) setMessages(await loadMessages(active.id));
+    if (res.goto) { navigate(res.goto); if (isPhone()) setOpen(false); }
+  });
+  const cancelAction = (m: ChatMessage) => run(`act-${m.id}`, async () => {
+    unwrap(await supabase.rpc('chat_action_set', { p_message: m.id, p_status: 'annule' }));
+    if (active) setMessages(await loadMessages(active.id));
+  });
   const feedback = (m: ChatMessage, ok: boolean) => run(`fb-${m.id}`, () => supabase.rpc('chat_feedback', { p_message: m.id, p_ok: ok }).then(unwrap));
   const escalate = () => active && run('esc', () => supabase.rpc('chat_escalate', { p_conv: active.id }).then(unwrap));
   const close = () => active && run('close', () => supabase.rpc('chat_close', { p_conv: active.id }).then(unwrap));
@@ -136,10 +155,12 @@ export function ChatBubble() {
             <>
               <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto p-3">
                 <MessageList messages={shown} mine="user" onNavigate={() => setOpen(false)}
+                  renderAction={(m) => <ActionCard m={m} busy={busy === `act-${m.id}`}
+                    onConfirm={active ? () => void confirmAction(m) : undefined} onCancel={() => void cancelAction(m)} />}
                   empty={<>
                     <MessageList messages={[WELCOME]} mine="user" />
                     <p className="mt-3 rounded-lg bg-surface-2 px-3 py-2 text-[11px] text-muted">
-                      L’assistant consulte uniquement ce que votre compte peut voir sur le site et ne peut rien modifier. Ne lui donnez jamais de mot de passe ni d’information personnelle réelle.
+                      L’assistant consulte uniquement ce que votre compte peut voir sur le site ; il peut vous proposer une action, effectuée seulement si vous la confirmez, avec les droits de votre compte. Ne lui donnez jamais de mot de passe ni d’information personnelle réelle.
                     </p>
                   </>}
                   after={<>

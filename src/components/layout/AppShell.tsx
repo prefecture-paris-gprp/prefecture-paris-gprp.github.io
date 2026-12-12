@@ -101,7 +101,7 @@ export function AppShell() {
   const approved = profile?.status === 'approved';
 
   const groups = NAVIGATION.map((g) => ({
-    ...g, items: g.items.filter((i) => !(i.agentOnly && !isStaff) && (i.check ? can(i.check) : i.approvedOnly ? approved && isStaff : true)),
+    ...g, items: g.items.filter((i) => !(i.agentOnly && !isStaff) && !(i.partnerOnly && isStaff && companies.length === 0 && budgetAccounts.length === 0) && (i.check ? can(i.check) : i.approvedOnly ? approved && isStaff : true)),
   })).filter((g) => g.items.length > 0);
 
   const searchPages: SearchPage[] = [
