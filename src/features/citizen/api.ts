@@ -48,12 +48,14 @@ export interface BookingAgent { id: string; name: string; grade: string | null; 
 export interface MyRequest {
   id: string; ref: string; agent_name: string; service: string | null; reason: string; requested_start: string; duration_minutes: number;
   proposed_start: string | null; scheduled_start: string | null; status: RequestStatus; agent_note: string | null; history: HistoryEntry[]; created_at: string;
+  on_behalf?: string | null;
 }
 export interface InboxRequest {
   id: string; ref: string; citizen_name: string; discord_username: string | null; agent_id: string; agent_name: string; reason: string;
   requested_start: string; duration_minutes: number; proposed_start: string | null; scheduled_start: string | null; status: RequestStatus;
   agent_note: string | null; appointment_id: string | null; history: HistoryEntry[]; created_at: string; mine: boolean;
   birth_date: string | null; id_number: string | null; identity_verified: boolean;
+  as_kind?: 'citoyen' | 'entreprise' | 'service'; on_behalf?: string | null;
 }
 
 export const REQUEST_STATUS: Record<RequestStatus, { label: string; tone: 'warning' | 'info' | 'success' | 'danger' | 'neutral' }> = {

@@ -6,8 +6,11 @@
 // Gemini peut consulter les données du site via l'outil « consulter » : les
 // requêtes passent par la base AVEC LE JETON DE LA PERSONNE (mêmes droits que sur
 // le site), en lecture seule, et les identifiants réels sont retirés (redactRows).
+// Gemini peut aussi PROPOSER une action (outil « proposer_action ») : elle est
+// enregistrée avec le message, la personne la confirme dans la bulle et le site
+// l'exécute avec ses propres droits. Rien n'est modifié ici.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.46.1';
-import { faqReply, NO_ANSWER, redactRows, systemPrompt, TABLES, type ChatTurn, type Faq, type Me } from '../_shared/chatbot.ts';
+import { ACTION_TOOL, actionRefs, buildAction, faqReply, NO_ANSWER, redactRows, systemPrompt, TABLES, type ChatAction, type ChatTurn, type Faq, type Me } from '../_shared/chatbot.ts';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -43,7 +46,7 @@ const TOOL = {
       },
       required: ['table'],
     },
-  }],
+  }, ACTION_TOOL],
 };
 
 const COL = /^[a-z_][a-z0-9_]*$/;
@@ -73,7 +76,18 @@ async function consult(user: SupabaseClient, args: Record<string, unknown>): Pro
   return { nombre: r.rows.length, lignes: r.rows, ...(r.tronque ? { remarque: 'résultat tronqué : affinez les filtres ou les colonnes' } : {}) };
 }
 
-async function gemini(key: string, ctx: Context, user: SupabaseClient, me: Me | undefined): Promise<{ text: string | null; error: string | null; calls: number }> {
+/** Vérifie la proposition (noms lus en base avec les droits de la personne) et construit l'action à confirmer. */
+async function propose(user: SupabaseClient, args: Record<string, unknown>, me: Me | undefined): Promise<ChatAction | { erreur: string }> {
+  const refs = actionRefs(args);
+  const [svc, person] = await Promise.all([
+    refs.service ? user.rpc('contact_services').then(({ data }) => ((data ?? []) as { id: string; name: string }[]).find((x) => x.id === refs.service)?.name ?? null) : Promise.resolve(null),
+    refs.personne ? user.from('profiles').select('rp_name, discord_username').eq('id', refs.personne).maybeSingle()
+      .then(({ data }) => (data ? (data as { rp_name: string | null }).rp_name ?? 'ce compte' : null)) : Promise.resolve(null),
+  ]);
+  return buildAction(args, { service: svc, personne: person, me });
+}
+
+async function gemini(key: string, ctx: Context, user: SupabaseClient, me: Me | undefined): Promise<{ text: string | null; error: string | null; calls: number; action?: ChatAction }> {
   const model = Deno.env.get('GEMINI_MODEL') || 'gemini-3.5-flash-lite';
   // Gemini 2.5 : réflexion coupée (sinon elle consomme la limite). Modèles récents : réglage par défaut, limite large.
   const generationConfig = model.startsWith('gemini-2.5')
@@ -110,8 +124,18 @@ async function gemini(key: string, ctx: Context, user: SupabaseClient, me: Me | 
     const responses: Part[] = [];
     for (const p of fnCalls.slice(0, 4)) {
       calls++;
+      const args = p.functionCall!.args ?? {};
+      if (p.functionCall!.name === 'proposer_action') {
+        const action = await propose(user, args, me).catch((e) => ({ erreur: String(e).slice(0, 200) }));
+        if (!('erreur' in action)) {
+          const expl = String(args.explication ?? '').trim().slice(0, 1500) || 'Je vous propose l’action suivante.';
+          return { text: `${expl}\n\nVérifiez les informations puis confirmez : rien n’est fait sans votre accord.`, error: null, calls, action };
+        }
+        responses.push({ functionResponse: { name: 'proposer_action', response: { resultat: action } } });
+        continue;
+      }
       const result = p.functionCall!.name === 'consulter'
-        ? await consult(user, p.functionCall!.args ?? {}).catch((e) => ({ erreur: String(e).slice(0, 200) }))
+        ? await consult(user, args).catch((e) => ({ erreur: String(e).slice(0, 200) }))
         : { erreur: 'Outil inconnu' };
       responses.push({ functionResponse: { name: p.functionCall!.name, response: { resultat: result } } });
     }
@@ -148,7 +172,7 @@ Deno.serve(async (req) => {
 
   const question = [...ctx.messages].reverse().find((m) => m.sender === 'user')?.body ?? '';
   const key = Deno.env.get('GEMINI_API_KEY') ?? '';
-  let answer: string | null = null, source = 'faq', aiError: string | null = null;
+  let answer: string | null = null, source = 'faq', aiError: string | null = null, action: ChatAction | null = null;
   if (ctx.config.ai_enabled && !key) aiError = 'Clé GEMINI_API_KEY absente';
   else if (ctx.config.ai_enabled) {
     // Client « au nom de la personne » : la base applique ses droits (RLS) à chaque lecture.
@@ -158,12 +182,12 @@ Deno.serve(async (req) => {
     });
     const me = await whoAmI(user, who.user.id).catch(() => undefined);
     const r = await gemini(key, ctx, user, me).catch((e) => ({ text: null, error: String(e).slice(0, 300), calls: 0 }));
-    answer = r.text; aiError = r.error;
+    answer = r.text; aiError = r.error; action = r.action ?? null;
     if (answer) source = 'ia';
   }
   if (aiError) console.error('Gemini', aiError);
   answer ??= faqReply(question, ctx.faq);
-  const { error: postErr } = await db.rpc('chat_bot_post', { p_conv: body.conversation, p_body: answer || NO_ANSWER, p_source: source, p_error: aiError });
+  const { error: postErr } = await db.rpc('chat_bot_post', { p_conv: body.conversation, p_body: answer || NO_ANSWER, p_source: source, p_error: aiError, p_action: action });
   if (postErr) return json({ error: postErr.message }, 500);
   return json({ source, aiError });
 });

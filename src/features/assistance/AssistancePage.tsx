@@ -16,6 +16,7 @@ import { useToast } from '@/components/ui/Toast';
 import { downloadBytes } from '@/components/ui/OfficeViewer';
 import { chatConfig, CONV_COLUMNS, loadMessages, STATUS_LABEL, transcript, type ChatMessage, type ChatStatus, type Conversation } from './api';
 import { MessageList } from './MessageList';
+import { ActionCard } from './ActionCard';
 
 interface InboxRow { id: string; user_name: string; status: ChatStatus; assigned_name: string | null; created_at: string; last_message_at: string;
   closed_at: string | null; closed_by_name: string | null; unread: boolean; last_body: string | null; messages: number }
@@ -186,7 +187,7 @@ function ConversationPane({ id, onBack, canReply, onChange }: { id: string; onBa
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4 lg:max-h-[60vh]">
-        <MessageList messages={msgs} mine="staff" userName={c.user_name} />
+        <MessageList renderAction={(m) => <ActionCard m={m} />} messages={msgs} mine="staff" userName={c.user_name} />
       </div>
       {open && canReply && (
         <form className="flex items-end gap-2 border-t border-border p-3" onSubmit={(e) => {
