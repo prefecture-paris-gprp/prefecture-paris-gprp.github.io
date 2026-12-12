@@ -209,6 +209,53 @@ function AiFiche({ titre, service, description, onDraft }: { titre: string; serv
   );
 }
 
+interface Analyse { resume: string; pointsForts: string[]; pointsAttention: string[]; questions: string[]; avis: string }
+
+/** Analyse de la candidature par l'IA : aide à la décision (résumé, points, questions d'entretien). */
+function AiAnalyse({ appId, onSaved }: { appId: string; onSaved: () => Promise<unknown> | void }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [res, setRes] = useState<{ analyse: Analyse; note: string } | null>(null);
+  const [saved, setSaved] = useState(false);
+  const run = async () => {
+    setBusy(true); setError(null);
+    try {
+      const { data, error: err } = await supabase.functions.invoke('recrutement-ai', { body: { candidature: appId } });
+      if (err) throw new Error(await invokeError(err));
+      const d = data as { analyse?: Analyse; note?: string } | null;
+      if (!d?.analyse || !d.note) throw new Error('Réponse vide. Réessayez.');
+      setRes({ analyse: d.analyse, note: d.note }); setSaved(false);
+    } catch (e) { setError(errorMessage(e)); }
+    setBusy(false);
+  };
+  const list = (t: string, items: string[], ordered = false) => items.length > 0 && (
+    <div><p className="text-xs font-semibold uppercase tracking-wide text-muted">{t}</p>
+      {ordered ? <ol className="ml-5 list-decimal space-y-0.5">{items.map((i, k) => <li key={k}>{i}</li>)}</ol>
+        : <ul className="ml-5 list-disc space-y-0.5">{items.map((i, k) => <li key={k}>{i}</li>)}</ul>}</div>);
+  return (
+    <div className="space-y-2 rounded-xl border border-border bg-surface-2/50 p-3 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="flex flex-1 items-center gap-2 font-medium"><Sparkles className="h-4 w-4" /> Analyse par l’IA</p>
+        <Button size="sm" variant={res ? 'secondary' : 'primary'} loading={busy} onClick={run}><Sparkles /> {res ? 'Relancer' : 'Analyser la candidature'}</Button>
+      </div>
+      {!res && !error && <p className="text-xs text-muted">Résumé, points forts, points d’attention et questions d’entretien adaptées au poste. Aide à la décision uniquement : c’est vous qui décidez.</p>}
+      {error && <Alert tone="danger">{error}</Alert>}
+      {res && <div className="space-y-2">
+        <p>{res.analyse.resume}</p>
+        {list('Points forts', res.analyse.pointsForts)}
+        {list('Points d’attention', res.analyse.pointsAttention)}
+        {list('Questions d’entretien', res.analyse.questions, true)}
+        {res.analyse.avis && <p className="rounded-lg bg-surface px-2 py-1.5"><strong>Avis :</strong> {res.analyse.avis}</p>}
+        <Button size="sm" variant="secondary" disabled={saved} onClick={async () => {
+          try { unwrap(await supabase.rpc('application_note_add', { p_id: appId, p_body: res.note })); setSaved(true); toast('success', 'Analyse ajoutée aux notes internes'); await onSaved(); }
+          catch (e) { toast('danger', errorMessage(e)); }
+        }}>{saved ? 'Ajoutée aux notes' : 'Ajouter aux notes internes'}</Button>
+      </div>}
+    </div>
+  );
+}
+
 function ApplicationModal({ app, openings, services, grades, onClose, onDone }: { app: Application; openings: Opening[]; services: { id: string; name: string }[]; grades: { id: string; name: string }[]; onClose: () => void; onDone: () => Promise<void> }) {
   const { can } = useAuth();
   const toast = useToast();
@@ -254,9 +301,10 @@ function ApplicationModal({ app, openings, services, grades, onClose, onDone }: 
           <p className="text-xs text-muted sm:col-span-3">Crée la fiche agent (identité, Discord, arrivée aujourd’hui). Il restera à valider son compte et à établir son contrat.</p>
           <Button className="sm:col-span-3" onClick={() => run(() => supabase.rpc('application_hire', { p_id: app.id, p_service: v.service || null, p_grade: v.grade || null, p_position: v.position || null }), 'Fiche agent créée')}><UserPlus /> Recruter</Button>
         </div>}
+        <AiAnalyse appId={app.id} onSaved={() => notes.reload()} />
         <div>
           <p className="field-label">Notes internes</p>
-          <ul className="space-y-1 text-sm">{(notes.data ?? []).map((n) => <li key={n.id} className="rounded bg-surface-2 px-2 py-1"><span className="text-xs text-muted">{n.author_name} · {formatDateTime(n.created_at)}</span><br />{n.body}</li>)}</ul>
+          <ul className="space-y-1 text-sm">{(notes.data ?? []).map((n) => <li key={n.id} className="whitespace-pre-wrap rounded bg-surface-2 px-2 py-1"><span className="text-xs text-muted">{n.author_name} · {formatDateTime(n.created_at)}</span><br />{n.body}</li>)}</ul>
           <div className="mt-2 flex gap-2"><div className="flex-1"><TextField label="Ajouter une note" value={note} onChange={(e) => setNote(e.target.value)} /></div>
             <Button className="self-end" disabled={!note.trim()} onClick={async () => { try { unwrap(await supabase.rpc('application_note_add', { p_id: app.id, p_body: note })); setNote(''); await notes.reload(); } catch (e) { toast('danger', errorMessage(e)); } }}>Ajouter</Button></div>
         </div>

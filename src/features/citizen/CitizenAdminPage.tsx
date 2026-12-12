@@ -161,10 +161,10 @@ export function PostEditor({ item, kind, onClose, onSaved }: { item: StaffPost |
   const badNumero = arrete && !item?.ref && !!numero.trim() && !/^\d{4}-\d{5}$/.test(numero.trim());
   const invalid = title.trim().length < 2 || uploading > 0 || (arrete && !body.trim() && files.length === 0) || (!!from && !!until && until < from) || badNumero;
   const model = arrete ? { visas, qualite, faitLe: faitLe || null, numero: item?.ref ? null : numero.trim() || null } : null;
-  const liveDoc = useMemo(() => (arrete ? arreteDocOf({ ref: item?.ref ?? null, title: title.trim() || 'Portant …', body, signed_by: signed || null,
+  const liveDoc = useMemo(() => (arrete ? arreteDocOf({ id: item?.id ?? null, ref: item?.ref ?? null, title: title.trim() || 'Portant …', body, signed_by: signed || null,
     published_at: item?.published_at ?? null, ended_at: null,
     model: { visas, qualite: qualite.trim() ? qualite : undefined, faitLe: faitLe || undefined, numero: numero.trim() || undefined } }, dayKey(new Date())) : null),
-  [arrete, item?.ref, item?.published_at, title, body, signed, visas, qualite, faitLe, numero]);
+  [arrete, item?.id, item?.ref, item?.published_at, title, body, signed, visas, qualite, faitLe, numero]);
   // Aperçu recomposé une demi-seconde après la dernière frappe
   const [shown, setShown] = useState(liveDoc);
   useEffect(() => { const t = window.setTimeout(() => setShown(liveDoc), 500); return () => window.clearTimeout(t); }, [liveDoc]);

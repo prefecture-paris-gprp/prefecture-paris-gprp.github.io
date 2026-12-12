@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ficheText, MAX_DESCRIPTION, normalizeFiche, systemPrompt, userPrompt } from './recrutementAi';
+import { analyseText, candidaturePrompt, ficheText, MAX_DESCRIPTION, normalizeAnalyse, normalizeFiche, systemPrompt, userPrompt } from './recrutementAi';
 
 describe('rédaction IA des fiches de poste', () => {
   it('consignes : service, grades, exemples', () => {
@@ -19,5 +19,16 @@ describe('rédaction IA des fiches de poste', () => {
     expect(normalizeFiche(null).missions).toEqual([]);
     const long = ficheText({ accroche: 'a'.repeat(600), missions: Array(8).fill('m'.repeat(300)), profil: Array(7).fill('p'.repeat(300)), atouts: [], conditions: [] });
     expect(long.length).toBeLessThanOrEqual(MAX_DESCRIPTION);
+  });
+  it('analyse de candidature : consignes, nettoyage, note', () => {
+    const p = candidaturePrompt({ today: '2026-12-12', poste: { titre: 'Agent d’accueil', description: 'Accueillir', service: 'Accueil' },
+      candidat: { prenom: 'Jean', age: 31, motivation: 'Motivé', experience: '', disponibilites: 'Soir', statut: 'nouvelle', deposee: '2026-12-10' }, notes: ['Bon contact'] });
+    expect(p.system).toContain('jamais une décision');
+    expect(p.user).toContain('POSTE : Agent d’accueil (service Accueil)');
+    expect(p.user).toContain('(non renseignée)');
+    expect(p.user).toContain('- Bon contact');
+    const a = normalizeAnalyse({ resume: ' Bon profil. ', pointsForts: ['- Motivé'], pointsAttention: [], questions: ['1. Pourquoi ?'], avis: 'À rencontrer' });
+    expect(a).toEqual({ resume: 'Bon profil.', pointsForts: ['Motivé'], pointsAttention: [], questions: ['Pourquoi ?'], avis: 'À rencontrer' });
+    expect(analyseText(a)).toBe('Analyse IA (aide à la décision)\n\nBon profil.\n\nPoints forts :\n• Motivé\n\nQuestions d’entretien :\n• Pourquoi ?\n\nAvis : À rencontrer');
   });
 });

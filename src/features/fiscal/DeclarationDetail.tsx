@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BadgeX } from 'lucide-react';
+import { BadgeX, Paperclip } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { unwrap } from '@/lib/useQuery';
 import { useAuth } from '@/auth/AuthProvider';
@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
 import { formatDateTime, formatEuro, formatPeriod } from '@/lib/format';
-import type { Declaration, DeclarationPreview, Tranche } from '@/types/db';
+import type { ChargesCap, Declaration, DeclarationPreview, Tranche } from '@/types/db';
 import { DECL_STATUS } from '@/features/companies/api';
 
 function Tranches({ title, rows }: { title: string; rows: Tranche[] }) {
@@ -28,7 +28,7 @@ function Tranches({ title, rows }: { title: string; rows: Tranche[] }) {
   );
 }
 
-type Calc = Pick<DeclarationPreview, 'ca' | 'charges' | 'masse' | 'resultat' | 'impotBrut' | 'impot' | 'cotisationsBrutes' | 'cotisations' | 'majPct' | 'majoration' | 'total' | 'exoneration'> & { detail: { is: Tranche[]; cot: Tranche[]; cotBase: string } };
+type Calc = Pick<DeclarationPreview, 'ca' | 'charges' | 'masse' | 'resultat' | 'impotBrut' | 'impot' | 'cotisationsBrutes' | 'cotisations' | 'majPct' | 'majoration' | 'total' | 'exoneration'> & { detail: { is: Tranche[]; cot: Tranche[]; cotBase: string } & ChargesCap };
 
 /** Détail du calcul, identique pour l'aperçu et la déclaration enregistrée. */
 export function CalculationBreakdown({ c }: { c: Calc }) {
@@ -39,6 +39,11 @@ export function CalculationBreakdown({ c }: { c: Calc }) {
       <div className="space-y-1">
         {line('Chiffre d’affaires déclaré', c.ca)}
         {line('− Charges', -c.charges)}
+        {(c.detail.chargesNonDeductibles ?? 0) > 0 && (<>
+          {line(`+ Charges non déductibles (au-delà de ${c.detail.plafondPct} % du CA, sans justificatif)`, c.detail.chargesNonDeductibles ?? 0)}
+        </>)}
+        {c.detail.plafondPct != null && c.detail.justifie && (c.charges > (c.detail.plafondCharges ?? 0)) && (
+          <p className="text-xs text-muted">Plafond de {c.detail.plafondPct} % du CA levé : justificatifs joints.</p>)}
         {line('− Salaires', -c.masse)}
         {line(c.resultat < 0 ? '= Déficit (aucun impôt sur le bénéfice)' : '= Bénéfice net imposé', c.resultat, true)}
       </div>
@@ -59,6 +64,23 @@ export function CalculationBreakdown({ c }: { c: Calc }) {
         {line('Total dû', c.total, true)}
       </div>
     </div>
+  );
+}
+
+/** Justificatifs de charges joints au dépôt (bucket privé, liens temporaires). */
+function Justificatifs({ files }: { files: NonNullable<Declaration['justificatifs']> }) {
+  const toast = useToast();
+  const open = async (path: string) => {
+    const w = window.open('', '_blank');
+    const { data, error } = await supabase.storage.from('justificatifs').createSignedUrl(path, 300);
+    if (error || !data) { w?.close(); toast('danger', 'Justificatif inaccessible'); return; }
+    if (w) w.location.href = data.signedUrl; else window.location.href = data.signedUrl;
+  };
+  return (
+    <ul className="space-y-0.5">{files.map((f) => (
+      <li key={f.path}><button type="button" className="inline-flex items-center gap-1 text-primary underline" onClick={() => void open(f.path)}>
+        <Paperclip className="size-3.5" />{f.name}</button>{f.size != null && <span className="text-xs text-muted"> ({Math.max(1, Math.round(f.size / 1024))} Ko)</span>}</li>))}
+    </ul>
   );
 }
 
@@ -85,6 +107,7 @@ export function DeclarationSummary({ d, onChanged }: { d: Declaration; onChanged
         {d.account_balance != null && <><dt className="text-muted">Solde du compte</dt><dd>{formatEuro(d.account_balance)}</dd></>}
         {d.note && <><dt className="text-muted">Note</dt><dd className="whitespace-pre-wrap">{d.note}</dd></>}
         {d.review_note && <><dt className="text-muted">Décision</dt><dd>{d.review_note}</dd></>}
+        {(d.justificatifs?.length ?? 0) > 0 && <><dt className="text-muted">Justificatifs</dt><dd><Justificatifs files={d.justificatifs ?? []} /></dd></>}
       </dl>
       {d.late_waived_at && <Alert tone="success" title={`Majoration de retard dispensée : ${formatEuro(d.late_waived_amount ?? 0)}`}>
         Le {formatDateTime(d.late_waived_at)}{d.late_waived_by_name && ` par ${d.late_waived_by_name}`}{d.late_waived_reason && ` — ${d.late_waived_reason}`}</Alert>}

@@ -24,6 +24,7 @@ export interface ArreteDoc {
   signataire: string;
   abrogeLe?: string | null;       // AAAA-MM-JJ : mention « ABROGÉ » en filigrane
   projet?: boolean;               // brouillon : filigrane « PROJET »
+  verifyUrl?: string | null;      // arrêté publié : code QR d'authenticité vers sa page publique
 }
 
 export const DEFAULT_SIGNATURE = 'Pour le préfet de police,\n**SIGNÉ**\nPour le préfet de police,\nLe secrétaire général de la Zone de Défense et de Sécurité de Paris,';
@@ -166,8 +167,14 @@ export function sectionsText(sections: Section[]): string {
 }
 
 /** Données du document à partir d'une publication (aperçu, espace citoyen). */
+/** Adresse publique d'un arrêté (espace citoyen), cible du code QR d'authenticité. */
+export function arreteUrl(id: string): string {
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://prefecture-paris-gprp.github.io';
+  return `${origin}${import.meta.env.BASE_URL ?? '/'}citoyens/arretes/${id}`;
+}
+
 export function arreteDocOf(p: {
-  ref: string | null; title: string; body: string; signed_by: string | null; published_at: string | null; ended_at: string | null;
+  id?: string | null; ref: string | null; title: string; body: string; signed_by: string | null; published_at: string | null; ended_at: string | null;
   status?: string; state?: string; model: { visas?: string; qualite?: string; faitLe?: string; numero?: string } | null;
 }, today: string): ArreteDoc {
   const m = p.model ?? {};
@@ -182,5 +189,6 @@ export function arreteDocOf(p: {
     signature: m.qualite ?? DEFAULT_SIGNATURE,
     signataire: p.signed_by ?? '',
     abrogeLe: abroge ? (p.ended_at?.slice(0, 10) ?? today) : null,
+    verifyUrl: p.ref && p.id ? arreteUrl(p.id) : null,
   };
 }

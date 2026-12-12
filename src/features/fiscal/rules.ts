@@ -7,6 +7,10 @@ export interface TaxParams {
   exoActive: boolean; exoIS: number; exoCot: number; exoPeriodes: number; exoDegressif: boolean;
   debutSuivi?: string; rappelEcheance?: { actif: boolean; heuresAvant?: number; heure?: number };
   relanceRetard?: { actif: boolean; joursApres?: number }; miseEnDemeure?: { actif: boolean }; delaiMiseEnDemeureJours?: number;
+  /** Charges déductibles plafonnées à ce % du CA, sauf justificatifs (null = pas de plafond). */
+  chargesPlafondPct?: number | null;
+  /** Au-delà de ce montant de charges, un justificatif est attendu (null = jamais). */
+  justifSeuil?: number | null;
   [k: string]: unknown;
 }
 export interface RuleVersion { id: string; version: number; params: TaxParams; reason: string; source: string; created_at: string; created_by: string | null }
@@ -45,6 +49,10 @@ export function validateParams(p: TaxParams): string[] {
   if (p.relanceRetard && (!Number.isInteger(apres) || apres < 1 || apres > 6)) e.push('Relance : entre 1 et 6 jours après la date limite.');
   const md = p.delaiMiseEnDemeureJours ?? 3;
   if (!Number.isInteger(md) || md < 1 || md > 30) e.push('Mise en demeure : délai de régularisation entre 1 et 30 jours.');
+  const plaf = p.chargesPlafondPct;
+  if (plaf != null && !(Number.isFinite(plaf) && plaf > 0 && plaf <= 1000)) e.push('Plafond des charges : pourcentage du CA entre 1 et 1000.');
+  const seuil = p.justifSeuil;
+  if (seuil != null && !(Number.isInteger(seuil) && seuil >= 0)) e.push('Seuil des justificatifs : montant entier positif.');
   return e;
 }
 
@@ -71,10 +79,11 @@ const LABELS: Record<string, string> = {
   delaiJours: 'Délai de dépôt', delaiPaiementJours: 'Délai de paiement', exoActive: 'Exonération active', exoIS: 'Exonération impôt',
   exoCot: 'Exonération cotisations', exoPeriodes: 'Durée de l’exonération', exoDegressif: 'Exonération dégressive',
   debutSuivi: 'Début du suivi', rappelEcheance: 'Rappel d’échéance',
+  chargesPlafondPct: 'Plafond des charges déductibles', justifSeuil: 'Seuil des justificatifs de charges',
 };
 export const paramLabel = (k: string) => LABELS[k] ?? k;
 
 /** Liste des paramètres modifiés entre deux versions. */
 export function diffParams(a: TaxParams, b: TaxParams): string[] {
-  return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k] ?? null) !== JSON.stringify(b[k] ?? null));
 }
