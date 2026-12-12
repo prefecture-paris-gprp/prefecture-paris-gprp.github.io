@@ -73,8 +73,9 @@ export function SidebarGallery() {
   const [open, setOpen] = useState<number | null>(null);
   if (items.length === 0) return null;
   const g = items[i] ?? items[0]!;
+  // Placée à la fin du menu (zone qui défile) : elle ne réduit jamais la place des liens.
   return (
-    <div className="px-3 pb-3">
+    <div>
       <button type="button" onClick={() => setOpen(i)} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
         className="group relative block aspect-[16/10] w-full overflow-hidden rounded-xl ring-1 ring-white/10 transition hover:ring-white/30" aria-label="Ouvrir la galerie">
         <Slides items={items} i={i} />

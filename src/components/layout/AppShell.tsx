@@ -189,8 +189,8 @@ export function AppShell() {
             </div>
           </div>
         )}
+        <SidebarGallery />
       </nav>
-      <SidebarGallery />
       <p className="border-t border-white/10 px-5 py-3 text-[11px] leading-snug text-sidebar-muted">Outil interne au jeu de rôle — sans valeur juridique réelle.</p>
     </div>
   );
