@@ -18,3 +18,21 @@ select tests.throws($$select public.recrutement_ai_begin(null)$$, 'limite de 30 
 select tests.throws($$select count(*) from public.recrutement_ai_log$$, 'journal non lisible', '42501');
 select tests.logout();
 select tests.ok((select count(*) from public.recrutement_ai_log where user_id = (select boss from u)) = 30, 'demandes journalisées');
+
+-- Analyse d'une candidature
+create temp table c(app uuid);
+grant all on c to authenticated;
+select tests.login((select agent from u));
+insert into c select public.application_submit(null, 'Jean, Paul', 'Candidat', '1995-01-01', '0600000000', 'Je souhaite rejoindre la Préfecture.', 'Agent de sécurité', 'Le soir');
+select tests.logout();
+select tests.login((select boss from u));
+select tests.throws($$select public.recrutement_ai_candidature((select app from c))$$, 'limite horaire partagée avec la rédaction des fiches', '54000');
+select tests.logout();
+delete from public.recrutement_ai_log;
+select tests.login((select boss from u));
+select tests.ok((select (r -> 'candidat' ->> 'prenom') = 'Jean' and (r -> 'candidat' ->> 'age')::int >= 30 and not (r::text like '%0600000000%') and r -> 'poste' = 'null'::jsonb
+  from public.recrutement_ai_candidature((select app from c)) r), 'candidature transmise sans téléphone ni Discord');
+select tests.logout();
+select tests.login((select agent from u));
+select tests.throws($$select public.recrutement_ai_candidature((select app from c))$$, 'sans droit de recrutement : refusé', '42501');
+select tests.logout();

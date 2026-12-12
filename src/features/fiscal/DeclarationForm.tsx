@@ -13,6 +13,9 @@ import type { CompanyEmployee, Declaration, DeclarationPreview } from '@/types/d
 import { CalculationBreakdown } from './DeclarationDetail';
 
 interface Line { nom: string; salaire: string; employee_id?: string }
+const JUSTIF_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+const JUSTIF_MAX = 10 * 1024 * 1024;
+const extOf = (f: File) => ({ 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' } as Record<string, string>)[f.type] ?? 'pdf';
 const toInt = (s: string) => (s.trim() === '' ? NaN : Number(s.replace(/[\s\u202f]/g, '')));
 
 /** Formulaire de déclaration hebdomadaire. Le calcul affiché provient du
@@ -38,6 +41,8 @@ export function DeclarationForm({ companyId, employees, rectifies, declarantDefa
   const [preview, setPreview] = useState<DeclarationPreview | null>(null);
   const [previewErr, setPreviewErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
+  const justified = files.length > 0;
 
   // Semaines proposées : la semaine qui vient de se terminer (lundi → dimanche)
   // et les semaines précédentes non déclarées ; la semaine en cours est affichée
@@ -96,11 +101,11 @@ export function DeclarationForm({ companyId, employees, rectifies, declarantDefa
     setPreview(null);
     if (errors.length > 0) return;
     const t = window.setTimeout(async () => {
-      const r = await supabase.rpc('declaration_preview', { p_company: companyId, p_period: period, p_ca: payload.ca, p_charges: payload.charges, p_salaries: payload.salaries });
+      const r = await supabase.rpc('declaration_preview', { p_company: companyId, p_period: period, p_ca: payload.ca, p_charges: payload.charges, p_salaries: payload.salaries, p_justified: justified });
       if (r.error) { setPreviewErr(errorMessage(r.error)); setPreview(null); } else { setPreviewErr(null); setPreview(r.data as DeclarationPreview); }
     }, 400);
     return () => window.clearTimeout(t);
-  }, [companyId, period, payload, errors.length]);
+  }, [companyId, period, payload, errors.length, justified]);
 
   return (
     <Modal open title={rectifies ? `Déclaration rectificative — ${formatPeriod(rectifies.period)}` : 'Déclaration hebdomadaire'} onClose={() => !busy && onClose()}
@@ -109,9 +114,17 @@ export function DeclarationForm({ companyId, employees, rectifies, declarantDefa
         <Button loading={busy} disabled={errors.length > 0 || !preview} onClick={async () => {
           setBusy(true);
           try {
+            const uploaded: { path: string; name: string }[] = [];
+            for (const f of noActivity ? [] : files) {
+              const path = `${companyId}/${crypto.randomUUID()}.${extOf(f)}`;
+              const up = await supabase.storage.from('justificatifs').upload(path, f, { contentType: f.type });
+              if (up.error) throw new Error(`Envoi de « ${f.name} » impossible : ${up.error.message}`);
+              uploaded.push({ path, name: f.name });
+            }
             unwrap(await supabase.rpc('declaration_submit', { p_company: companyId, p_period: period, p_ca: payload.ca, p_charges: payload.charges,
               p_salaries: payload.salaries, p_declarant: declarant.trim(), p_note: note.trim() || null, p_no_activity: noActivity,
-              p_rectifies: rectifies?.id ?? null, p_balance: balance.trim() ? toInt(balance) : null }));
+              p_rectifies: rectifies?.id ?? null, p_balance: balance.trim() ? toInt(balance) : null,
+              ...(uploaded.length > 0 ? { p_justificatifs: uploaded } : {}) }));
             toast('success', 'Déclaration déposée'); await onDone(); onClose();
           } catch (e) { toast('danger', errorMessage(e)); setBusy(false); }
         }}>Déposer la déclaration</Button>
@@ -135,6 +148,23 @@ export function DeclarationForm({ companyId, employees, rectifies, declarantDefa
               {chargesTouched && String(chargesFromBooks) !== charges && <> — <button type="button" className="underline" onClick={() => { setCharges(String(chargesFromBooks)); setChargesTouched(false); }}>reprendre ce total</button></>}</> : undefined} />
         </div>
         <p className="text-xs text-muted">Bénéfice net imposé = chiffre d’affaires − charges − salaires (le chiffre d’affaires seul n’est pas imposé).</p>
+        <div>
+          <label className="field-label" htmlFor="justifs">Justificatifs de charges (factures, reçus)</label>
+          <input id="justifs" type="file" multiple accept=".pdf,image/jpeg,image/png,image/webp" className="block w-full text-sm"
+            onChange={(e) => {
+              const picked = Array.from(e.target.files ?? []);
+              e.target.value = '';
+              const bad = picked.find((f) => !JUSTIF_TYPES.includes(f.type) || f.size > JUSTIF_MAX);
+              if (bad) { toast('danger', `« ${bad.name} » : PDF ou image de 10 Mo maximum.`); return; }
+              setFiles((cur) => [...cur, ...picked].slice(0, 10));
+            }} />
+          {files.length > 0 && (
+            <ul className="mt-1 space-y-0.5 text-sm">{files.map((f, i) => (
+              <li key={i} className="flex items-center gap-2"><span className="truncate">📎 {f.name}</span>
+                <button type="button" className="text-xs text-muted underline" onClick={() => setFiles(files.filter((_, j) => j !== i))}>retirer</button></li>))}
+            </ul>)}
+          <p className="mt-1 text-xs text-muted">PDF ou image, 10 Mo maximum, 10 fichiers. Consultables uniquement par votre entreprise et les Finances publiques.</p>
+        </div>
         <fieldset className="space-y-2">
           <legend className="field-label">Salariés et rémunérations de la semaine</legend>
           {lines.map((l, i) => (
@@ -152,6 +182,11 @@ export function DeclarationForm({ companyId, employees, rectifies, declarantDefa
       <TextArea label="Note / justificatifs" value={note} onChange={(e) => setNote(e.target.value)} />
       {errors.length > 0 && <Alert tone="warning"><ul className="list-disc pl-4">{errors.map((e) => <li key={e}>{e}</li>)}</ul></Alert>}
       {previewErr && <Alert tone="danger">{previewErr}</Alert>}
+      {preview && !noActivity && (preview.detail.chargesNonDeductibles ?? 0) > 0 && (
+        <Alert tone="warning">{(preview.detail.chargesNonDeductibles ?? 0).toLocaleString('fr-FR')} € de charges dépassent le plafond de {preview.detail.plafondPct} % du chiffre d’affaires
+          et ne sont pas déduites. Joignez des justificatifs pour les déduire en totalité.</Alert>)}
+      {preview && !noActivity && !justified && preview.justifSeuil != null && payload.charges > 0 && payload.charges >= preview.justifSeuil && (
+        <Alert tone="info">Charges de {preview.justifSeuil.toLocaleString('fr-FR')} € ou plus : un justificatif est attendu. Sans justificatif, la déclaration sera signalée aux Finances publiques.</Alert>)}
       {preview && (
         <div className="rounded-md border border-border p-3">
           <p className="mb-2 text-sm font-semibold">Détail du calcul (barème v{preview.ruleVersion}){preview.late && <span className="text-danger"> — dépôt tardif</span>}</p>

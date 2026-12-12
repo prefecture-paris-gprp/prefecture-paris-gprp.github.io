@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { PDFDocument } from 'pdf-lib';
-import { buildArretePdf, DEFAULT_SIGNATURE, type ArreteAssets } from './arretePdf';
+import { buildArretePdf, DEFAULT_SIGNATURE, qrMatrix, type ArreteAssets } from './arretePdf';
 import { longDate, parseDispositif, parseVisas, visaRuns } from './arreteText';
 
 const read = (p: string) => new Uint8Array(readFileSync(`public/${p}`));
@@ -54,9 +54,15 @@ describe('arrêté au modèle officiel', () => {
     expect(b.filter((x) => x.type === 'list')[0]).toMatchObject({ items: { length: 3 } });
     expect(parseDispositif('# Article 1\nTexte **gras**')[1]).toEqual({ type: 'para', gap: false, lines: [[{ text: 'Texte ', bold: false }, { text: 'gras', bold: true }]] });
   });
+  it('code QR : matrice carrée avec repères de position', () => {
+    const m = qrMatrix('https://prefecture-paris-gprp.github.io/citoyens/arretes/7f9c1d2e-0000-4000-8000-000000000000');
+    expect(m.length).toBeGreaterThanOrEqual(25);
+    expect(m.every((r) => r.length === m.length)).toBe(true);
+    expect(m[0]!.slice(0, 7).every(Boolean)).toBe(true);
+  });
   it('date longue', () => expect(longDate('2026-11-09')).toBe('09 Novembre 2026'));
   it('PDF : cadre sur chaque page, dispositif sur une nouvelle page', async () => {
-    const bytes = await buildArretePdf(SAMPLE, assets);
+    const bytes = await buildArretePdf({ ...SAMPLE, verifyUrl: 'https://prefecture-paris-gprp.github.io/citoyens/arretes/abc' }, assets);
     const pdf = await PDFDocument.load(bytes);
     expect(pdf.getPageCount()).toBeGreaterThanOrEqual(2);
     expect(pdf.getTitle()).toContain('2026-00006');

@@ -70,8 +70,9 @@ export interface Declaration {
   account_balance?: number | null;
   ca: number; charges: number; masse: number; nb_salaries: number; resultat: number; impot_brut: number; impot: number;
   cotisations_brutes: number; cotisations: number; maj_pct: number; majoration: number; credit: number; total: number;
-  detail: { is: Tranche[]; cot: Tranche[]; cotBase: string };
+  detail: { is: Tranche[]; cot: Tranche[]; cotBase: string } & ChargesCap;
   salaries: { nom: string; salaire: number }[];
+  justificatifs?: { path: string; name: string; size: number | null }[];
   exoneration: null | { rang: number; sur: number; tauxIS: number; tauxCot: number; montantIS: number; montantCot: number; fin: string };
   declarant_name: string; note: string | null; submitted_at: string; deadline: string; review_note: string | null;
   late_waived_amount?: number | null; late_waived_at?: string | null; late_waived_by_name?: string | null; late_waived_reason?: string | null;
@@ -86,8 +87,13 @@ export interface Assessment {
 export interface DeclarationPreview {
   ca: number; charges: number; masse: number; resultat: number; impotBrut: number; impot: number; cotisationsBrutes: number;
   cotisations: number; majPct: number; majoration: number; total: number; late: boolean; deadline: string; period: string;
-  ruleVersion: number; exoneration: Declaration['exoneration'];
-  detail: { is: Tranche[]; cot: Tranche[]; cotBase: string; salaries: { nom: string; salaire: number; cotisation: number; taux: number }[] };
+  ruleVersion: number; exoneration: Declaration['exoneration']; justifSeuil?: number | null;
+  detail: { is: Tranche[]; cot: Tranche[]; cotBase: string; salaries: { nom: string; salaire: number; cotisation: number; taux: number }[] } & ChargesCap;
+}
+
+/** Plafond des charges déductibles (absent sur les anciennes déclarations). */
+export interface ChargesCap {
+  chargesDeductibles?: number; chargesNonDeductibles?: number; plafondPct?: number | null; plafondCharges?: number | null; justifie?: boolean;
 }
 
 export interface Agent {

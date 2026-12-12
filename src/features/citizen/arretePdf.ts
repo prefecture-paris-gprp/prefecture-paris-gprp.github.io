@@ -1,6 +1,7 @@
 // Composition PDF de l'arrêté au modèle officiel (voir arreteText.ts pour la syntaxe).
 import { PDFDocument, rgb, degrees, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
+import qrcode from 'qrcode-generator';
 import { DEFAULT_SIGNATURE, longDate, parseDispositif, parseVisas, runs, type ArreteDoc, type Run } from './arreteText';
 
 export { DEFAULT_SIGNATURE };
@@ -188,12 +189,40 @@ export async function buildArretePdf(doc: ArreteDoc, a: ArreteAssets): Promise<U
   ];
   const sigH = sig.reduce((h, l) => h + (l ? c.lineCount(l, BODY) * LEAD : PARA), 0) + PARA * 2;
   c.space(PARA * 2);
-  c.room(sigH);
+  c.room(Math.max(sigH, doc.verifyUrl ? QR_SIZE + 4 * LEAD : 0));
+  const sigTop = c.y; const sigPage = c.page;
   for (const l of sig) {
     if (!l) { c.y += PARA; continue; }
     c.para(l, { align: 'right', regular: f.sans, bold: f.serifBold });
   }
+  if (doc.verifyUrl) drawVerifyQr(sigPage, doc.verifyUrl, sigTop, f);
   return pdf.save();
+}
+
+// -----------------------------------------------------------------------------
+// Code QR d'authenticité (à gauche du bloc de signature)
+// -----------------------------------------------------------------------------
+const QR_SIZE = 2.3 * CM;
+
+/** Matrice du code QR (true = module noir). */
+export function qrMatrix(text: string): boolean[][] {
+  const q = qrcode(0, 'M');
+  q.addData(text, 'Byte');
+  q.make();
+  const n = q.getModuleCount();
+  return Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, col) => q.isDark(r, col)));
+}
+
+function drawVerifyQr(page: PDFPage, url: string, top: number, f: Fonts) {
+  const m = qrMatrix(url);
+  const cell = QR_SIZE / m.length;
+  const y0 = H - top - QR_SIZE;
+  page.drawRectangle({ x: LEFT - 2, y: y0 - 2, width: QR_SIZE + 4, height: QR_SIZE + 4, color: rgb(1, 1, 1) });
+  m.forEach((row, r) => row.forEach((dark, col) => {
+    if (dark) page.drawRectangle({ x: LEFT + col * cell, y: y0 + (m.length - 1 - r) * cell, width: cell + 0.05, height: cell + 0.05, color: BLACK });
+  }));
+  const lines = ['Authenticité : scannez ce code', 'pour consulter cet arrêté sur le', 'site officiel de la Préfecture.'];
+  lines.forEach((l, i) => page.drawText(l, { x: LEFT, y: y0 - 10 - i * 8.5, size: 6.8, font: f.sans, color: rgb(0.25, 0.25, 0.25) }));
 }
 
 // -----------------------------------------------------------------------------

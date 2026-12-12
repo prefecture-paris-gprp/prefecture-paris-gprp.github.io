@@ -87,6 +87,7 @@ export const RULES: { code: string; label: string; help: string; unit?: string; 
   { code: 'retards_repetes', label: 'Retards répétés', help: 'Déclarations en retard sur les 8 dernières semaines.', unit: 'retard(s)', kind: 'seuils' },
   { code: 'sans_activite_incoherente', label: '« Sans activité » contredit par le registre', help: 'Déclarée sans activité alors que des charges ou des salaires figurent au registre.', kind: 'niveau' },
   { code: 'ca_nul_salaires', label: 'Aucun CA mais des salaires', help: 'Chiffre d’affaires nul ou négatif alors que des salaires sont versés.', kind: 'niveau' },
+  { code: 'charges_non_justifiees', label: 'Charges importantes sans justificatif', help: 'Charges au-delà du seuil fixé dans les règles fiscales, sans justificatif joint.', kind: 'niveau' },
   { code: 'ca_repetitif', label: 'Même chiffre d’affaires plusieurs semaines', help: 'Montant identique d’une semaine à l’autre (chiffres inventés ?).', kind: 'niveau' },
 ];
 

@@ -75,6 +75,8 @@ export function TaxRulesPage() {
                 {kv('Relance après retard', p.relanceRetard?.actif !== false ? `${p.relanceRetard?.joursApres ?? 4} jours après la date limite` : 'désactivée')}
                 {kv('Mise en demeure', p.miseEnDemeure?.actif !== false ? `À la date limite suivante, régularisation sous ${p.delaiMiseEnDemeureJours ?? 3} jours` : 'désactivée')}
                 {kv('Début du suivi', p.debutSuivi ?? '—')}
+                {kv('Plafond des charges déductibles', p.chargesPlafondPct != null ? `${p.chargesPlafondPct} % du CA (levé avec justificatifs)` : 'aucun')}
+                {kv('Justificatif de charges', p.justifSeuil != null ? `exigé à partir de ${p.justifSeuil.toLocaleString('fr-FR')} €` : 'jamais exigé')}
               </dl>
             </Card>
             <Card title="Exonération de démarrage" icon={<Percent />}>
@@ -110,6 +112,23 @@ export function TaxRulesPage() {
 // ---------------------------------------------------------------------------
 // Éditeur
 // ---------------------------------------------------------------------------
+/** Champ numérique facultatif : vide = règle désactivée (null). */
+function OptionalNumber({ label, value, onChange, suffix, hint }: {
+  label: string; value: number | null | undefined; onChange: (v: number | null) => void; suffix: string; hint: string;
+}) {
+  return (
+    <div>
+      <label className="field-label">{label}</label>
+      <div className="relative">
+        <input type="number" min={0} className="field-input tabular pr-20" value={value ?? ''} aria-label={label} placeholder="Désactivé"
+          onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))} />
+        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted">{suffix}</span>
+      </div>
+      <p className="mt-1 text-xs text-muted">{hint}</p>
+    </div>
+  );
+}
+
 function NumberInput({ label, value, onChange, suffix, step = 1, hint }: {
   label: string; value: number | undefined; onChange: (v: number) => void; suffix?: string; step?: number; hint?: string;
 }) {
@@ -289,6 +308,14 @@ function RulesEditor({ current }: { current: RuleVersion }) {
                   <input type="number" min={1} max={30} aria-label="Délai de régularisation" className="field-input tabular w-20"
                     value={Number.isNaN(delaiMd) ? '' : delaiMd} onChange={(e) => up({ delaiMiseEnDemeureJours: e.target.value === '' ? Number.NaN : Number(e.target.value) })} />
                   jours</span>)}
+            </div>
+          </Card>
+          <Card title="Charges déductibles" description="Limite les charges déduites du résultat et exige des justificatifs pour les montants importants." icon={<Scale />}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <OptionalNumber label="Plafond des charges" suffix="% du CA" value={p.chargesPlafondPct} onChange={(v) => up({ chargesPlafondPct: v })}
+                hint="Au-delà, le surplus n’est pas déduit, sauf si l’entreprise joint des justificatifs. Vide = pas de plafond." />
+              <OptionalNumber label="Justificatif obligatoire dès" suffix="€" value={p.justifSeuil} onChange={(v) => up({ justifSeuil: v })}
+                hint="Sans justificatif au-delà de ce montant, une alerte est levée. Vide = jamais." />
             </div>
           </Card>
           <Card title="Exonération de démarrage" description="Réduction appliquée aux premières semaines d’activité d’une entreprise." icon={<Percent />}>
