@@ -66,6 +66,7 @@ import { RulesPage } from '@/features/rules/RulesPage';
 import { SignatureSettingsPage } from '@/features/signature/SignatureSettingsPage';
 import { InfoDetailPage, InfoListPage } from '@/features/info/InfoPages';
 import { GeneratedDocPage } from '@/features/generator/GeneratedDocPage';
+import { AiDocPage } from '@/features/generator/AiDocPage';
 import { DirectionPage } from '@/features/mgmt/DirectionPage';
 import { TasksPage } from '@/features/mgmt/TasksPage';
 import { CandidatureStandalone, RecruitmentPage } from '@/features/mgmt/RecruitmentPages';
@@ -170,6 +171,7 @@ export function AppRoutes() {
           <Route element={<RequirePermission check={{ any: ['docgen.use', 'docgen.manage'] }} />}>
             <Route path="generateur" element={<GeneratorPage />} />
             <Route path="generateur/document/:id" element={<GeneratedDocPage />} />
+            <Route path="generateur/ia/:id" element={<AiDocPage />} />
           </Route>
           {/* Calendrier : vue complète avec calendar.read/write ; sinon la base ne renvoie que les rendez-vous de l'agent. */}
           <Route element={<RequirePermission />}>

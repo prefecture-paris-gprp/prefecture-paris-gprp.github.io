@@ -129,11 +129,45 @@ class Composer {
   }
 }
 
+/** Document officiel au modèle de la Préfecture (cadre tricolore, logos).
+ *  L'arrêté en est une configuration ; les autres documents (note de service,
+ *  convocation, attestation…) adaptent l'intitulé, l'en-tête et les formules. */
+export interface OfficialDoc {
+  title: string;                                   // métadonnées du PDF
+  entete?: string;                                 // « PRÉFECTURE DE PARIS »
+  intitule: string;                                // « ARRÊTÉ n°… », « NOTE DE SERVICE »
+  objet: string;                                   // centré, en capitales (vide = absent)
+  meta?: { label: string; value: string }[];       // « Destinataires : … », « Objet : … »
+  autorite?: string | null;                        // « Le Préfet de police, »
+  preambule?: string;                              // visas / considérants (une ligne par paragraphe)
+  formule?: string | null;                         // « ARRÊTE : », « DÉCIDE : »
+  sautDePage?: boolean;                            // corps sur une nouvelle page
+  corps: string;                                   // syntaxe du dispositif (titres, articles, listes, **gras**)
+  lieuDate?: string | null;                        // « Fait à Paris, le 09 Novembre 2026. »
+  signature: string;                               // lignes au-dessus du nom
+  signataire: string;
+  watermark?: { text: string; color: [number, number, number] } | null;
+  verifyUrl?: string | null;
+}
+
 export async function buildArretePdf(doc: ArreteDoc, a: ArreteAssets): Promise<Uint8Array> {
+  const projet = !doc.numero;
+  return buildOfficialPdf({
+    title: `Arrêté n°${doc.numero ?? 'projet'} ${doc.portant}`,
+    intitule: `ARRÊTÉ n°${doc.numero ?? '(attribué à la publication)'}`,
+    objet: doc.portant, autorite: 'Le Préfet de police,', preambule: doc.visas,
+    formule: 'ARRÊTE :', sautDePage: true, corps: doc.dispositif,
+    lieuDate: `Fait à Paris, le ${longDate(doc.faitLe)}.`, signature: doc.signature, signataire: doc.signataire,
+    watermark: doc.abrogeLe ? { text: 'ABROGÉ', color: [0.75, 0.1, 0.1] }
+      : projet || doc.projet ? { text: 'PROJET', color: [0.2, 0.2, 0.2] } : null,
+    verifyUrl: doc.verifyUrl,
+  }, a);
+}
+
+export async function buildOfficialPdf(doc: OfficialDoc, a: ArreteAssets): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
-  const projet = !doc.numero;
-  pdf.setTitle(`Arrêté n°${doc.numero ?? 'projet'} ${doc.portant}`.slice(0, 250));
+  pdf.setTitle(doc.title.slice(0, 250));
   pdf.setAuthor('Préfecture de police');
   pdf.setCreator('Préfecture de Paris — intranet');
   pdf.setProducer('Préfecture de Paris');
@@ -142,25 +176,26 @@ export async function buildArretePdf(doc: ArreteDoc, a: ArreteAssets): Promise<U
     serif: await pdf.embedFont(a.serif, { subset: true }), serifBold: await pdf.embedFont(a.serifBold, { subset: true }),
   };
   const img = { cadre: await pdf.embedJpg(a.cadre), pp: await pdf.embedJpg(a.logoPrefecture), rf: await pdf.embedJpg(a.logoRepublique) };
-  const wm = doc.abrogeLe ? { text: 'ABROGÉ', color: [0.75, 0.1, 0.1] as [number, number, number] }
-    : projet || doc.projet ? { text: 'PROJET', color: [0.2, 0.2, 0.2] as [number, number, number] } : null;
-  const c = new Composer(pdf, f, img, cleaner(f), wm);
+  const c = new Composer(pdf, f, img, cleaner(f), doc.watermark ?? null);
 
-  // Page 1 : en-tête et visas
+  // En-tête, objet, mentions et préambule
   c.newPage();
-  c.para([{ text: 'PRÉFECTURE DE PARIS', bold: false }], { size: 14, lead: 18, regular: f.serif, align: 'center' });
-  c.y += 8;
-  c.para([{ text: `ARRÊTÉ n°${doc.numero ?? '(attribué à la publication)'}`, bold: true }], { align: 'center', lead: 13 });
-  c.y += 8;
-  c.para([{ text: doc.portant.toLocaleUpperCase('fr-FR'), bold: true }], { align: 'center', lead: 14 });
-  c.y += 6;
-  c.para([{ text: 'Le Préfet de police,', bold: true }], { size: 9.5, regular: f.serifBold, bold: f.serifBold, align: 'left' });
-  for (const v of parseVisas(doc.visas)) { c.y += PARA; c.para(v); }
+  const entete = doc.entete ?? 'PRÉFECTURE DE PARIS';
+  if (entete.trim()) { c.para([{ text: entete, bold: false }], { size: 14, lead: 18, regular: f.serif, align: 'center' }); c.y += 8; }
+  if (doc.intitule.trim()) { c.para([{ text: doc.intitule.trim(), bold: true }], { align: 'center', lead: 13 }); c.y += 8; }
+  if (doc.objet.trim()) { c.para([{ text: doc.objet.trim().toLocaleUpperCase('fr-FR'), bold: true }], { align: 'center', lead: 14 }); c.y += 6; }
+  const meta = (doc.meta ?? []).filter((m) => m.label.trim() || m.value.trim());
+  if (meta.length) {
+    for (const m of meta) c.para([...(m.label.trim() ? [{ text: `${m.label.trim()} : `, bold: true }] : []), ...runs(m.value.trim())], { align: 'left' });
+    c.y += 12;
+  }
+  if (doc.autorite?.trim()) c.para([{ text: doc.autorite.trim(), bold: true }], { size: 9.5, regular: f.serifBold, bold: f.serifBold, align: 'left' });
+  for (const v of parseVisas(doc.preambule ?? '')) { c.y += PARA; c.para(v); }
 
-  // Dispositif : nouvelle page
-  c.newPage();
-  c.para([{ text: 'ARRÊTE :', bold: true }], { align: 'left' });
-  for (const b of parseDispositif(doc.dispositif)) {
+  // Corps (nouvelle page pour l'arrêté)
+  if (doc.sautDePage) c.newPage(); else if (doc.autorite?.trim() || doc.preambule?.trim()) c.space(PARA);
+  if (doc.formule?.trim()) c.para([{ text: doc.formule.trim(), bold: true }], { align: 'left' });
+  for (const b of parseDispositif(doc.corps)) {
     if (b.type === 'titre' || b.type === 'article') {
       if (b.gap) c.space(b.type === 'titre' ? 10 : 9);
       c.room(LEAD * 3);   // titre jamais seul en bas de page
@@ -182,20 +217,21 @@ export async function buildArretePdf(doc: ArreteDoc, a: ArreteAssets): Promise<U
 
   // Signature : bloc insécable, aligné à droite
   const sig = [
-    [{ text: `Fait à Paris, le ${longDate(doc.faitLe)}.`, bold: false }],
-    null,
+    ...(doc.lieuDate?.trim() ? [[{ text: doc.lieuDate.trim(), bold: false }], null] : []),
     ...doc.signature.replace(/\r\n?/g, '\n').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => runs(l)),
     ...(doc.signataire.trim() ? [[{ text: doc.signataire.trim(), bold: true }]] : []),
   ];
-  const sigH = sig.reduce((h, l) => h + (l ? c.lineCount(l, BODY) * LEAD : PARA), 0) + PARA * 2;
-  c.space(PARA * 2);
-  c.room(Math.max(sigH, doc.verifyUrl ? QR_SIZE + 4 * LEAD : 0));
-  const sigTop = c.y; const sigPage = c.page;
-  for (const l of sig) {
-    if (!l) { c.y += PARA; continue; }
-    c.para(l, { align: 'right', regular: f.sans, bold: f.serifBold });
+  if (sig.length) {
+    const sigH = sig.reduce((h, l) => h + (l ? c.lineCount(l, BODY) * LEAD : PARA), 0) + PARA * 2;
+    c.space(PARA * 2);
+    c.room(Math.max(sigH, doc.verifyUrl ? QR_SIZE + 4 * LEAD : 0));
+    const sigTop = c.y; const sigPage = c.page;
+    for (const l of sig) {
+      if (!l) { c.y += PARA; continue; }
+      c.para(l, { align: 'right', regular: f.sans, bold: f.serifBold });
+    }
+    if (doc.verifyUrl) drawVerifyQr(sigPage, doc.verifyUrl, sigTop, f);
   }
-  if (doc.verifyUrl) drawVerifyQr(sigPage, doc.verifyUrl, sigTop, f);
   return pdf.save();
 }
 
