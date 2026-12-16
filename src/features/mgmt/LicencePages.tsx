@@ -122,7 +122,7 @@ export function RequestForm({ types, association, onClose, onDone }: { types: LT
   const shown = association ? types.filter((x) => x.for_associations) : types;
   const t = shown.find((x) => x.id === v.type);
   // Au nom d'une association : depuis sa fiche, ou choix explicite quand le type le permet.
-  const asAssoc = !!t?.for_associations && (!!association || (!!v.assoc && (!t.for_companies || companies.length === 0)));
+  const asAssoc = !!t?.for_associations && (!!association || !!v.assoc);
   return (
     <Modal open size="lg" title={association ? `Nouvelle demande — ${association.name}` : 'Nouvelle demande'} onClose={() => !busy && onClose()} footer={<>
       <Button variant="secondary" onClick={onClose}>Annuler</Button>
