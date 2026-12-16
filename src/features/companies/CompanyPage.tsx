@@ -19,6 +19,7 @@ import type { Assessment, CompanyEmployee, Declaration } from '@/types/db';
 import { ASSESS_STATUS, DECL_STATUS, loadCompany, type CompanyData, type Penalty, type Sanction } from './api';
 import { DeclarationForm } from '@/features/fiscal/DeclarationForm';
 import { DeclarationSummary } from '@/features/fiscal/DeclarationDetail';
+import type { ReleveApply } from '@/features/fiscal/releve';
 import { FinancesTab } from './FinancesTab';
 import { TaxOverview } from './TaxOverview';
 import { ExemptionsCard } from './Exemptions';
@@ -129,7 +130,7 @@ function Overview({ data }: { data: CompanyData }) {
 
 function DeclarationsTab({ data, reload }: TabProps) {
   const { profile, can, companies } = useAuth();
-  const [form, setForm] = useState<{ rectifies?: Declaration } | null>(null);
+  const [form, setForm] = useState<{ rectifies?: Declaration; initial?: ReleveApply } | null>(null);
   const [open, setOpen] = useState<Declaration | null>(null);
   const canDeclare = can({ any: ['finance.declarations'] }) || companies.some((c) => c.company_id === data.company!.id);
   const staffDeclare = can({ any: ['finance.declarations'] });
@@ -169,7 +170,8 @@ function DeclarationsTab({ data, reload }: TabProps) {
           {canDeclare && (open.status === 'submitted' || open.status === 'validated') &&
             <Button variant="secondary" onClick={() => { setForm({ rectifies: open }); setOpen(null); }}>Déposer une rectificative</Button>}
           <Button onClick={() => setOpen(null)}>Fermer</Button></>}>
-          <DeclarationSummary d={open} onChanged={async () => { setOpen(null); await reload(); }} />
+          <DeclarationSummary d={open} onChanged={async () => { setOpen(null); await reload(); }}
+            onApplyReleve={canDeclare ? (v) => { setForm({ rectifies: open, initial: v }); setOpen(null); } : undefined} />
         </Modal>)}
       {data.waivers.length > 0 && (
         <div className="mt-4">
@@ -187,7 +189,7 @@ function DeclarationsTab({ data, reload }: TabProps) {
       {revokeWaiver && <ConfirmDialog open title="Retirer la dispense" reason="required" confirmLabel="Retirer"
         message="La semaine redevient à déclarer (relances et majoration de retard possibles)." onClose={() => setRevokeWaiver(null)}
         onConfirm={async (r) => { unwrap(await supabase.rpc('company_waiver_revoke', { p_waiver: revokeWaiver, p_reason: r })); toast('success', 'Dispense retirée'); await reload(); }} />}
-      {form && <DeclarationForm companyId={data.company!.id} employees={data.employees} rectifies={form.rectifies} waivedPeriods={waived}
+      {form && <DeclarationForm companyId={data.company!.id} employees={data.employees} rectifies={form.rectifies} initial={form.initial} waivedPeriods={waived}
         declaredPeriods={data.declarations.filter((d) => d.status === 'submitted' || d.status === 'validated').map((d) => d.period)}
         declarantDefault={profile?.rp_name ?? ''} onClose={() => setForm(null)} onDone={reload} />}
     </Card>

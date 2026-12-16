@@ -40,7 +40,7 @@ Mis à jour le 02/12/2026 (tous les modules du cahier des charges). « Terminé 
 | Contrat de travail officiel (Word à balises fourni) : formulaire construit à partir des balises, pré-rempli depuis la fiche agent, listes (services, supérieurs, postes, heures…) | ✔ |
 | Bulletins du budget configurables (Administration → Notifications Discord) : textes à balises, aperçu en direct, image PNG jointe ou non, test avec bulletin d’exemple | ✔ |
 | Remise à zéro fiscale (Règles fiscales → Remise à zéro) : retire les déclarations antérieures à une semaine, archive intégrale, suivi repart de cette semaine | ✔ |
-| Comparaison déclaration / relevé bancaire : coller le relevé (Excel, Sheets, tableau) depuis une déclaration, écarts CA / charges / salaires et par salarié, classement des opérations ajustable, résumé à copier (calcul local, rien n’est enregistré) | ✔ |
+| Comparaison déclaration / relevé bancaire : coller le relevé (Excel, Sheets, tableau) depuis une déclaration, écarts CA / charges / salaires et par salarié, classement des opérations ajustable, résumé à copier (calcul local, rien n’est enregistré) ; bouton « Appliquer » ouvrant une déclaration rectificative pré-remplie avec les montants du relevé, à vérifier avant dépôt | ✔ |
 | Import réel de la sauvegarde (2 passes + contrôles) | idempotent ✔, 28 contrôles ✔ |
 | Vitest (permissions, gardes, règles fiscales, contrats, paie, PDF, Discord, dates, formulaires) | 71 tests ✔ (dont chiffrement Web Push vérifié,  remplissage réel de modèles Word / odt / PDF) |
 | Bout en bout (build servi comme GitHub Pages, routes profondes, mobile) | ✔ |

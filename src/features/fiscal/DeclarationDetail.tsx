@@ -11,6 +11,7 @@ import { formatDateTime, formatEuro, formatPeriod } from '@/lib/format';
 import type { ChargesCap, Declaration, DeclarationPreview, Tranche } from '@/types/db';
 import { DECL_STATUS } from '@/features/companies/api';
 import { ReleveCompareModal } from './ReleveCompare';
+import type { ReleveApply } from './releve';
 
 function Tranches({ title, rows }: { title: string; rows: Tranche[] }) {
   if (rows.length === 0) return null;
@@ -86,7 +87,8 @@ function Justificatifs({ files }: { files: NonNullable<Declaration['justificatif
 }
 
 /** Détail d'une déclaration ; avec onChanged, les Finances publiques peuvent dispenser la majoration de retard. */
-export function DeclarationSummary({ d, onChanged }: { d: Declaration; onChanged?: () => Promise<void> | void }) {
+export function DeclarationSummary({ d, onChanged, onApplyReleve }: { d: Declaration; onChanged?: () => Promise<void> | void;
+  /** Ouvre une déclaration rectificative pré-remplie avec les montants du relevé. */ onApplyReleve?: (v: ReleveApply) => void }) {
   const { can } = useAuth();
   const toast = useToast();
   const [waive, setWaive] = useState(false);
@@ -122,7 +124,8 @@ export function DeclarationSummary({ d, onChanged }: { d: Declaration; onChanged
           <ul className="mt-1 columns-2">{d.salaries.map((s, i) => <li key={i}>{s.nom} — {formatEuro(s.salaire)}</li>)}</ul>
         </details>)}
       {!d.no_activity && <div><Button size="sm" variant="secondary" onClick={() => setReleve(true)}><Scale /> Comparer avec un relevé bancaire</Button></div>}
-      {releve && <ReleveCompareModal d={d} onClose={() => setReleve(false)} />}
+      {releve && <ReleveCompareModal d={d} onClose={() => setReleve(false)}
+        onApply={onApplyReleve && (d.status === 'submitted' || d.status === 'validated') ? (v) => { setReleve(false); onApplyReleve(v); } : undefined} />}
       {waive && <ConfirmDialog open title="Dispenser de la majoration de retard" reason="required" confirmLabel="Dispenser"
         message={<>La majoration de <strong>{formatEuro(d.majoration)}</strong> est retirée : le total dû passe à <strong>{formatEuro(d.total - d.majoration)}</strong>.
           {d.status === 'validated' ? ' Un nouveau bulletin est émis (même échéance, paiements déjà reçus conservés).' : ' Le bulletin sera émis sans majoration.'} L’entreprise est notifiée.</>}

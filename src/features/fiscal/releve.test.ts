@@ -1,4 +1,4 @@
-import { compare, defaultClasse, nameKey, parseDate, parseMontant, parseReleve } from './releve';
+import { applyValues, compare, defaultClasse, nameKey, parseDate, parseMontant, parseReleve } from './releve';
 
 const MD = `| Date             | Sens   | Source | Catégorie | Libellé | Contrepartie | Montant | Pris en compte |
 | ---------------- | ------ | ------ | --------- | ------- | ------------ | ------- | -------------- |
@@ -57,5 +57,28 @@ describe('relevé bancaire collé', () => {
       { nom: 'Anna Bellamy', declare: null, verse: 120000, lignes: 1 },
     ]);
     expect(nameKey('DELPORTE  Hugo')).toBe(nameKey('Hugo Delporte'));
+  });
+});
+
+describe('applyValues', () => {
+  it('reprend CA, charges et salariés payés du relevé', () => {
+    const cmp = {
+      dansPeriode: [], horsPeriode: [], nonPrises: [], groupes: [],
+      totaux: { ca: 350000, charges: 180000, salaires: 200000, retrait: 0, impots: 20000, ignore: 0 },
+      salaries: [
+        { nom: 'Alice MARTIN', declare: 90000, verse: 90000, lignes: 1 },
+        { nom: 'Bob DURAND', declare: 60000, verse: 0, lignes: 0 },
+        { nom: 'Charlie NOIR', declare: null, verse: 40000, lignes: 1 },
+      ],
+    };
+    const v = applyValues(cmp, '2026-12-07', '2026-12-13');
+    expect(v.ca).toBe(350000);
+    expect(v.charges).toBe(180000);
+    expect(v.salaries).toEqual([
+      { nom: 'Alice MARTIN', salaire: 90000 }, { nom: 'Charlie NOIR', salaire: 40000 },
+      { nom: '(paies sans bénéficiaire)', salaire: 70000 },
+    ]);
+    expect(v.note).toContain('du 07/12/2026 au 13/12/2026');
+    expect(applyValues({ ...cmp, totaux: { ...cmp.totaux, charges: -5 } }, null, null).charges).toBe(0);
   });
 });

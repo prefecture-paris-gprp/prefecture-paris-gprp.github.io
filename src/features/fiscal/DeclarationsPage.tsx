@@ -16,10 +16,12 @@ import { formatDateTime, formatEuro, formatPeriod } from '@/lib/format';
 import type { Company, Declaration } from '@/types/db';
 import { DECL_STATUS } from '@/features/companies/api';
 import { DeclarationSummary } from './DeclarationDetail';
+import { DeclarationForm } from './DeclarationForm';
+import type { ReleveApply } from './releve';
 
 /** File de traitement des déclarations (validation → bulletin, ou rejet motivé). */
 export function DeclarationsPage() {
-  const { can } = useAuth();
+  const { can, profile } = useAuth();
   const toast = useToast();
   const { id: paramId } = useParams();
   const navigate = useNavigate();
@@ -29,6 +31,7 @@ export function DeclarationsPage() {
   const [period, setPeriod] = useState('');
   const [open, setOpen] = useState<Declaration | null>(null);
   const [review, setReview] = useState<{ d: Declaration; accept: boolean } | null>(null);
+  const [rectif, setRectif] = useState<{ d: Declaration; initial: ReleveApply } | null>(null);
   const q = useQuery(async () => {
     let r = supabase.from('tax_declarations').select('*').order('submitted_at', { ascending: false }).limit(500);
     if (status) r = r.eq('status', status);
@@ -79,8 +82,11 @@ export function DeclarationsPage() {
             <Button variant="danger" onClick={() => setReview({ d: open, accept: false })}>Rejeter</Button>
             <Button onClick={() => setReview({ d: open, accept: true })}>Valider et émettre le bulletin</Button></>}
           <Button variant="secondary" onClick={close}>Fermer</Button></>}>
-          <div className="space-y-4"><AlertsPanel declarationId={open.id} onChange={() => void q.reload()} /><DeclarationSummary d={open} onChanged={async () => { close(); await q.reload(); }} /></div>
+          <div className="space-y-4"><AlertsPanel declarationId={open.id} onChange={() => void q.reload()} /><DeclarationSummary d={open} onChanged={async () => { close(); await q.reload(); }}
+            onApplyReleve={canReview ? (v) => { setRectif({ d: open, initial: v }); setOpen(null); } : undefined} /></div>
         </Modal>)}
+      {rectif && <DeclarationForm companyId={rectif.d.company_id} employees={[]} rectifies={rectif.d} initial={rectif.initial}
+        declarantDefault={profile?.rp_name ?? ''} onClose={() => { setRectif(null); if (paramId) navigate('/fiscalite/declarations', { replace: true }); }} onDone={async () => { await q.reload(); }} />}
       {review && <ConfirmDialog open title={review.accept ? 'Valider la déclaration' : 'Rejeter la déclaration'} tone={review.accept ? 'primary' : 'danger'}
         reason={review.accept ? 'optional' : 'required'} confirmLabel={review.accept ? 'Valider' : 'Rejeter'}
         message={review.accept ? <>Un bulletin d’imposition de <strong>{formatEuro(review.d.total)}</strong> sera émis et notifié au dirigeant actuel.</> : 'Le dirigeant sera invité à déposer une nouvelle déclaration.'}
