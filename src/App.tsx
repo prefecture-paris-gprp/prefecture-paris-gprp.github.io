@@ -32,6 +32,8 @@ import { AuditPage } from '@/features/admin/AuditPage';
 import { DiscordOutboxPage } from '@/features/admin/DiscordOutboxPage';
 import { NotificationSettingsPage } from '@/features/admin/NotificationSettingsPage';
 import { CompaniesPage } from '@/features/companies/CompaniesPage';
+import { AssociationsPage } from '@/features/associations/AssociationsPage';
+import { AssociationPage } from '@/features/associations/AssociationPage';
 import { CompanyPage } from '@/features/companies/CompanyPage';
 import { ConvoyPage } from '@/features/convoy/ConvoyPage';
 import { ConvoyAdminPage } from '@/features/convoy/ConvoyAdminPage';
@@ -130,6 +132,8 @@ export function AppRoutes() {
           <Route path="notifications/reglages" element={<NotificationPreferencesPage />} />
           {/* Espace entreprise : dirigeant (même en attente côté Préfecture) ou agent habilité ; la RLS tranche. */}
           <Route path="entreprise/:id" element={<CompanyPage />} />
+          {/* Espace association : bureau (même en attente) ou Préfecture ; la RLS tranche. */}
+          <Route path="association/:id" element={<AssociationPage />} />
           <Route path="convoyage/:id" element={<ConvoyPage />} />
           {/* Informations : Préfecture et entreprises ; la RLS choisit ce que chacun voit. */}
           <Route path="informations" element={<InfoListPage />} />
@@ -241,6 +245,9 @@ export function AppRoutes() {
           </Route>
           <Route element={<RequirePermission check={{ any: ['crise.manage', 'admin.settings'] }} />}>
             <Route path="admin/cartes" element={<CartesSettingsPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['associations.manage'] }} />}>
+            <Route path="associations" element={<AssociationsPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['contact.manage'] }} />}>
             <Route path="contacts" element={<ContactInboxPage />} />

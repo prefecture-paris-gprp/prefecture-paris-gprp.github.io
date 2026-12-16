@@ -6,7 +6,7 @@ Mis à jour le 02/12/2026 (tous les modules du cahier des charges). « Terminé 
 
 | Suite | Résultat |
 |---|---|
-| Tests SQL (103 migrations, RLS multi-comptes sur chaque module) | 1420 assertions ✔ |
+| Tests SQL (104 migrations, RLS multi-comptes sur chaque module) | 1466 assertions ✔ |
 | Retrait des effectifs (`admin.users`, fiche compte ou fiche agent) : sans révocation, le compte revient « en attente » avec une demande vierge (grade, service, permissions effacés), fiche RH retirée puis rétablie si la nouvelle demande est approuvée | ✔ |
 | Convoyage de fonds (`convoy.manage`) : entreprises désignées convoyeurs, ordre de collecte (à récupérer / à remettre) à chaque bulletin émis, disponibilités (créneaux + lieu) publiées par les entreprises et rendez-vous fixé par le convoyeur, validation du passage avec observations, « Valider la collecte » = date et heure de dépôt à la Préfecture notifiées, réception qui enregistre le paiement | ✔ |
 | Accueil : lecture de la carte d’identité (capture collée, déposée ou photographiée) dans le navigateur — nom, prénoms, date de naissance, sexe, nationalité, taille, n° du document pré-remplis, cadre de la carte détecté et ajustable, photo d’identité conservée (stockage privé) sur la fiche visiteur et le passage | ✔ |
@@ -41,6 +41,7 @@ Mis à jour le 02/12/2026 (tous les modules du cahier des charges). « Terminé 
 | Bulletins du budget configurables (Administration → Notifications Discord) : textes à balises, aperçu en direct, image PNG jointe ou non, test avec bulletin d’exemple | ✔ |
 | Remise à zéro fiscale (Règles fiscales → Remise à zéro) : retire les déclarations antérieures à une semaine, archive intégrale, suivi repart de cette semaine | ✔ |
 | Comparaison déclaration / relevé bancaire : coller le relevé (Excel, Sheets, tableau) depuis une déclaration, écarts CA / charges / salaires et par salarié, classement des opérations ajustable, résumé à copier (calcul local, rien n’est enregistré) ; bouton « Appliquer » ouvrant une déclaration rectificative pré-remplie avec les montants du relevé, à vérifier avant dépôt | ✔ |
+| Associations : fiche (objet, siège, statut), bureau par identifiant Discord (président désigné par la Préfecture, trésorier, secrétaire, membre en lecture), registre des membres numéroté avec sorties motivées, journal des cotisations / dons / subventions / recettes / dépenses daté, horodaté et signé (annulation motivée, jamais de suppression), exports CSV, demandes de licences et autorisations au nom de l’association | ✔ |
 | Import réel de la sauvegarde (2 passes + contrôles) | idempotent ✔, 28 contrôles ✔ |
 | Vitest (permissions, gardes, règles fiscales, contrats, paie, PDF, Discord, dates, formulaires) | 71 tests ✔ (dont chiffrement Web Push vérifié,  remplissage réel de modèles Word / odt / PDF) |
 | Bout en bout (build servi comme GitHub Pages, routes profondes, mobile) | ✔ |
