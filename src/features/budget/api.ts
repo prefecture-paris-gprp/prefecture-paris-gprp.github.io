@@ -1,3 +1,4 @@
+import type { Attachment } from '@/components/ui/Attachments';
 import { supabase } from '@/lib/supabase';
 
 export type Urgency = 'normale' | 'prioritaire' | 'urgente';
@@ -22,7 +23,7 @@ export interface BudgetRequest {
   decision_comment: string | null; envelope_id: string | null; paid_from_prefecture: boolean | null;
   pending_status: 'accordee' | 'partielle' | 'refusee' | null; decision_pay: boolean | null; first_decision_by: string | null; first_decision_by_name: string | null; first_decision_at: string | null; decided_by_name: string | null; decided_at: string | null; created_at: string; updated_at: string;
 }
-export interface RequestMessage { id: string; request_id: string; author_name: string; from_finance: boolean; body: string; created_at: string }
+export interface RequestMessage { id: string; request_id: string; author_name: string; from_finance: boolean; body: string; created_at: string; attachments?: Attachment[] }
 export interface Movement { id: string; account_id: string; envelope_id: string | null; amount: number; kind: string; label: string; ref: string | null;
   effective_on: string; created_by_name: string | null; created_at: string; request_id: string | null }
 export interface Forecast { id: string; account_id: string; envelope_id: string | null; kind: 'impots' | 'contrat' | 'manuel'; label: string; amount: number; due_on: string;

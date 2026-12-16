@@ -42,7 +42,7 @@ export function AssociationsPage() {
       <Card>
         <AsyncView state={q}>{(rows) => (
           <DataTable rows={rows} rowKey={(r) => r.id} onRowClick={(r) => navigate(`/association/${r.id}`)} empty="Aucune association" columns={[
-            { key: 'n', header: 'Association', value: (r) => r.name, render: (r) => <><span className="font-medium">{r.name}</span><span className="block font-mono text-xs text-muted">{r.code}</span></> },
+            { key: 'n', header: 'Association', value: (r) => r.name, render: (r) => <><span className="font-medium">{r.name}</span><span className="block font-mono text-xs text-muted">{r.code}{r.rna ? ` · ${r.rna}` : ''}</span></> },
             { key: 'p', header: 'Président(e)', value: (r) => r.president ?? '', render: (r) => r.president ?? <span className="text-muted">—</span> },
             { key: 'm', header: 'Membres', value: (r) => r.membres, render: (r) => r.membres, className: 'text-right' },
             { key: 's', header: 'Solde', value: (r) => r.solde, render: (r) => formatEuro(r.solde), className: 'text-right' },

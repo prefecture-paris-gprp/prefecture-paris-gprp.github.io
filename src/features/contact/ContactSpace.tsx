@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { AttachPicker, PendingFiles, uploadAttachments } from '@/components/ui/Attachments';
 import { CalendarCheck, LogIn, Mail, MessageSquarePlus, Send } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
@@ -105,6 +106,7 @@ function NewMessage({ identities, onCancel, onDone }: { identities: ContactIdent
   const [as, setAs] = useState(idKey(identities[0]!));
   const [v, setV] = useState({ service: '', subject: '', body: '' });
   const [busy, setBusy] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
   const who = identities.find((i) => idKey(i) === as) ?? identities[0]!;
   return (
     <div className="space-y-3 rounded-xl border border-border bg-surface p-4 shadow-sm sm:p-6">
@@ -116,11 +118,13 @@ function NewMessage({ identities, onCancel, onDone }: { identities: ContactIdent
       </SelectField>
       <TextField label="Objet" required maxLength={150} value={v.subject} onChange={(e) => setV({ ...v, subject: e.target.value })} />
       <TextArea label="Message" required rows={6} maxLength={4000} value={v.body} onChange={(e) => setV({ ...v, body: e.target.value })} />
+      <div className="space-y-2"><AttachPicker files={files} onChange={setFiles} disabled={busy} /><PendingFiles files={files} onChange={setFiles} /></div>
       <p className="text-xs text-muted">Ne transmettez jamais de mot de passe ni d’information personnelle réelle. Vous serez notifié de la réponse.</p>
       <Button loading={busy} disabled={v.subject.trim().length < 3 || !v.body.trim()} onClick={async () => {
         setBusy(true);
         try {
-          const id = unwrap(await supabase.rpc('contact_send', { p_kind: who.kind, p_org: who.id, p_service: v.service || null, p_subject: v.subject, p_body: v.body })) as string;
+          const att = await uploadAttachments(files);
+          const id = unwrap(await supabase.rpc('contact_send', { p_kind: who.kind, p_org: who.id, p_service: v.service || null, p_subject: v.subject, p_body: v.body, p_attachments: att.length ? att : null })) as string;
           toast('success', 'Message envoyé à la Préfecture');
           await onDone(id);
         } catch (e) { toast('danger', errorMessage(e)); setBusy(false); }

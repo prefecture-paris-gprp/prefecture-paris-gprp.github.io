@@ -1,3 +1,4 @@
+import type { Attachment } from '@/components/ui/Attachments';
 import { supabase } from '@/lib/supabase';
 import { unwrap } from '@/lib/useQuery';
 
@@ -13,7 +14,7 @@ export interface InboxThread {
   service_id: string | null; service: string | null; subject: string; status: ContactStatus; assigned_name: string | null;
   created_at: string; last_message_at: string; unread: boolean; messages: number;
 }
-export interface ContactMessage { id: string; thread_id: string; from_staff: boolean; author_name: string | null; body: string; created_at: string }
+export interface ContactMessage { id: string; thread_id: string; from_staff: boolean; author_name: string | null; body: string; created_at: string; attachments: Attachment[] }
 
 export const KIND_LABEL: Record<ContactKind, string> = { citoyen: 'Citoyen', entreprise: 'Entreprise', service: 'Service public' };
 export const STATUS: Record<ContactStatus, { requester: string; staff: string; tone: 'warning' | 'success' | 'neutral' | 'info' }> = {
@@ -23,6 +24,6 @@ export const STATUS: Record<ContactStatus, { requester: string; staff: string; t
 };
 
 export async function loadContactMessages(thread: string): Promise<ContactMessage[]> {
-  return unwrap(await supabase.from('contact_messages').select('id, thread_id, from_staff, author_name, body, created_at')
+  return unwrap(await supabase.from('contact_messages').select('id, thread_id, from_staff, author_name, body, created_at, attachments')
     .eq('thread_id', thread).order('created_at')) as ContactMessage[];
 }

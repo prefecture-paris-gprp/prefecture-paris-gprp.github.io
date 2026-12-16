@@ -9,6 +9,7 @@ import { AsyncView } from '@/components/ui/AsyncView';
 import { Alert, Badge } from '@/components/ui/Feedback';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog, Modal } from '@/components/ui/Modal';
+import { AttachPicker, AttachmentLinks, PendingFiles, uploadAttachments } from '@/components/ui/Attachments';
 import { TextArea } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
@@ -25,6 +26,7 @@ export function RequestPage() {
   const [ask, setAsk] = useState(false);
   const [cancel, setCancel] = useState(false);
   const [reply, setReply] = useState('');
+  const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const q = useQuery(async () => {
     const r = unwrap(await supabase.from('budget_requests').select('*').eq('id', id).maybeSingle()) as BudgetRequest | null;
@@ -63,7 +65,10 @@ export function RequestPage() {
       const rows = r.decision_lines ?? r.lines.map((l) => ({ ...l, quantiteDemandee: l.quantite, prixDemande: l.prixUnitaire, motif: null }));
       const send = async () => {
         setBusy(true);
-        try { unwrap(await supabase.rpc('budget_request_reply', { p_request: r.id, p_message: reply.trim(), p_lines: null })); setReply(''); toast('success', 'Message envoyé'); await q.reload(); }
+        try {
+          const att = await uploadAttachments(files);
+          unwrap(await supabase.rpc('budget_request_reply', { p_request: r.id, p_message: reply.trim() || '(pièce jointe)', p_lines: null, p_attachments: att.length ? att : null }));
+          setReply(''); setFiles([]); toast('success', 'Message envoyé'); await q.reload(); }
         catch (e) { toast('danger', errorMessage(e)); } finally { setBusy(false); }
       };
       return (
@@ -125,12 +130,17 @@ export function RequestPage() {
                   <li key={m.id} className={`rounded-lg p-3 text-sm ${m.from_finance ? 'bg-primary-soft' : 'bg-surface-2'}`}>
                     <p className="text-xs font-semibold">{m.author_name} <span className="font-normal text-muted">· {m.from_finance ? 'Finances' : account.name} · {formatDateTime(m.created_at)}</span></p>
                     <p className="mt-1 whitespace-pre-wrap">{m.body}</p>
+                    <AttachmentLinks items={m.attachments} />
                   </li>))}
               </ul>
               {open && (isMember || canDecide) && (
                 <div className="mt-4 space-y-2">
                   <TextArea label={isMember ? 'Répondre aux finances' : 'Message au service'} rows={3} value={reply} onChange={(e) => setReply(e.target.value)} maxLength={4000} />
-                  <Button size="sm" loading={busy} disabled={!reply.trim()} onClick={() => void send()}><Send /> Envoyer</Button>
+                  <PendingFiles files={files} onChange={setFiles} />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <AttachPicker files={files} onChange={setFiles} disabled={busy} />
+                    <Button size="sm" loading={busy} disabled={!reply.trim() && !files.length} onClick={() => void send()}><Send /> Envoyer</Button>
+                  </div>
                 </div>)}
             </Card>
           </div>

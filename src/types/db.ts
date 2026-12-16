@@ -45,6 +45,7 @@ export interface MyCompany { company_id: string; code: string; name: string; rol
 export interface Company {
   id: string; code: string; legacy_id: string | null; name: string; activity: string | null; aliases: string[];
   exemption_mode: 'auto' | 'accordee' | 'aucune'; activity_start_period: string | null; active: boolean; created_at: string;
+  siren?: string | null; siret?: string | null;
   convoyeur?: boolean; convoyeur_id?: string | null;
 }
 

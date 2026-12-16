@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { Bot, Headset } from 'lucide-react';
 import type { ChatMessage } from './api';
 import { ChatText } from './ChatText';
+import { AttachmentLinks } from '@/components/ui/Attachments';
 
 const hour = (s: string) => new Date(s).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' });
 
@@ -31,6 +32,7 @@ export function MessageList({ messages, mine, userName, onNavigate, after, empty
             </span>
             <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${right ? 'rounded-br-md bg-primary text-primary-ink' : 'rounded-bl-md bg-surface-2 text-ink'}`}>
               <ChatText body={m.body} onNavigate={onNavigate} inverse={right} />
+              <AttachmentLinks items={m.attachments} />
             </div>
             {m.action && renderAction?.(m)}
           </div>
