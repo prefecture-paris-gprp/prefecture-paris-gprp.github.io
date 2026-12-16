@@ -12,7 +12,7 @@ import { Modal } from '@/components/ui/Modal';
 import { SelectField, TextField } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
-import { formatDateTime } from '@/lib/format';
+import { formatDateTime, formatSiren } from '@/lib/format';
 import type { Company, CompanyLeader } from '@/types/db';
 
 interface Row extends Company { leader: CompanyLeader | null }
@@ -31,7 +31,7 @@ export function CompaniesPage() {
     return (unwrap(c) as Company[]).map((x) => ({ ...x, leader: leaders.find((y) => y.company_id === x.id) ?? null }));
   }, []);
   const columns: Column<Row>[] = [
-    { key: 'code', header: 'Identifiant', value: (r) => r.code, render: (r) => <span className="font-mono text-xs">{r.code}</span> },
+    { key: 'code', header: 'Identifiant', value: (r) => r.code, render: (r) => <><span className="font-mono text-xs">{r.code}</span>{r.siren && <span className="block font-mono text-[11px] text-muted">SIRET {formatSiren(r.siret)}</span>}</> },
     { key: 'name', header: 'Dénomination', value: (r) => `${r.name} ${r.aliases.join(' ')}`, render: (r) => <span className="font-medium">{r.name}</span> },
     { key: 'activity', header: 'Activité', value: (r) => r.activity, render: (r) => r.activity ?? '—' },
     { key: 'leader', header: 'Dirigeant actuel', value: (r) => r.leader?.rp_name, render: (r) => r.leader?.rp_name ?? <span className="text-muted">Aucun</span> },

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { AttachPicker, AttachmentLinks, PendingFiles, uploadAttachments, type Attachment } from '@/components/ui/Attachments';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, CornerDownRight, Download, FileText, Megaphone, MessageSquare, Phone, Siren, Star, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -296,16 +297,19 @@ export function Communications({ dispositifId, messages, side, canWrite, account
   const toast = useToast();
   const [reply, setReply] = useState<{ id: string; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
   const annonces = messages.filter((m) => m.kind === 'annonce').reverse();
   const threads = messages.filter((m) => m.kind === 'message' || m.kind === 'demande').reverse();
   const replies = (id: string) => messages.filter((m) => m.parent_id === id);
   async function send() {
-    if (!reply?.text.trim()) return;
+    if (!reply || (!reply.text.trim() && !files.length)) return;
     setBusy(true);
+    let att: Attachment[] = [];
+    try { att = await uploadAttachments(files); } catch (e) { setBusy(false); toast('danger', errorMessage(e)); return; }
     const { error } = await supabase.rpc('crise_message_send', { p_dispositif: dispositifId, p_kind: 'reponse', p_account: null, p_parent: reply.id, p_category: null,
-      p_subject: null, p_body: reply.text, p_important: false });
+      p_subject: null, p_body: reply.text.trim() || '(pièce jointe)', p_important: false, p_attachments: att.length ? att : null });
     setBusy(false);
-    if (error) toast('danger', errorMessage(error)); else { setReply(null); onSent(); }
+    if (error) toast('danger', errorMessage(error)); else { setReply(null); setFiles([]); onSent(); }
   }
   return (
     <div className="space-y-6">
@@ -315,7 +319,7 @@ export function Communications({ dispositifId, messages, side, canWrite, account
           <ul className="space-y-2">{annonces.map((a) => (
             <li key={a.id} className={`rounded-lg border p-3 ${a.important ? 'border-red-500 bg-red-500/10' : 'border-border'}`}>
               <p className="flex flex-wrap items-center gap-2 font-semibold">{a.important && <Badge tone="danger"><Star className="h-3 w-3" /> Important</Badge>}{a.subject}</p>
-              <p className="mt-1 whitespace-pre-wrap text-sm">{a.body}</p>
+              <p className="mt-1 whitespace-pre-wrap text-sm">{a.body}</p><AttachmentLinks items={a.attachments} />
               <p className="mt-1 text-xs text-muted">{formatDateTime(a.created_at)} · {a.author_name} (Préfecture)</p>
             </li>))}</ul>)}
       </section>
@@ -331,18 +335,20 @@ export function Communications({ dispositifId, messages, side, canWrite, account
                 {side === 'prefecture' && t.account_id && accountName && <span className="text-xs text-muted">{t.kind === 'demande' ? 'De' : 'À'} {accountName(t.account_id)}</span>}
               </div>
               <p className="mt-1.5 font-semibold">{t.subject}</p>
-              <p className="whitespace-pre-wrap text-sm">{t.body}</p>
+              <p className="whitespace-pre-wrap text-sm">{t.body}</p><AttachmentLinks items={t.attachments} />
               <p className="mt-1 text-xs text-muted">{formatDateTime(t.created_at)} · {t.author_name} ({t.author_service})</p>
               {replies(t.id).map((r) => (
                 <div key={r.id} className="ml-3 mt-2 flex gap-2 border-l-2 border-border pl-3">
                   <CornerDownRight className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden />
-                  <div className="min-w-0"><p className="whitespace-pre-wrap text-sm">{r.body}</p>
+                  <div className="min-w-0"><p className="whitespace-pre-wrap text-sm">{r.body}</p><AttachmentLinks items={r.attachments} />
                     <p className="text-xs text-muted">{formatDateTime(r.created_at)} · {r.author_name} ({r.author_service})</p></div>
                 </div>))}
               {canWrite && (reply?.id === t.id ? (
                 <div className="mt-3 space-y-2">
                   <TextArea label="Réponse" value={reply.text} onChange={(e) => setReply({ id: t.id, text: e.target.value })} maxLength={6000} />
-                  <div className="flex gap-2"><Button size="sm" loading={busy} disabled={!reply.text.trim()} onClick={() => void send()}>Envoyer</Button>
+                  <PendingFiles files={files} onChange={setFiles} />
+                  <div className="flex flex-wrap gap-2"><AttachPicker files={files} onChange={setFiles} disabled={busy} compact />
+                    <Button size="sm" loading={busy} disabled={!reply.text.trim() && !files.length} onClick={() => void send()}>Envoyer</Button>
                     <Button size="sm" variant="ghost" onClick={() => setReply(null)}>Annuler</Button></div>
                 </div>
               ) : (
@@ -365,14 +371,17 @@ export function MessageModal({ dispositifId, kind, accountId, accounts, onClose,
   const toast = useToast();
   const [f, setF] = useState({ account: accountId ?? accounts?.[0]?.id ?? '', category: 'moyens', subject: '', body: '', important: false });
   const [busy, setBusy] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
   const title = kind === 'annonce' ? 'Publier une annonce' : kind === 'message' ? 'Message à un service' : 'Transmettre une demande à la Préfecture';
   return (
     <Modal open title={title} onClose={onClose} footer={<>
       <Button variant="secondary" onClick={onClose}>Annuler</Button>
       <Button loading={busy} disabled={!f.subject.trim() || !f.body.trim() || (kind !== 'annonce' && !f.account)} onClick={async () => {
         setBusy(true);
+        let att: Attachment[] = [];
+        try { att = await uploadAttachments(files); } catch (e) { setBusy(false); toast('danger', errorMessage(e)); return; }
         const { error } = await supabase.rpc('crise_message_send', { p_dispositif: dispositifId, p_kind: kind, p_account: kind === 'annonce' ? null : f.account,
-          p_parent: null, p_category: kind === 'demande' ? f.category : null, p_subject: f.subject, p_body: f.body, p_important: f.important });
+          p_parent: null, p_category: kind === 'demande' ? f.category : null, p_subject: f.subject, p_body: f.body, p_important: f.important, p_attachments: att.length ? att : null });
         setBusy(false);
         if (error) toast('danger', errorMessage(error)); else { toast('success', kind === 'demande' ? 'Demande transmise à la Préfecture' : 'Message envoyé'); onDone(); onClose(); }
       }}>{kind === 'annonce' ? 'Publier' : 'Envoyer'}</Button>
@@ -387,6 +396,7 @@ export function MessageModal({ dispositifId, kind, accountId, accounts, onClose,
         </SelectField>)}
       <TextField label="Objet" required value={f.subject} maxLength={160} onChange={(e) => setF({ ...f, subject: e.target.value })} />
       <TextArea label="Message" required rows={6} value={f.body} maxLength={6000} onChange={(e) => setF({ ...f, body: e.target.value })} />
+      <div className="space-y-2"><AttachPicker files={files} onChange={setFiles} disabled={busy} /><PendingFiles files={files} onChange={setFiles} /></div>
       {kind === 'annonce' && (
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={f.important} onChange={(e) => setF({ ...f, important: e.target.checked })} />
           <AlertTriangle className="h-4 w-4 text-danger" aria-hidden /> Mettre en évidence (annonce importante)</label>)}

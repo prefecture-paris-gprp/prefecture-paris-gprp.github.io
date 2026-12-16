@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AttachPicker, PendingFiles, uploadAttachments } from '@/components/ui/Attachments';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Headset, MessageCircle, Send, X } from 'lucide-react';
 import { useAuth } from '@/auth/AuthProvider';
@@ -26,6 +27,7 @@ export function ChatBubble() {
   const [conv, setConv] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
+  const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -89,9 +91,10 @@ export function ChatBubble() {
 
   const send = () => run('send', async () => {
     const body = draft.trim();
-    if (!body) return;
-    const res = unwrap(await supabase.rpc('chat_send', { p_body: body })) as { conversation: string; status: string };
-    setDraft('');
+    if (!body && !files.length) return;
+    const att = await uploadAttachments(files);
+    const res = unwrap(await supabase.rpc('chat_send', { p_body: body || '(pièce jointe)', p_attachments: att.length ? att : null })) as { conversation: string; status: string };
+    setDraft(''); setFiles([]);
     const c = { ...(active ?? { status: 'bot' }), id: res.conversation } as Conversation;
     setConv(c);
     setMessages(await loadMessages(res.conversation));
@@ -188,12 +191,14 @@ export function ChatBubble() {
                   <Button size="sm" variant="ghost" loading={busy === 'close'} disabled={!!busy && busy !== 'close'} onClick={() => void close()}>Terminer la conversation</Button>
                 </div>
               )}
+              {files.length > 0 && <div className="px-3 pt-2"><PendingFiles files={files} onChange={setFiles} /></div>}
               <form className="flex items-end gap-2 p-3" onSubmit={(e) => { e.preventDefault(); void send(); }}>
+                <AttachPicker files={files} onChange={setFiles} disabled={!!busy} compact />
                 <textarea ref={inputRef} rows={1} value={draft} maxLength={2000} onChange={(e) => setDraft(e.target.value)} aria-label="Votre message"
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void send(); } }}
                   placeholder={active?.status === 'bot' || !active ? 'Posez votre question…' : 'Votre message au conseiller…'}
                   className="field-input max-h-28 min-h-10 flex-1 resize-none py-2" />
-                <Button type="submit" aria-label="Envoyer" loading={busy === 'send' || busy === 'bot'} disabled={!draft.trim() || !!busy}><Send /></Button>
+                <Button type="submit" aria-label="Envoyer" loading={busy === 'send' || busy === 'bot'} disabled={(!draft.trim() && !files.length) || !!busy}><Send /></Button>
               </form>
             </>
           )}

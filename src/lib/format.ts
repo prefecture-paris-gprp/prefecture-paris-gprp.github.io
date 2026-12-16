@@ -22,3 +22,6 @@ export function formatPeriod(p: string): string {
 export function idempotencyKey(): string {
   return crypto.randomUUID();
 }
+
+/** SIREN « 732 829 320 », SIRET « 732 829 320 00074 ». */
+export const formatSiren = (v?: string | null) => (v ? v.replace(/^(\d{3})(\d{3})(\d{3})(\d*)$/, (_m, a: string, b: string, c: string, d: string) => `${a} ${b} ${c}${d ? ` ${d}` : ''}`) : '—');

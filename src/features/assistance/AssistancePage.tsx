@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AttachPicker, PendingFiles, uploadAttachments } from '@/components/ui/Attachments';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Download, Headset, Pencil, Plus, Send, Trash2 } from 'lucide-react';
 import { useAuth } from '@/auth/AuthProvider';
@@ -139,6 +140,7 @@ function Inbox({ closed, selected, onSelect, canReply }: { closed: boolean; sele
 function ConversationPane({ id, onBack, canReply, onChange }: { id: string; onBack: () => void; canReply: boolean; onChange: () => void }) {
   const toast = useToast();
   const [draft, setDraft] = useState('');
+  const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirmClose, setConfirmClose] = useState(false);
   const q = useQuery(async () => {
@@ -190,16 +192,24 @@ function ConversationPane({ id, onBack, canReply, onChange }: { id: string; onBa
         <MessageList renderAction={(m) => <ActionCard m={m} />} messages={msgs} mine="staff" userName={c.user_name} />
       </div>
       {open && canReply && (
-        <form className="flex items-end gap-2 border-t border-border p-3" onSubmit={(e) => {
+        <div className="border-t border-border">
+        {files.length > 0 && <div className="px-3 pt-2"><PendingFiles files={files} onChange={setFiles} /></div>}
+        <form className="flex items-end gap-2 p-3" onSubmit={(e) => {
           e.preventDefault();
           const body = draft.trim();
-          if (body) void act('reply', async () => { unwrap(await supabase.rpc('chat_reply', { p_conv: c.id, p_body: body })); setDraft(''); });
+          if (body || files.length) void act('reply', async () => {
+            const att = await uploadAttachments(files);
+            unwrap(await supabase.rpc('chat_reply', { p_conv: c.id, p_body: body || '(pièce jointe)', p_attachments: att.length ? att : null }));
+            setDraft(''); setFiles([]);
+          });
         }}>
+          <AttachPicker files={files} onChange={setFiles} disabled={!!busy} compact />
           <textarea aria-label="Réponse" rows={2} value={draft} maxLength={4000} onChange={(e) => setDraft(e.target.value)} placeholder="Votre réponse…"
             className="field-input max-h-32 min-h-10 min-w-0 flex-1 resize-none py-2"
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit(); } }} />
-          <Button type="submit" aria-label="Envoyer" loading={busy === 'reply'} disabled={!draft.trim()}><Send /></Button>
+          <Button type="submit" aria-label="Envoyer" loading={busy === 'reply'} disabled={!draft.trim() && !files.length}><Send /></Button>
         </form>
+        </div>
       )}
       <ConfirmDialog open={confirmClose} title="Terminer la conversation" confirmLabel="Terminer" tone="danger"
         message="La personne en est informée. La transcription reste dans l’historique."

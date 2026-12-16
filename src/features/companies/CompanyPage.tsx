@@ -14,7 +14,7 @@ import { SelectField, TextArea, TextField } from '@/components/ui/Field';
 import { DataTable } from '@/components/ui/DataTable';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
-import { formatDate, formatDateTime, formatEuro, formatPeriod, idempotencyKey } from '@/lib/format';
+import { formatDate, formatDateTime, formatEuro, formatPeriod, idempotencyKey, formatSiren } from '@/lib/format';
 import type { Assessment, CompanyEmployee, Declaration } from '@/types/db';
 import { ASSESS_STATUS, DECL_STATUS, loadCompany, type CompanyData, type Penalty, type Sanction } from './api';
 import { DeclarationForm } from '@/features/fiscal/DeclarationForm';
@@ -64,6 +64,7 @@ export function CompanyPage() {
       <>
         <PageHeader title={data.company.name} subtitle={<>
           <span className="font-mono">{data.company.code}</span> · {data.company.activity ?? 'Activité non renseignée'}
+          {data.company.siren && <span className="block font-mono text-xs">SIREN {formatSiren(data.company.siren)} · SIRET {formatSiren(data.company.siret)}</span>}
           {!data.company.active && <> · <Badge>Inactive</Badge></>}
           {data.company.convoyeur && <> · <Badge tone="info">Convoyeur de fonds</Badge>{(isLeader || convoyStaff) && <> <Link className="text-primary hover:underline" to={`/convoyage/${data.company.id}`}>Espace convoyage</Link></>}</>}
         </>} actions={staff && (

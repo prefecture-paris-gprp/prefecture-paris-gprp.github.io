@@ -1,3 +1,4 @@
+import type { Attachment } from '@/components/ui/Attachments';
 import { supabase } from '@/lib/supabase';
 import { unwrap } from '@/lib/useQuery';
 import type { ChatAction } from './actions';
@@ -9,7 +10,7 @@ export interface Conversation {
   last_message_at: string; closed_at: string | null; closed_by_name: string | null; user_read_at: string | null; staff_read_at: string | null;
 }
 export interface ChatMessage {
-  id: string; conversation_id: string; sender: 'user' | 'bot' | 'conseiller' | 'systeme'; author_name: string | null; body: string;
+  id: string; conversation_id: string; sender: 'user' | 'bot' | 'conseiller' | 'systeme'; author_name: string | null; body: string; attachments?: Attachment[];
   ask_feedback: boolean; feedback: 'oui' | 'non' | null; created_at: string;
   action?: ChatAction | null; action_status?: 'propose' | 'fait' | 'annule' | 'echec' | null;
 }
@@ -21,7 +22,7 @@ export async function chatConfig(): Promise<ChatConfig> {
 }
 
 export async function loadMessages(conversation: string): Promise<ChatMessage[]> {
-  return unwrap(await supabase.from('chat_messages').select('id, conversation_id, sender, author_name, body, ask_feedback, feedback, created_at, action, action_status')
+  return unwrap(await supabase.from('chat_messages').select('id, conversation_id, sender, author_name, body, ask_feedback, feedback, created_at, action, action_status, attachments')
     .eq('conversation_id', conversation).order('created_at')) as ChatMessage[];
 }
 

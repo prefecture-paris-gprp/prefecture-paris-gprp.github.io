@@ -13,7 +13,7 @@ import { ConfirmDialog, Modal } from '@/components/ui/Modal';
 import { SelectField, TextArea, TextField } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
-import { formatDate, formatDateTime, formatEuro } from '@/lib/format';
+import { formatDate, formatDateTime, formatEuro, formatSiren } from '@/lib/format';
 import { Kpi, Tabs, useTab } from '@/features/mgmt/ui';
 import { expired, LIC_STATUS, RequestForm, type LRequest, type LType } from '@/features/mgmt/LicencePages';
 import {
@@ -62,7 +62,8 @@ function Content({ d, role, manager, tab, setTab, reload }: { d: Data; role: Ass
     <>
       <PageHeader eyebrow={`Association · ${d.a.code}`} title={d.a.name}
         subtitle={<>{manager && <><Link to="/associations" className="text-primary hover:underline">Associations</Link> · </>}
-          {role ? `Votre rôle : ${ROLES[role]}` : 'Consultation Préfecture'}{d.a.siege ? ` · ${d.a.siege}` : ''}</>}
+          {role ? `Votre rôle : ${ROLES[role]}` : 'Consultation Préfecture'}{d.a.siege ? ` · ${d.a.siege}` : ''}
+          {d.a.rna && <span className="block font-mono text-xs">RNA {d.a.rna} · SIREN {formatSiren(d.a.siren)} · SIRET {formatSiren(d.a.siret)}</span>}</>}
         actions={<>{(can('bureau') || manager) && d.a.status !== 'dissoute' && <Button variant="secondary" onClick={() => setEdit(true)}><Pencil /> Modifier</Button>}</>} />
       {d.a.status !== 'active' && <div className="mb-4"><Alert tone="warning" title={`Association ${STATUS[d.a.status].l.toLowerCase()}`}>
         {d.a.status_reason ?? ''} Aucune nouvelle écriture n’est possible ; tout reste consultable.</Alert></div>}

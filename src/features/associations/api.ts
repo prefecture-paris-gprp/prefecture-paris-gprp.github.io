@@ -3,7 +3,8 @@ export type AssocStatus = 'active' | 'suspendue' | 'dissoute';
 export type EntryKind = 'cotisation' | 'don' | 'subvention' | 'recette' | 'depense';
 
 export interface Association { id: string; code: string; name: string; objet: string | null; siege: string | null; status: AssocStatus;
-  status_reason: string | null; created_at: string; created_by_name: string | null; updated_at: string }
+  status_reason: string | null; created_at: string; created_by_name: string | null; updated_at: string;
+  rna?: string | null; siren?: string | null; siret?: string | null }
 export interface AssocAccess { id: string; association_id: string; discord_id: string; rp_name: string; role: AssocRole; granted_at: string;
   granted_by_name: string | null; revoked_at: string | null; revoked_by_name: string | null; revoke_reason: string | null }
 export interface AssocMember { id: string; association_id: string; numero: number; nom: string; discord_id: string | null; qualite: string;

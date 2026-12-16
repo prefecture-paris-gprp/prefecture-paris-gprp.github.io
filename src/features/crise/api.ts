@@ -1,3 +1,4 @@
+import type { Attachment } from '@/components/ui/Attachments';
 import { supabase } from '@/lib/supabase';
 
 export type CrisisType = 'ORSEC' | 'NOVI';
@@ -61,7 +62,7 @@ export interface Rapport {
 export interface CrisisMessage {
   id: string; dispositif_id: string; kind: 'annonce' | 'message' | 'demande' | 'reponse'; account_id: string | null; parent_id: string | null;
   category: string | null; subject: string | null; body: string; important: boolean; status: 'attente' | 'repondue' | 'close' | null; from_prefecture: boolean;
-  author_name: string; author_service: string; created_at: string;
+  author_name: string; author_service: string; created_at: string; attachments?: Attachment[];
 }
 export interface CrisisDoc { id: string; dispositif_id: string; mission_id: string | null; name: string; category: string; path: string; size: number | null;
   mime: string | null; accounts: string[] | null; created_at: string; created_by_name: string | null; removed_at: string | null }
