@@ -83,3 +83,27 @@ export function downloadCsv(name: string, csv: string) {
   a.href = URL.createObjectURL(blob); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+
+/** Lundi 00:00 (heure locale) de la semaine de `d` : les associations fonctionnent à la semaine. */
+export function weekStart(d: Date): Date {
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+  return x;
+}
+
+export interface WeekOp { ref: string; kind: EntryKind; amount: number; occurred_at: string; label: string; counterparty?: string | null;
+  created_by_name?: string | null; cancelled?: boolean; cancel_reason?: string | null; cancelled_at?: string | null; cancelled_by_name?: string | null }
+export interface WeekData {
+  operations: WeekOp[]; regularisations_detail: WeekOp[]; par_type: Partial<Record<EntryKind, { n: number; total: number }>>;
+  membres: { actifs: number; adhesions: number; sorties: number };
+}
+/** Bulletin financier hebdomadaire (figé) ou aperçu de la semaine en cours. */
+export interface Bulletin {
+  id?: string; ref?: string; period: string; period_start: string; period_end: string;
+  solde_debut: number; entrees: number; depenses: number; regularisations: number; solde_fin: number;
+  generated_at?: string; data: WeekData;
+}
+export function currentToBulletin(c: WeekData & Omit<Bulletin, 'data'>): Bulletin {
+  const { operations, regularisations_detail, par_type, membres, ...rest } = c;
+  return { ...rest, data: { operations, regularisations_detail, par_type, membres } };
+}

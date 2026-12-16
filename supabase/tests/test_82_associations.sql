@@ -47,8 +47,8 @@ select tests.logout();
 
 -- Journal : le trésorier
 select tests.login((select treso from u));
-insert into k select 'e1', public.association_entry_add((select id from k where name = 'a'), 'cotisation', 500, now() - interval '2 hours', 'Cotisation annuelle', null, (select id from k where name = 'm1'), null);
-insert into k select 'e2', public.association_entry_add((select id from k where name = 'a'), 'don', 10000, now() - interval '1 hour', 'Don pour la fête', 'Garage Test', null, null);
+insert into k select 'e1', public.association_entry_add((select id from k where name = 'a'), 'cotisation', 500, greatest(now() - interval '2 hours', (date_trunc('week', now() at time zone 'Europe/Paris') at time zone 'Europe/Paris')), 'Cotisation annuelle', null, (select id from k where name = 'm1'), null);
+insert into k select 'e2', public.association_entry_add((select id from k where name = 'a'), 'don', 10000, greatest(now() - interval '1 hour', (date_trunc('week', now() at time zone 'Europe/Paris') at time zone 'Europe/Paris') + interval '1 second'), 'Don pour la fête', 'Garage Test', null, null);
 insert into k select 'e3', public.association_entry_add((select id from k where name = 'a'), 'depense', 3000, now(), 'Achat de matériel', 'Fournisseur', null, 'Ticket 42');
 select tests.ok((select counterparty = 'Bob MEMBRE' and ref like 'AO-%' and created_by_name is not null and created_at is not null
   from public.association_entries where id = (select id from k where name = 'e1')), 'cotisation : membre, référence, auteur et horodatage');
