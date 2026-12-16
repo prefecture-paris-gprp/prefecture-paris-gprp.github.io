@@ -1,4 +1,4 @@
-import { entriesCsv, roleCan, signed, toLocalInput, totals, type AssocEntry } from './api';
+import { currentToBulletin, entriesCsv, roleCan, signed, toLocalInput, totals, weekStart, type AssocEntry } from './api';
 
 const e = (p: Partial<AssocEntry>): AssocEntry => ({ id: 'x', association_id: 'a', ref: 'AO-1', kind: 'don', amount: 100, occurred_at: '2026-12-10T10:00:00Z',
   label: 'L', counterparty: null, member_id: null, note: null, created_at: '2026-12-10T10:05:00Z', created_by_name: 'T', cancelled_at: null,
@@ -30,5 +30,20 @@ describe('associations', () => {
   });
   it('champ date et heure local', () => {
     expect(toLocalInput(new Date(2026, 11, 5, 9, 7))).toBe('2026-12-05T09:07');
+  });
+});
+
+describe('semaine des associations', () => {
+  it('commence le lundi à 00:00', () => {
+    const w = weekStart(new Date(2026, 11, 20, 23, 59));
+    expect([w.getFullYear(), w.getMonth(), w.getDate(), w.getHours()]).toEqual([2026, 11, 14, 0]);
+    expect(weekStart(new Date(2026, 11, 14, 0, 0)).getDate()).toBe(14);
+  });
+  it('remet l’aperçu au format bulletin', () => {
+    const b = currentToBulletin({ period: '2026-S51', period_start: 'a', period_end: 'b', solde_debut: 1, entrees: 2, depenses: 0, regularisations: 0, solde_fin: 3,
+      operations: [], regularisations_detail: [], par_type: {}, membres: { actifs: 1, adhesions: 0, sorties: 0 } });
+    expect(b.solde_fin).toBe(3);
+    expect(b.data.membres.actifs).toBe(1);
+    expect('operations' in b).toBe(false);
   });
 });

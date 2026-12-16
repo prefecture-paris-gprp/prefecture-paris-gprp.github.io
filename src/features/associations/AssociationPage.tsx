@@ -15,14 +15,15 @@ import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { formatDate, formatDateTime, formatEuro, formatSiren } from '@/lib/format';
 import { Kpi, Tabs, useTab } from '@/features/mgmt/ui';
+import { Bulletins } from './Bulletins';
 import { expired, LIC_STATUS, RequestForm, type LRequest, type LType } from '@/features/mgmt/LicencePages';
 import {
-  downloadCsv, entriesCsv, KIND_LIST, KINDS, membersCsv, roleCan, ROLES, signed, STATUS, toLocalInput, totals,
+  downloadCsv, entriesCsv, KIND_LIST, KINDS, membersCsv, roleCan, ROLES, signed, STATUS, toLocalInput, totals, weekStart,
   type AssocAccess, type AssocEntry, type AssocMember, type AssocRole, type Association, type EntryKind,
 } from './api';
 
-const TABS = ['synthese', 'operations', 'membres', 'bureau', 'autorisations'] as const;
-const LABELS = { synthese: 'Synthèse', operations: 'Opérations', membres: 'Registre des membres', bureau: 'Bureau', autorisations: 'Autorisations' };
+const TABS = ['synthese', 'operations', 'bulletins', 'membres', 'bureau', 'autorisations'] as const;
+const LABELS = { synthese: 'Synthèse', operations: 'Opérations', bulletins: 'Bulletins hebdo', membres: 'Registre des membres', bureau: 'Bureau', autorisations: 'Autorisations' };
 
 interface Data { a: Association; access: AssocAccess[]; members: AssocMember[]; entries: AssocEntry[]; licences: LRequest[]; types: LType[] }
 
@@ -70,6 +71,7 @@ function Content({ d, role, manager, tab, setTab, reload }: { d: Data; role: Ass
       <Tabs tabs={TABS} labels={LABELS} value={tab} onChange={setTab} counts={{ autorisations: pending }} />
       {tab === 'synthese' && <Synthese d={d} />}
       {tab === 'operations' && <Operations d={d} canWrite={can('compta')} reload={reload} />}
+      {tab === 'bulletins' && <Bulletins a={d.a} version={d.entries.length + d.entries.filter((e) => e.cancelled_at).length} />}
       {tab === 'membres' && <Membres d={d} canWrite={can('registre')} reload={reload} />}
       {tab === 'bureau' && <Bureau d={d} canWrite={can('bureau') || (manager && d.a.status !== 'dissoute')} manager={manager} reload={reload} />}
       {tab === 'autorisations' && <Autorisations d={d} canWrite={active && !!role && role !== 'membre'} />}
@@ -81,16 +83,16 @@ function Content({ d, role, manager, tab, setTab, reload }: { d: Data; role: Ass
 // -----------------------------------------------------------------------------
 function Synthese({ d }: { d: Data }) {
   const t = totals(d.entries);
-  const month = new Date().toISOString().slice(0, 7);
-  const tm = totals(d.entries.filter((e) => e.occurred_at.slice(0, 7) === month));
+  const ws = weekStart(new Date()).getTime();
+  const tm = totals(d.entries.filter((e) => new Date(e.occurred_at).getTime() >= ws));
   const actifs = d.members.filter((m) => !m.left_at).length;
   const president = d.access.find((x) => !x.revoked_at && x.role === 'president');
   return (
     <div className="space-y-6">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Kpi label="Solde" value={formatEuro(t.solde)} tone={t.solde < 0 ? 'danger' : 'default'} hint={`${t.nombre} opération${t.nombre > 1 ? 's' : ''}`} />
-        <Kpi label="Entrées" value={formatEuro(t.entrees)} tone="success" hint={`ce mois : ${formatEuro(tm.entrees)}`} />
-        <Kpi label="Dépenses" value={formatEuro(t.depenses)} hint={`ce mois : ${formatEuro(tm.depenses)}`} />
+        <Kpi label="Entrées" value={formatEuro(t.entrees)} tone="success" hint={`cette semaine : ${formatEuro(tm.entrees)}`} />
+        <Kpi label="Dépenses" value={formatEuro(t.depenses)} hint={`cette semaine : ${formatEuro(tm.depenses)}`} />
         <Kpi label="Membres actifs" value={actifs} hint={`${d.members.length} inscrit${d.members.length > 1 ? 's' : ''} au registre`} />
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
@@ -156,7 +158,8 @@ function EntryForm({ d, onClose, onDone }: { d: Data; onClose: () => void; onDon
   const amount = Number(v.amount.replace(/[\s\u202f]/g, '').replace(',', '.'));
   const actifs = d.members.filter((m) => !m.left_at);
   const future = !!v.at && new Date(v.at).getTime() > Date.now() + 5 * 60_000;
-  const ok = Number.isInteger(amount) && amount > 0 && !!v.at && !future && v.label.trim() && (v.kind !== 'cotisation' || v.member || v.counterparty.trim());
+  const closed = !!v.at && new Date(v.at).getTime() < weekStart(new Date()).getTime();
+  const ok = Number.isInteger(amount) && amount > 0 && !!v.at && !future && !closed && v.label.trim() && (v.kind !== 'cotisation' || v.member || v.counterparty.trim());
   const save = async (again: boolean) => {
     setBusy(true);
     try {
@@ -178,7 +181,9 @@ function EntryForm({ d, onClose, onDone }: { d: Data; onClose: () => void; onDon
         <TextField label="Montant (€)" required inputMode="numeric" value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })}
           error={v.amount && !(Number.isInteger(amount) && amount > 0) ? 'Montant entier positif' : null} />
         <TextField label="Date et heure de l’opération" required type="datetime-local" value={v.at} onChange={(e) => setV({ ...v, at: e.target.value })}
-          error={future ? 'Pas de date future' : null} hint="L’heure d’enregistrement est en plus horodatée automatiquement." />
+          min={toLocalInput(weekStart(new Date()))}
+          error={future ? 'Pas de date future' : closed ? 'Semaine close : seules les opérations de la semaine en cours (depuis lundi 00 h) se saisissent' : null}
+          hint="Semaine en cours uniquement. L’heure d’enregistrement est en plus horodatée automatiquement." />
         <TextField label="Libellé" required value={v.label} onChange={(e) => setV({ ...v, label: e.target.value })}
           placeholder={v.kind === 'cotisation' ? 'Cotisation annuelle' : v.kind === 'depense' ? 'Achat de matériel' : 'Don pour…'} />
         {v.kind === 'cotisation' && <SelectField label="Membre" value={v.member} onChange={(e) => setV({ ...v, member: e.target.value })}>
