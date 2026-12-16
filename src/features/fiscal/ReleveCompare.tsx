@@ -1,0 +1,171 @@
+import { useMemo, useState } from 'react';
+import { ClipboardCopy, Scale } from 'lucide-react';
+import { Modal } from '@/components/ui/Modal';
+import { Button } from '@/components/ui/Button';
+import { TextArea } from '@/components/ui/Field';
+import { Alert, Badge } from '@/components/ui/Feedback';
+import { useToast } from '@/components/ui/Toast';
+import { formatEuro } from '@/lib/format';
+import { periodMonday } from '@/lib/period';
+import type { Declaration } from '@/types/db';
+import { CLASSES, compare, parseReleve, type Classe, type Comparaison } from './releve';
+
+const storeKey = (company: string) => `releve-classes-${company}`;
+function loadClasses(company: string): Record<string, Classe> {
+  try { return JSON.parse(localStorage.getItem(storeKey(company)) ?? '{}') as Record<string, Classe>; } catch { return {}; }
+}
+function saveClasses(company: string, v: Record<string, Classe>) {
+  try { localStorage.setItem(storeKey(company), JSON.stringify(v)); } catch { /* stockage indisponible */ }
+}
+
+function weekOf(period: string) {
+  const a = periodMonday(period); const b = new Date(a); b.setUTCDate(a.getUTCDate() + 6);
+  return { debut: a.toISOString().slice(0, 10), fin: b.toISOString().slice(0, 10) };
+}
+const frDay = (iso: string) => iso.split('-').reverse().join('/');
+
+/** Comparaison d'une déclaration avec le relevé bancaire collé depuis Excel (calcul local, rien n'est envoyé). */
+export function ReleveCompareModal({ d, onClose }: { d: Declaration; onClose: () => void }) {
+  const toast = useToast();
+  const [text, setText] = useState('');
+  const [onlyWeek, setOnlyWeek] = useState(true);
+  const [classes, setClasses] = useState<Record<string, Classe>>(() => loadClasses(d.company_id));
+  const week = useMemo(() => weekOf(d.period), [d.period]);
+  const parsed = useMemo(() => parseReleve(text), [text]);
+  const cmp = useMemo(() => compare(parsed.lignes, onlyWeek ? week : null, classes, d.salaries), [parsed, onlyWeek, week, classes, d.salaries]);
+  const setClasse = (g: string, c: Classe) => setClasses((cur) => { const next = { ...cur, [g]: c }; saveClasses(d.company_id, next); return next; });
+  const has = parsed.lignes.length > 0;
+
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(summaryText(d, cmp, week)); toast('success', 'Résumé copié'); }
+    catch { toast('danger', 'Copie impossible : sélectionnez le texte à la main'); }
+  };
+
+  return (
+    <Modal open size="lg" title={`Relevé bancaire / déclaration ${d.ref}`} onClose={onClose} footer={<>
+      {has && <Button variant="secondary" onClick={() => void copy()}><ClipboardCopy /> Copier le résumé</Button>}
+      <Button onClick={onClose}>Fermer</Button>
+    </>}>
+      <div className="space-y-4">
+        <TextArea label="Relevé bancaire" rows={has ? 4 : 9} value={text} onChange={(e) => setText(e.target.value)} spellCheck={false}
+          placeholder={'Collez ici les lignes du relevé, copiées depuis Excel, Google Sheets ou le tableau de la banque.\nColonnes reconnues : Date, Sens, Catégorie, Libellé, Contrepartie, Montant (ou Débit / Crédit), Pris en compte.'}
+          hint="Le calcul se fait sur votre appareil : le relevé n’est ni envoyé ni enregistré." />
+        {text.trim() && !has && <Alert tone="warning">Aucune ligne lisible : il faut au moins une colonne de date et une colonne de montant.</Alert>}
+        {has && <>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+            <span>{parsed.lignes.length} ligne{parsed.lignes.length > 1 ? 's' : ''} lue{parsed.lignes.length > 1 ? 's' : ''}</span>
+            {onlyWeek && <span>{cmp.dansPeriode.length} dans la semaine</span>}
+            {cmp.horsPeriode.length > 0 && <span>{cmp.horsPeriode.length} hors semaine</span>}
+            {cmp.nonPrises.length > 0 && <span>{cmp.nonPrises.length} non prise{cmp.nonPrises.length > 1 ? 's' : ''} en compte</span>}
+            {parsed.ignorees > 0 && <span>{parsed.ignorees} illisible{parsed.ignorees > 1 ? 's' : ''}</span>}
+          </div>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={onlyWeek} onChange={(e) => setOnlyWeek(e.target.checked)} />
+            Seulement la semaine déclarée (du {frDay(week.debut)} au {frDay(week.fin)})</label>
+          <Ecarts d={d} cmp={cmp} />
+          <section>
+            <h3 className="mb-1 text-sm font-semibold">Classement des opérations</h3>
+            <p className="mb-2 text-xs text-muted">Chaque type d’opération est classé automatiquement ; corrigez si besoin (le choix est retenu pour cette entreprise).</p>
+            <div className="space-y-2">{cmp.groupes.map((g) => (
+              <div key={g.groupe} className="flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+                <span className="w-full min-w-0 break-words sm:w-auto sm:flex-1">{g.groupe} <span className="text-muted">({g.nombre})</span></span>
+                <span className="tabular flex-1 font-medium sm:flex-none">{formatEuro(g.total)}</span>
+                <select aria-label={`Classement : ${g.groupe}`} className="field-input w-auto py-1 text-sm" value={classes[g.groupe] ?? g.classe}
+                  onChange={(e) => setClasse(g.groupe, e.target.value as Classe)}>
+                  {CLASSES.map((c) => <option key={c.value} value={c.value} title={c.help}>{c.label}</option>)}
+                </select>
+              </div>))}
+              {cmp.groupes.length === 0 && <p className="text-sm text-muted">Aucune opération dans la semaine déclarée.</p>}
+            </div>
+          </section>
+          {cmp.salaries.length > 0 && <Salaries cmp={cmp} />}
+          {cmp.horsPeriode.length > 0 && (
+            <details className="text-sm"><summary className="cursor-pointer">Lignes hors de la semaine ({cmp.horsPeriode.length})</summary>
+              <ul className="mt-1 space-y-0.5 text-xs text-muted">{cmp.horsPeriode.slice(0, 100).map((l) => (
+                <li key={l.n}>{frDay(l.date!)} {l.heure} · {l.groupe}{l.contrepartie && ` · ${l.contrepartie}`} · {formatEuro(l.montant)}</li>))}</ul>
+            </details>)}
+        </>}
+      </div>
+    </Modal>
+  );
+}
+
+type Tone = 'success' | 'warning' | 'danger' | 'neutral';
+function verdict(kind: 'ca' | 'charges' | 'salaires', declare: number, releve: number): { tone: Tone; text: string } {
+  const ecart = releve - declare;
+  const tol = Math.max(1, Math.abs(declare) * 0.005);
+  if (Math.abs(ecart) <= tol) return { tone: 'success', text: 'Conforme' };
+  if (kind === 'ca') return ecart > 0 ? { tone: 'danger', text: 'CA sous-déclaré' } : { tone: 'warning', text: 'CA déclaré supérieur au relevé' };
+  if (kind === 'charges') return ecart < 0 ? { tone: 'danger', text: 'Charges non justifiées par le relevé' } : { tone: 'neutral', text: 'Charges sous-déclarées' };
+  return ecart < 0 ? { tone: 'warning', text: 'Salaires déclarés non versés' } : { tone: 'warning', text: 'Salaires versés non déclarés' };
+}
+
+function Ecarts({ d, cmp }: { d: Declaration; cmp: Comparaison }) {
+  const rows: { kind: 'ca' | 'charges' | 'salaires'; label: string; declare: number; releve: number }[] = [
+    { kind: 'ca', label: 'Chiffre d’affaires', declare: d.ca, releve: cmp.totaux.ca },
+    { kind: 'charges', label: 'Charges', declare: d.charges, releve: cmp.totaux.charges },
+    { kind: 'salaires', label: 'Salaires', declare: d.masse, releve: cmp.totaux.salaires },
+  ];
+  return (
+    <section>
+      <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold"><Scale className="h-4 w-4" /> Déclaré / relevé</h3>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-xs text-muted"><tr><th className="text-left font-medium"></th><th className="text-right font-medium">Déclaré</th><th className="text-right font-medium">Relevé</th><th className="text-right font-medium">Écart</th></tr></thead>
+          <tbody>{rows.map((r) => {
+            const v = verdict(r.kind, r.declare, r.releve);
+            return (
+              <tr key={r.kind} className="border-t border-border">
+                <td className="min-w-[7.5rem] py-1.5 pr-2"><div className="font-medium">{r.label}</div><Badge wrap tone={v.tone}>{v.text}</Badge></td>
+                <td className="tabular whitespace-nowrap pl-2 text-right">{formatEuro(r.declare)}</td>
+                <td className="tabular whitespace-nowrap pl-2 text-right">{formatEuro(r.releve)}</td>
+                <td className={`tabular whitespace-nowrap pl-2 text-right font-semibold ${v.tone === 'danger' ? 'text-danger' : v.tone === 'warning' ? 'text-warning' : ''}`}>{r.releve - r.declare > 0 ? '+' : ''}{formatEuro(r.releve - r.declare)}</td>
+              </tr>);
+          })}</tbody>
+        </table>
+      </div>
+      <p className="mt-2 text-xs text-muted">
+        Hors comparaison : retraits {formatEuro(cmp.totaux.retrait)} · impôts payés {formatEuro(cmp.totaux.impots)}
+        {cmp.totaux.ignore ? ` · ignoré ${formatEuro(cmp.totaux.ignore)}` : ''}. Classez les retraits en « Charges » s’ils correspondent à des achats.
+      </p>
+    </section>
+  );
+}
+
+function Salaries({ cmp }: { cmp: Comparaison }) {
+  return (
+    <section>
+      <h3 className="mb-2 text-sm font-semibold">Salariés</h3>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-xs text-muted"><tr><th className="text-left font-medium">Nom</th><th className="text-right font-medium">Déclaré</th><th className="text-right font-medium">Versé (relevé)</th><th className="text-right font-medium">Écart</th></tr></thead>
+          <tbody>{cmp.salaries.map((s, i) => {
+            const ecart = s.verse - (s.declare ?? 0);
+            return (
+              <tr key={i} className="border-t border-border">
+                <td className="py-1.5">{s.nom}{s.declare == null && <> <Badge tone="warning">non déclaré</Badge></>}</td>
+                <td className="tabular text-right">{s.declare == null ? '—' : formatEuro(s.declare)}</td>
+                <td className="tabular text-right">{formatEuro(s.verse)}{s.lignes > 1 && <span className="text-xs text-muted"> ({s.lignes} paies)</span>}</td>
+                <td className={`tabular text-right ${Math.abs(ecart) >= 1 ? 'font-semibold text-warning' : 'text-muted'}`}>{Math.abs(ecart) < 1 ? '—' : `${ecart > 0 ? '+' : ''}${formatEuro(ecart)}`}</td>
+              </tr>);
+          })}</tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function summaryText(d: Declaration, cmp: Comparaison, week: { debut: string; fin: string }): string {
+  const e = (n: number) => formatEuro(n).replace(/\u202f|\u00a0/g, ' ');
+  const line = (kind: 'ca' | 'charges' | 'salaires', label: string, dec: number, rel: number) =>
+    `- ${label} : déclaré ${e(dec)}, relevé ${e(rel)}, écart ${rel - dec > 0 ? '+' : ''}${e(rel - dec)} (${verdict(kind, dec, rel).text})`;
+  const sal = cmp.salaries.filter((s) => Math.abs(s.verse - (s.declare ?? 0)) >= 1)
+    .map((s) => `  · ${s.nom} : déclaré ${s.declare == null ? 'non déclaré' : e(s.declare)}, versé ${e(s.verse)}`);
+  return [
+    `Contrôle de la déclaration ${d.ref}, semaine du ${frDay(week.debut)} au ${frDay(week.fin)}, d’après le relevé bancaire :`,
+    line('ca', 'Chiffre d’affaires', d.ca, cmp.totaux.ca),
+    line('charges', 'Charges', d.charges, cmp.totaux.charges),
+    line('salaires', 'Salaires', d.masse, cmp.totaux.salaires),
+    ...(sal.length ? ['- Écarts par salarié :', ...sal] : []),
+    `- Hors comparaison : retraits ${e(cmp.totaux.retrait)}, impôts payés ${e(cmp.totaux.impots)}.`,
+  ].join('\n');
+}
