@@ -5,7 +5,7 @@ import { usePresence } from './usePresence';
 import { useActiveCrisisCount, useMyCrises } from './useMyCrises';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { BookOpen, Images, Bell, Siren, Building2, Landmark, ChevronDown, LogOut, Menu, Moon, Sun, Truck, UserRound, X } from 'lucide-react';
+import { BookOpen, Images, Bell, Siren, Building2, HandHeart, Landmark, ChevronDown, LogOut, Menu, Moon, Sun, Truck, UserRound, X } from 'lucide-react';
 import { useAuth } from '@/auth/AuthProvider';
 import { NAVIGATION } from './navigation';
 import { GlobalSearch, type SearchPage } from '@/components/search/GlobalSearch';
@@ -37,7 +37,7 @@ export function Brand({ compact = false }: { compact?: boolean }) {
 
 /** Pastille de profil : photo, prénom NOM, grade — menu personnel. */
 function ProfileChip() {
-  const { profile, gradeName, signOut, companies, budgetAccounts, convoys, isStaff } = useAuth();
+  const { profile, gradeName, signOut, companies, associations, budgetAccounts, convoys, isStaff } = useAuth();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const location = useLocation();
@@ -51,7 +51,7 @@ function ProfileChip() {
   }, [open]);
   const name = profile?.rp_name ?? profile?.discord_username ?? 'Mon compte';
   const subtitle = gradeName ?? (isStaff ? 'Grade non attribué' : budgetAccounts.length > 0 && companies.length === 0 ? 'Service public'
-    : convoys.length > 0 && companies.length === 0 ? 'Collecteur de fonds' : 'Espace entreprise');
+    : convoys.length > 0 && companies.length === 0 ? 'Collecteur de fonds' : associations.length > 0 && companies.length === 0 ? 'Espace association' : 'Espace entreprise');
   return (
     <div className="relative" ref={ref}>
       <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}
@@ -89,7 +89,7 @@ function ProfileChip() {
 }
 
 export function AppShell() {
-  const { profile, can, companies, budgetAccounts, convoys, isStaff } = useAuth();
+  const { profile, can, companies, associations, budgetAccounts, convoys, isStaff } = useAuth();
   const { unread } = useNotifications(50);
   const [open, setOpen] = useState(false);
   const [dark, setDark] = useTheme();
@@ -101,12 +101,13 @@ export function AppShell() {
   const approved = profile?.status === 'approved';
 
   const groups = NAVIGATION.map((g) => ({
-    ...g, items: g.items.filter((i) => !(i.agentOnly && !isStaff) && !(i.partnerOnly && isStaff && companies.length === 0 && budgetAccounts.length === 0) && (i.check ? can(i.check) : i.approvedOnly ? approved && isStaff : true)),
+    ...g, items: g.items.filter((i) => !(i.agentOnly && !isStaff) && !(i.partnerOnly && isStaff && companies.length === 0 && associations.length === 0 && budgetAccounts.length === 0) && (i.check ? can(i.check) : i.approvedOnly ? approved && isStaff : true)),
   })).filter((g) => g.items.length > 0);
 
   const searchPages: SearchPage[] = [
     ...groups.flatMap((g) => g.items.map((i) => ({ to: i.to, label: i.label, group: g.label, icon: i.icon }))),
     ...companies.map((c) => ({ to: `/entreprise/${c.company_id}`, label: c.name, group: 'Mes entreprises', icon: Building2 })),
+    ...associations.map((a) => ({ to: `/association/${a.association_id}`, label: a.name, group: 'Mes associations', icon: HandHeart })),
     ...budgetAccounts.map((b) => ({ to: `/budget/compte/${b.account_id}`, label: b.name, group: 'Mes services publics', icon: Landmark })),
     ...budgetAccounts.map((b) => ({ to: `/crise/service/${b.account_id}`, label: `ORSEC / NOVI — ${b.name}`, group: 'Mes services publics', icon: Siren })),
     ...crises.map((c) => ({ to: `/crise/${c.dispositif_id}/service/${c.account_id}`, label: `${c.type} actif — ${c.name}`, group: 'Gestion de crise', icon: Siren })),
@@ -153,6 +154,17 @@ export function AppShell() {
               {companies.filter((c) => c.convoyeur).map((c) => (
                 <NavLink key={`cv-${c.company_id}`} to={`/convoyage/${c.company_id}`} className={linkCls}>
                   <Truck className="h-[18px] w-[18px] shrink-0" aria-hidden /><span className="truncate">Convoyage de fonds</span>
+                </NavLink>))}
+            </div>
+          </div>
+        )}
+        {associations.length > 0 && (
+          <div>
+            <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">Mes associations</p>
+            <div className="space-y-0.5">
+              {associations.map((a) => (
+                <NavLink key={a.association_id} to={`/association/${a.association_id}`} className={linkCls}>
+                  <HandHeart className="h-[18px] w-[18px] shrink-0" aria-hidden /><span className="truncate">{a.name}</span>
                 </NavLink>))}
             </div>
           </div>

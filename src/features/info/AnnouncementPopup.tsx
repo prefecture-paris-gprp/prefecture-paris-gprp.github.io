@@ -10,12 +10,12 @@ import { Attachments, KIND_LABEL, RichText, type Announcement, type Announcement
 
 /** Fenêtres « à la prochaine connexion » : affichées une par une jusqu'à « J'ai lu ». */
 export function AnnouncementPopup() {
-  const { profile, companies, budgetAccounts } = useAuth();
+  const { profile, companies, associations, budgetAccounts } = useAuth();
   const location = useLocation();
   const [queue, setQueue] = useState<Announcement[]>([]);
   const [files, setFiles] = useState<AnnouncementFile[]>([]);
   const [busy, setBusy] = useState(false);
-  const eligible = !!profile && (profile.status === 'approved' || companies.length > 0 || budgetAccounts.length > 0);
+  const eligible = !!profile && (profile.status === 'approved' || companies.length > 0 || associations.length > 0 || budgetAccounts.length > 0);
 
   useEffect(() => {
     if (!eligible) return;

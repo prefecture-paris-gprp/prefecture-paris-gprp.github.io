@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   Eye, Map as MapIcon, Headset, Images, Mail,
-  Activity, AlertOctagon, RadioTower, Globe, IdCard, Inbox, Award, Siren, Banknote, BarChart3, Briefcase, ClipboardCheck, ClipboardList, FileCheck2, HardDriveDownload, SearchCheck, Trophy, BookOpen, Megaphone, PenLine, Database, Landmark, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FilePlus2, FileSpreadsheet, FileText, FileUp, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users, Truck } from 'lucide-react';
+  Activity, AlertOctagon, RadioTower, Globe, IdCard, Inbox, Award, Siren, Banknote, BarChart3, Briefcase, ClipboardCheck, ClipboardList, FileCheck2, HardDriveDownload, SearchCheck, Trophy, BookOpen, Megaphone, PenLine, Database, Landmark, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FilePlus2, FileSpreadsheet, FileText, FileUp, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users, Truck, HandHeart } from 'lucide-react';
 import type { PermissionCheck } from '@/auth/permissions';
 
 export interface NavItem { to: string; label: string; icon: LucideIcon; check?: PermissionCheck; approvedOnly?: boolean;
@@ -34,6 +34,7 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/calendrier', label: 'Calendrier', icon: CalendarDays, approvedOnly: true, agentOnly: true },
     { to: '/disponibilites', label: 'Mes disponibilités', icon: CalendarClock, approvedOnly: true, agentOnly: true },
     { to: '/contacts', label: 'Messages de contact', icon: Mail, check: { any: ['contact.manage'] } },
+    { to: '/associations', label: 'Associations', icon: HandHeart, check: { any: ['associations.manage'] } },
     { to: '/rendez-vous-citoyens', label: 'Demandes des citoyens', icon: Inbox, check: { any: ['citizens.requests', 'calendar.read', 'calendar.write'] } },
     { to: '/espace-citoyen', label: 'Espace citoyen', icon: Globe, check: { any: ['citizens.publish'] } },
     { to: '/identites-citoyens', label: 'Identités des citoyens', icon: IdCard, check: { any: ['citizens.identities'] } },

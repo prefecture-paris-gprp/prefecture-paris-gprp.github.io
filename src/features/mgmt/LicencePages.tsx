@@ -16,9 +16,9 @@ import { errorMessage } from '@/lib/errors';
 import { formatDate, formatDateTime, formatEuro } from '@/lib/format';
 import { Pill, Tabs, useTab } from './ui';
 
-interface LType { id: string; name: string; description: string | null; documents: string | null; validity_months: number | null; fee: number | null; for_companies: boolean; active: boolean }
+export interface LType { id: string; name: string; description: string | null; documents: string | null; validity_months: number | null; fee: number | null; for_companies: boolean; for_associations?: boolean; active: boolean }
 type LStatus = 'deposee' | 'instruction' | 'complement' | 'accordee' | 'refusee' | 'retiree';
-interface LRequest { id: string; ref: string; type_id: string; company_id: string | null; requester_profile: string | null; requester_name: string | null; details: string; status: LStatus;
+export interface LRequest { id: string; ref: string; type_id: string; company_id: string | null; association_id?: string | null; requester_profile: string | null; requester_name: string | null; details: string; status: LStatus;
   decision_note: string | null; number: string | null; valid_from: string | null; valid_until: string | null; decided_by_name: string | null; decided_at: string | null; created_at: string; updated_at: string }
 interface LFile { id: string; path: string; name: string; mime: string | null; size: number | null; uploaded_by_name: string | null; created_at: string }
 interface LMessage { id: string; author_name: string | null; from_admin: boolean; body: string; created_at: string }
@@ -27,7 +27,7 @@ export const LIC_STATUS: Record<LStatus, { l: string; t: 'neutral' | 'info' | 'w
   deposee: { l: 'Déposée', t: 'info' }, instruction: { l: 'En instruction', t: 'neutral' }, complement: { l: 'Complément demandé', t: 'warning' },
   accordee: { l: 'Accordée', t: 'success' }, refusee: { l: 'Refusée', t: 'danger' }, retiree: { l: 'Retirée', t: 'neutral' },
 };
-const expired = (r: LRequest) => r.status === 'accordee' && !!r.valid_until && r.valid_until < new Date().toISOString().slice(0, 10);
+export const expired = (r: LRequest) => r.status === 'accordee' && !!r.valid_until && r.valid_until < new Date().toISOString().slice(0, 10);
 
 type Upload = { path: string; name: string; mime: string; size: number };
 async function uploadFiles(files: File[]): Promise<Upload[]> {
@@ -70,9 +70,9 @@ export function LicencesPage() {
   const [newReq, setNewReq] = useState(false);
   const [editType, setEditType] = useState<LType | 'new' | null>(null);
   const q = useQuery(async () => {
-    const [t, r, c] = await Promise.all([supabase.from('licence_types').select('*').order('name'), supabase.from('licence_requests').select('*').order('created_at', { ascending: false }).limit(1000),
-      supabase.from('companies').select('id, name')]);
-    return { types: unwrap(t) as LType[], reqs: unwrap(r) as LRequest[], companies: (c.data ?? []) as { id: string; name: string }[] };
+    const [t, r, c, a] = await Promise.all([supabase.from('licence_types').select('*').order('name'), supabase.from('licence_requests').select('*').order('created_at', { ascending: false }).limit(1000),
+      supabase.from('companies').select('id, name'), supabase.from('associations').select('id, name')]);
+    return { types: unwrap(t) as LType[], reqs: unwrap(r) as LRequest[], companies: [...(c.data ?? []), ...(a.error ? [] : a.data ?? [])] as { id: string; name: string }[] };
   }, []);
   const tabs = manager ? TABS : (['mes'] as const);
   return (
@@ -81,8 +81,8 @@ export function LicencesPage() {
         actions={<>{manager && <Button variant="secondary" onClick={() => setEditType('new')}><Plus /> Type de demande</Button>}<Button onClick={() => setNewReq(true)}><Send /> Nouvelle demande</Button></>} />
       <AsyncView state={q}>{(d) => {
         const type = (id: string) => d.types.find((t) => t.id === id);
-        const co = (id: string | null) => d.companies.find((c) => c.id === id)?.name;
-        const mine = d.reqs.filter((r) => r.requester_profile === profile?.id || (!manager && r.company_id));
+        const co = (r: LRequest) => d.companies.find((c) => c.id === (r.association_id ?? r.company_id))?.name;
+        const mine = d.reqs.filter((r) => r.requester_profile === profile?.id || (!manager && (r.company_id || r.association_id)));
         const todo = d.reqs.filter((r) => ['deposee', 'instruction'].includes(r.status));
         const rows = tab === 'mes' ? mine : tab === 'instruire' ? todo : d.reqs;
         return (
@@ -91,7 +91,7 @@ export function LicencesPage() {
             {tab === 'types' ? (d.types.length === 0 ? <EmptyState title="Aucun type">Créez les types de demande proposés au public.</EmptyState> :
               <DataTable rows={d.types} rowKey={(t) => t.id} onRowClick={setEditType} columns={[
                 { key: 'n', header: 'Type', value: (t) => t.name, render: (t) => <span className="font-medium">{t.name}</span> },
-                { key: 'p', header: 'Pour', value: (t) => String(t.for_companies), render: (t) => (t.for_companies ? 'Entreprises' : 'Particuliers') },
+                { key: 'p', header: 'Pour', value: (t) => String(t.for_companies), render: (t) => [t.for_companies ? 'Entreprises' : 'Particuliers', t.for_associations && 'Associations'].filter(Boolean).join(' · ') },
                 { key: 'v', header: 'Validité', value: (t) => t.validity_months ?? 0, render: (t) => (t.validity_months ? `${t.validity_months} mois` : 'Permanente') },
                 { key: 'f', header: 'Frais', value: (t) => t.fee ?? 0, render: (t) => (t.fee ? formatEuro(t.fee) : '—') },
                 { key: 'a', header: 'État', value: (t) => String(t.active), render: (t) => <Pill tone={t.active ? 'success' : 'neutral'}>{t.active ? 'Proposé' : 'Archivé'}</Pill> },
@@ -99,7 +99,7 @@ export function LicencesPage() {
               <DataTable rows={rows} rowKey={(r) => r.id} onRowClick={(r) => navigate(`/autorisations/${r.id}`)} empty="Aucune demande" columns={[
                 { key: 'ref', header: 'Réf.', value: (r) => r.ref, render: (r) => <span className="font-mono text-xs">{r.ref}</span> },
                 { key: 't', header: 'Demande', value: (r) => type(r.type_id)?.name ?? '', render: (r) => <span className="font-medium">{type(r.type_id)?.name}</span> },
-                { key: 'dem', header: 'Demandeur', value: (r) => co(r.company_id) ?? r.requester_name ?? '', render: (r) => <>{co(r.company_id) ?? r.requester_name}{co(r.company_id) && <span className="block text-xs text-muted">{r.requester_name}</span>}</> },
+                { key: 'dem', header: 'Demandeur', value: (r) => co(r) ?? r.requester_name ?? '', render: (r) => <>{co(r) ?? r.requester_name}{co(r) && <span className="block text-xs text-muted">{r.requester_name}</span>}</> },
                 { key: 'd', header: 'Déposée', value: (r) => r.created_at, render: (r) => formatDate(r.created_at) },
                 { key: 's', header: 'Statut', value: (r) => r.status, render: (r) => <Pill tone={expired(r) ? 'neutral' : LIC_STATUS[r.status].t}>{expired(r) ? 'Expirée' : LIC_STATUS[r.status].l}</Pill> },
                 { key: 'n', header: 'N° / validité', value: (r) => r.valid_until ?? '', render: (r) => (r.number ? <>{r.number}<span className="block text-xs text-muted">{r.valid_until ? `jusqu’au ${formatDate(r.valid_until)}` : 'permanente'}</span></> : '—') },
@@ -112,33 +112,41 @@ export function LicencesPage() {
   );
 }
 
-function RequestForm({ types, onClose, onDone }: { types: LType[]; onClose: () => void; onDone: (id: string) => void }) {
-  const { companies } = useAuth();
+export function RequestForm({ types, association, onClose, onDone }: { types: LType[]; association?: { id: string; name: string }; onClose: () => void; onDone: (id: string) => void }) {
+  const { companies, associations } = useAuth();
   const toast = useToast();
-  const [v, setV] = useState({ type: '', company: companies[0]?.company_id ?? '', details: '' });
+  const myAssocs = associations.filter((a) => a.role !== 'membre' && a.status === 'active');
+  const [v, setV] = useState({ type: '', company: companies[0]?.company_id ?? '', assoc: association?.id ?? '', details: '' });
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
-  const t = types.find((x) => x.id === v.type);
+  const shown = association ? types.filter((x) => x.for_associations) : types;
+  const t = shown.find((x) => x.id === v.type);
+  // Au nom d'une association : depuis sa fiche, ou choix explicite quand le type le permet.
+  const asAssoc = !!t?.for_associations && (!!association || (!!v.assoc && (!t.for_companies || companies.length === 0)));
   return (
-    <Modal open size="lg" title="Nouvelle demande" onClose={() => !busy && onClose()} footer={<>
+    <Modal open size="lg" title={association ? `Nouvelle demande — ${association.name}` : 'Nouvelle demande'} onClose={() => !busy && onClose()} footer={<>
       <Button variant="secondary" onClick={onClose}>Annuler</Button>
-      <Button loading={busy} disabled={!t || !v.details.trim() || (t.for_companies && !v.company)} onClick={async () => {
+      <Button loading={busy} disabled={!t || !v.details.trim() || (asAssoc ? !v.assoc : t.for_companies && !v.company)} onClick={async () => {
         setBusy(true);
         try {
           const up = await uploadFiles(files);
-          const id = unwrap(await supabase.rpc('licence_request_submit', { p_type: v.type, p_company: t!.for_companies ? v.company : null, p_details: v.details, p_files: up })) as string;
+          const id = unwrap(await supabase.rpc('licence_request_submit', { p_type: v.type, p_company: !asAssoc && t!.for_companies ? v.company : null, p_details: v.details, p_files: up, ...(asAssoc ? { p_association: v.assoc } : {}) })) as string;
           toast('success', 'Demande déposée'); onDone(id);
         } catch (e) { toast('danger', errorMessage(e)); setBusy(false); }
       }}><Send /> Déposer la demande</Button></>}>
       <div className="space-y-3">
-        {types.length === 0 && <Alert tone="info">Aucun type de demande n’est proposé pour le moment.</Alert>}
-        <SelectField label="Type de demande" value={v.type} onChange={(e) => setV({ ...v, type: e.target.value })}><option value="">—</option>{types.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</SelectField>
+        {shown.length === 0 && <Alert tone="info">{association ? 'Aucun type de demande n’est ouvert aux associations pour le moment.' : 'Aucun type de demande n’est proposé pour le moment.'}</Alert>}
+        <SelectField label="Type de demande" value={v.type} onChange={(e) => setV({ ...v, type: e.target.value })}><option value="">—</option>{shown.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</SelectField>
         {t && <div className="rounded-lg bg-surface-2 p-3 text-sm">
           {t.description && <p className="whitespace-pre-wrap">{t.description}</p>}
           {t.documents && <><p className="mt-2 font-medium">Pièces à fournir</p><p className="whitespace-pre-wrap text-muted">{t.documents}</p></>}
           <p className="mt-2 text-xs text-muted">{t.validity_months ? `Validité : ${t.validity_months} mois` : 'Autorisation permanente'}{t.fee ? ` · Frais : ${formatEuro(t.fee)}` : ''}</p>
         </div>}
-        {t?.for_companies && (companies.length === 0 ? <Alert tone="warning">Cette demande est réservée aux entreprises : votre compte n’est rattaché à aucune entreprise.</Alert> :
+        {t?.for_associations && !association && myAssocs.length > 0 && (
+          <SelectField label="Au nom de l’association" value={v.assoc} onChange={(e) => setV({ ...v, assoc: e.target.value })}
+            hint={t.for_companies ? 'Laissez vide pour une demande au nom de l’entreprise.' : undefined}>
+            <option value="">{t.for_companies ? '— (entreprise)' : '—'}</option>{myAssocs.map((a) => <option key={a.association_id} value={a.association_id}>{a.name}</option>)}</SelectField>)}
+        {t?.for_companies && !asAssoc && (companies.length === 0 ? <Alert tone="warning">Cette demande est réservée aux entreprises : votre compte n’est rattaché à aucune entreprise.</Alert> :
           <SelectField label="Entreprise" value={v.company} onChange={(e) => setV({ ...v, company: e.target.value })}>{companies.map((c) => <option key={c.company_id} value={c.company_id}>{c.name}</option>)}</SelectField>)}
         <TextArea label="Votre demande" rows={5} value={v.details} onChange={(e) => setV({ ...v, details: e.target.value })} hint="Lieu, dates, motif, personnes concernées…" />
         <FilePicker files={files} setFiles={setFiles} />
@@ -149,13 +157,13 @@ function RequestForm({ types, onClose, onDone }: { types: LType[]; onClose: () =
 
 function TypeForm({ t, onClose, onDone }: { t: LType | null; onClose: () => void; onDone: () => Promise<void> }) {
   const toast = useToast();
-  const [v, setV] = useState({ name: t?.name ?? '', description: t?.description ?? '', documents: t?.documents ?? '', validity: t?.validity_months ? String(t.validity_months) : '', fee: t?.fee ? String(t.fee) : '', forCompanies: t?.for_companies ?? true, active: t?.active ?? true });
+  const [v, setV] = useState({ name: t?.name ?? '', description: t?.description ?? '', documents: t?.documents ?? '', validity: t?.validity_months ? String(t.validity_months) : '', fee: t?.fee ? String(t.fee) : '', forCompanies: t?.for_companies ?? true, forAssociations: t?.for_associations ?? false, active: t?.active ?? true });
   return (
     <Modal open size="lg" title={t ? 'Modifier le type de demande' : 'Nouveau type de demande'} onClose={onClose} footer={<>
       <Button variant="secondary" onClick={onClose}>Annuler</Button>
       <Button disabled={!v.name.trim()} onClick={async () => {
         try { unwrap(await supabase.rpc('licence_type_save', { p_id: t?.id ?? null, p_name: v.name, p_description: v.description, p_documents: v.documents, p_validity: v.validity ? Number(v.validity) : null,
-          p_fee: v.fee ? Math.round(Number(v.fee)) : null, p_for_companies: v.forCompanies, p_active: v.active })); await onDone(); } catch (e) { toast('danger', errorMessage(e)); }
+          p_fee: v.fee ? Math.round(Number(v.fee)) : null, p_for_companies: v.forCompanies, p_active: v.active, p_for_associations: v.forAssociations })); await onDone(); } catch (e) { toast('danger', errorMessage(e)); }
       }}>Enregistrer</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2"><TextField label="Nom" required value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} placeholder="Ex. Licence de débit de boissons" /></div>
@@ -164,6 +172,7 @@ function TypeForm({ t, onClose, onDone }: { t: LType | null; onClose: () => void
         <TextField label="Validité (mois)" type="number" min={1} max={120} value={v.validity} onChange={(e) => setV({ ...v, validity: e.target.value })} hint="Vide : permanente" />
         <TextField label="Frais (€)" type="number" min={0} value={v.fee} onChange={(e) => setV({ ...v, fee: e.target.value })} />
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.forCompanies} onChange={(e) => setV({ ...v, forCompanies: e.target.checked })} /> Demande faite au nom d’une entreprise</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.forAssociations} onChange={(e) => setV({ ...v, forAssociations: e.target.checked })} /> Ouvert aux associations</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={v.active} onChange={(e) => setV({ ...v, active: e.target.checked })} /> Proposé au public</label>
       </div>
     </Modal>
@@ -189,7 +198,8 @@ export function LicencePage() {
     const r = unwrap(await supabase.from('licence_requests').select('*').eq('id', id).maybeSingle()) as LRequest | null;
     if (!r) return null;
     const [t, f, m, c] = await Promise.all([supabase.from('licence_types').select('*').eq('id', r.type_id).maybeSingle(), supabase.from('licence_files').select('*').eq('request_id', id).order('created_at'),
-      supabase.from('licence_messages').select('*').eq('request_id', id).order('created_at'), r.company_id ? supabase.from('companies').select('name, code').eq('id', r.company_id).maybeSingle() : Promise.resolve({ data: null })]);
+      supabase.from('licence_messages').select('*').eq('request_id', id).order('created_at'), r.association_id ? supabase.from('associations').select('name, code').eq('id', r.association_id).maybeSingle()
+        : r.company_id ? supabase.from('companies').select('name, code').eq('id', r.company_id).maybeSingle() : Promise.resolve({ data: null })]);
     return { r, type: t.data as LType, files: (f.data ?? []) as LFile[], messages: (m.data ?? []) as LMessage[], company: c.data as { name: string; code: string } | null };
   }, [id]);
   async function open(f: LFile) {

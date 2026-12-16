@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { getViewAs, setViewAs, supabase, supabaseConfigured, type ViewAs } from '@/lib/supabase';
-import type { MyCompany, Profile } from '@/types/db';
+import type { MyAssociation, MyCompany, Profile } from '@/types/db';
 
 export interface MyBudgetAccount { account_id: string; code: string; name: string; role: 'responsable' | 'membre' }
 /** Convoyeur de fonds dont le compte est collecteur (accès au seul espace Convoyage). */
@@ -25,6 +25,8 @@ interface AuthState {
   profile: Profile | null;
   permissions: ReadonlySet<string>;
   companies: MyCompany[];
+  /** Associations dont le compte fait partie du bureau. */
+  associations: MyAssociation[];
   /** Comptes budgétaires (services publics) accessibles en tant que membre. */
   budgetAccounts: MyBudgetAccount[];
   /** Convoyeurs de fonds dont le compte est collecteur. */
@@ -47,6 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [permissions, setPermissions] = useState<ReadonlySet<string>>(new Set());
   const [companies, setCompanies] = useState<MyCompany[]>([]);
+  const [associations, setAssociations] = useState<MyAssociation[]>([]);
   const [budgetAccounts, setBudgetAccounts] = useState<MyBudgetAccount[]>([]);
   const [convoys, setConvoys] = useState<MyConvoy[]>([]);
   const [labels, setLabels] = useState<{ grade: string | null; service: string | null }>({ grade: null, service: null });
@@ -58,15 +61,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const load = useCallback(async (s: Session | null) => {
     if (!s) {
-      setProfile(null); setPermissions(new Set()); setCompanies([]); setBudgetAccounts([]); setConvoys([]); setLoading(false);
+      setProfile(null); setPermissions(new Set()); setCompanies([]); setAssociations([]); setBudgetAccounts([]); setConvoys([]); setLoading(false);
       return;
     }
-    const [p, perms, comps, budgets, cvs] = await Promise.all([
+    const [p, perms, comps, budgets, cvs, assocs] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', getViewAs()?.id ?? s.user.id).maybeSingle(),
       supabase.rpc('my_permissions'),
       supabase.rpc('my_companies'),
       supabase.rpc('my_budget_accounts'),
       supabase.rpc('my_convoys'),
+      supabase.rpc('my_associations'),
     ]);
     if (p.error) setError(p.error.message);
     else setError(null);
@@ -83,6 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Migration du budget absente : aucune erreur, simplement aucun compte.
     setBudgetAccounts((budgets.error ? null : (budgets.data as MyBudgetAccount[] | null)) ?? []);
     setConvoys((cvs.error ? null : (cvs.data as MyConvoy[] | null)) ?? []);
+    setAssociations((assocs.error ? null : (assocs.data as MyAssociation[] | null)) ?? []);
     const prof = p.data as Profile | null;
     if (prof?.status === 'approved' && (prof.grade_id || prof.service_id)) {
       const [g, sv] = await Promise.all([
@@ -121,7 +126,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthState>(() => ({
     loading, session, userId, viewAs, profile,
     isStaff: profile?.status === 'approved' && (!!profile.grade_id || !!profile.service_id || permissions.size > 0
-      || ((profile.access_kind ?? 'prefecture') === 'prefecture' && companies.length === 0 && budgetAccounts.length === 0 && convoys.length === 0)), permissions, companies, budgetAccounts, convoys, error, gradeName: labels.grade, serviceName: labels.service,
+      || ((profile.access_kind ?? 'prefecture') === 'prefecture' && companies.length === 0 && associations.length === 0 && budgetAccounts.length === 0 && convoys.length === 0)), permissions, companies, associations, budgetAccounts, convoys, error, gradeName: labels.grade, serviceName: labels.service,
     can: (check) => profile?.status === 'approved' && satisfies(permissions, check),
     refresh: () => load(session),
     signIn: async (returnTo?: string) => {
@@ -143,7 +148,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await supabase.rpc('view_as_stop');
       window.location.assign(`${import.meta.env.BASE_URL}admin/apercu`);
     },
-  }), [loading, session, userId, viewAs, profile, permissions, companies, budgetAccounts, convoys, error, labels, load]);
+  }), [loading, session, userId, viewAs, profile, permissions, companies, associations, budgetAccounts, convoys, error, labels, load]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

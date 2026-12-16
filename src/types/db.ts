@@ -37,6 +37,7 @@ export interface Notification {
   body: string | null; link: string | null; read_at: string | null; created_at: string;
 }
 
+export interface MyAssociation { association_id: string; code: string; name: string; role: 'president' | 'tresorier' | 'secretaire' | 'membre'; status: 'active' | 'suspendue' }
 export interface MyCompany { company_id: string; code: string; name: string; role: 'dirigeant' | 'acces_exceptionnel'; valid_until: string | null;
   /** Entreprise désignée convoyeur de fonds (chargé côté client). */
   convoyeur?: boolean }
