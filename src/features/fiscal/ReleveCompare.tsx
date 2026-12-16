@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ClipboardCopy, Scale } from 'lucide-react';
+import { ClipboardCopy, FilePenLine, Scale } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { TextArea } from '@/components/ui/Field';
@@ -8,7 +8,7 @@ import { useToast } from '@/components/ui/Toast';
 import { formatEuro } from '@/lib/format';
 import { periodMonday } from '@/lib/period';
 import type { Declaration } from '@/types/db';
-import { CLASSES, compare, parseReleve, type Classe, type Comparaison } from './releve';
+import { applyValues, CLASSES, compare, parseReleve, type Classe, type Comparaison, type ReleveApply } from './releve';
 
 const storeKey = (company: string) => `releve-classes-${company}`;
 function loadClasses(company: string): Record<string, Classe> {
@@ -25,7 +25,7 @@ function weekOf(period: string) {
 const frDay = (iso: string) => iso.split('-').reverse().join('/');
 
 /** Comparaison d'une déclaration avec le relevé bancaire collé depuis Excel (calcul local, rien n'est envoyé). */
-export function ReleveCompareModal({ d, onClose }: { d: Declaration; onClose: () => void }) {
+export function ReleveCompareModal({ d, onClose, onApply }: { d: Declaration; onClose: () => void; onApply?: (v: ReleveApply) => void }) {
   const toast = useToast();
   const [text, setText] = useState('');
   const [onlyWeek, setOnlyWeek] = useState(true);
@@ -44,7 +44,8 @@ export function ReleveCompareModal({ d, onClose }: { d: Declaration; onClose: ()
   return (
     <Modal open size="lg" title={`Relevé bancaire / déclaration ${d.ref}`} onClose={onClose} footer={<>
       {has && <Button variant="secondary" onClick={() => void copy()}><ClipboardCopy /> Copier le résumé</Button>}
-      <Button onClick={onClose}>Fermer</Button>
+      {has && onApply && <Button onClick={() => onApply(applyValues(cmp, onlyWeek ? week.debut : null, onlyWeek ? week.fin : null))}><FilePenLine /> Appliquer (rectificative)</Button>}
+      <Button variant={has && onApply ? 'secondary' : 'primary'} onClick={onClose}>Fermer</Button>
     </>}>
       <div className="space-y-4">
         <TextArea label="Relevé bancaire" rows={has ? 4 : 9} value={text} onChange={(e) => setText(e.target.value)} spellCheck={false}

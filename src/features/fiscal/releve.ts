@@ -162,3 +162,15 @@ export function compare(lignes: Ligne[], semaine: { debut: string; fin: string }
   for (const [k, v] of verse) if (!vus.has(k)) salaries.push({ nom: v.nom, declare: null, verse: v.verse, lignes: v.lignes });
   return { dansPeriode: dans, horsPeriode: hors, nonPrises, totaux, groupes: [...groupes.values()].sort((a, b) => Math.abs(b.total) - Math.abs(a.total)), salaries };
 }
+
+/** Valeurs d'une déclaration rectificative établie d'après le relevé :
+ *  CA et charges de la semaine, salariés réellement payés (montants versés). */
+export interface ReleveApply { ca: number; charges: number; salaries: { nom: string; salaire: number }[]; note: string }
+export function applyValues(cmp: Comparaison, debut: string | null, fin: string | null): ReleveApply {
+  const salaries = cmp.salaries.filter((s) => s.verse > 0).map((s) => ({ nom: s.nom, salaire: Math.round(s.verse) }));
+  const ecart = cmp.totaux.salaires - salaries.reduce((t, s) => t + s.salaire, 0);
+  if (ecart > 0) salaries.push({ nom: '(paies sans bénéficiaire)', salaire: Math.round(ecart) });
+  const p = debut && fin ? ` du ${debut.split('-').reverse().join('/')} au ${fin.split('-').reverse().join('/')}` : '';
+  return { ca: Math.round(cmp.totaux.ca), charges: Math.max(0, Math.round(cmp.totaux.charges)), salaries,
+    note: `Rectification établie d’après le relevé bancaire${p}.` };
+}

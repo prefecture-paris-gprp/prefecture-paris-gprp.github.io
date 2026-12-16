@@ -11,6 +11,7 @@ import { errorMessage } from '@/lib/errors';
 import { formatDateTime, formatPeriod } from '@/lib/format';
 import type { CompanyEmployee, Declaration, DeclarationPreview } from '@/types/db';
 import { CalculationBreakdown } from './DeclarationDetail';
+import type { ReleveApply } from './releve';
 
 interface Line { nom: string; salaire: string; employee_id?: string }
 const JUSTIF_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
@@ -20,22 +21,22 @@ const toInt = (s: string) => (s.trim() === '' ? NaN : Number(s.replace(/[\s\u202
 
 /** Formulaire de déclaration hebdomadaire. Le calcul affiché provient du
  *  serveur (declaration_preview) — exactement la fonction utilisée au dépôt. */
-export function DeclarationForm({ companyId, employees, rectifies, declarantDefault, declaredPeriods = [], waivedPeriods = [], onClose, onDone }: {
-  companyId: string; employees: CompanyEmployee[]; rectifies?: Declaration; declarantDefault: string; declaredPeriods?: string[]; waivedPeriods?: string[];
+export function DeclarationForm({ companyId, employees, rectifies, initial, declarantDefault, declaredPeriods = [], waivedPeriods = [], onClose, onDone }: {
+  companyId: string; employees: CompanyEmployee[]; rectifies?: Declaration; initial?: ReleveApply; declarantDefault: string; declaredPeriods?: string[]; waivedPeriods?: string[];
   onClose: () => void; onDone: () => Promise<void>;
 }) {
   const toast = useToast();
   const info = useQuery(async () => unwrap(await supabase.rpc('declaration_period_info')) as { period: string; deadline: string; open: boolean; firstPeriod: string }, []);
   const [period, setPeriod] = useState(rectifies?.period ?? '');
-  const [ca, setCa] = useState(rectifies ? String(rectifies.ca) : '');
-  const [charges, setCharges] = useState(rectifies ? String(rectifies.charges) : '');
+  const [ca, setCa] = useState(initial ? String(initial.ca) : rectifies ? String(rectifies.ca) : '');
+  const [charges, setCharges] = useState(initial ? String(initial.charges) : rectifies ? String(rectifies.charges) : '');
   const [chargesTouched, setChargesTouched] = useState(!!rectifies);
   const [chargesFromBooks, setChargesFromBooks] = useState<number | null>(null);
   const [balance, setBalance] = useState(rectifies?.account_balance != null ? String(rectifies.account_balance) : '');
   const [noActivity, setNoActivity] = useState(false);
   const [declarant, setDeclarant] = useState(declarantDefault);
-  const [note, setNote] = useState('');
-  const [lines, setLines] = useState<Line[]>(() => rectifies
+  const [note, setNote] = useState(initial?.note ?? '');
+  const [lines, setLines] = useState<Line[]>(() => initial ? initial.salaries.map((s) => ({ nom: s.nom, salaire: String(s.salaire) })) : rectifies
     ? rectifies.salaries.map((s) => ({ nom: s.nom, salaire: String(s.salaire) }))
     : employees.filter((e) => !e.left_at).map((e) => ({ nom: e.full_name, salaire: e.weekly_salary == null ? '' : String(e.weekly_salary), employee_id: e.id })));
   const [preview, setPreview] = useState<DeclarationPreview | null>(null);
