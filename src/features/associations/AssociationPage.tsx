@@ -22,6 +22,9 @@ import {
   type AssocAccess, type AssocEntry, type AssocMember, type AssocRole, type Association, type EntryKind,
 } from './api';
 
+/** Téléphone en jeu : chiffres, espaces, + . - ( ), 3 chiffres au moins (même règle que le serveur). */
+const PHONE_RE = /^(?=(?:\D*\d){3})\+?\d[\d .()-]{0,24}$/;
+
 const TABS = ['synthese', 'operations', 'bulletins', 'membres', 'bureau', 'autorisations'] as const;
 const LABELS = { synthese: 'Synthèse', operations: 'Opérations', bulletins: 'Bulletins hebdo', membres: 'Registre des membres', bureau: 'Bureau', autorisations: 'Autorisations' };
 
@@ -151,7 +154,7 @@ function Operations({ d, canWrite, reload }: { d: Data; canWrite: boolean; reloa
 
 function EntryForm({ d, onClose, onDone }: { d: Data; onClose: () => void; onDone: () => Promise<void> }) {
   const toast = useToast();
-  const blank = () => ({ kind: 'cotisation' as EntryKind, amount: '', at: toLocalInput(new Date()), label: '', counterparty: '', member: '', note: '' });
+  const blank = () => ({ kind: 'cotisation' as EntryKind, amount: '', at: toLocalInput(new Date()), label: '', counterparty: '', phone: '', member: '', note: '' });
   const [v, setV] = useState(blank);
   const [busy, setBusy] = useState(false);
   const [count, setCount] = useState(0);
@@ -159,12 +162,16 @@ function EntryForm({ d, onClose, onDone }: { d: Data; onClose: () => void; onDon
   const actifs = d.members.filter((m) => !m.left_at);
   const future = !!v.at && new Date(v.at).getTime() > Date.now() + 5 * 60_000;
   const closed = !!v.at && new Date(v.at).getTime() < weekStart(new Date()).getTime();
-  const ok = Number.isInteger(amount) && amount > 0 && !!v.at && !future && !closed && v.label.trim() && (v.kind !== 'cotisation' || v.member || v.counterparty.trim());
+  const fullName = /\S+\s+\S+/.test(v.counterparty.trim());
+  const phoneOk = !v.phone.trim() || PHONE_RE.test(v.phone.trim());
+  const ok = Number.isInteger(amount) && amount > 0 && !!v.at && !future && !closed && v.label.trim() && phoneOk
+    && (!!v.member || (fullName && !!v.phone.trim()));
   const save = async (again: boolean) => {
     setBusy(true);
     try {
       unwrap(await supabase.rpc('association_entry_add', { p_assoc: d.a.id, p_kind: v.kind, p_amount: amount, p_occurred_at: new Date(v.at).toISOString(),
-        p_label: v.label, p_counterparty: v.counterparty || null, p_member: v.member || null, p_note: v.note || null }));
+        p_label: v.label, p_counterparty: v.member ? null : v.counterparty || null, p_member: v.member || null, p_note: v.note || null,
+        p_counterparty_phone: v.member ? null : v.phone || null }));
       toast('success', `${KINDS[v.kind].l} enregistrée`); await onDone();
       if (again) { setV({ ...blank(), kind: v.kind, label: v.label }); setCount((c) => c + 1); } else onClose();
     } catch (e) { toast('danger', errorMessage(e)); } finally { setBusy(false); }
@@ -176,7 +183,7 @@ function EntryForm({ d, onClose, onDone }: { d: Data; onClose: () => void; onDon
       <Button loading={busy} disabled={!ok} onClick={() => void save(false)}>Enregistrer</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
         {count > 0 && <div className="sm:col-span-2"><Alert tone="success">{count} opération{count > 1 ? 's' : ''} enregistrée{count > 1 ? 's' : ''}.</Alert></div>}
-        <SelectField label="Type" value={v.kind} onChange={(e) => setV({ ...v, kind: e.target.value as EntryKind, member: e.target.value === 'cotisation' ? v.member : '' })}>
+        <SelectField label="Type" value={v.kind} onChange={(e) => setV({ ...v, kind: e.target.value as EntryKind })}>
           {KIND_LIST.map((k) => <option key={k} value={k}>{KINDS[k].l} ({KINDS[k].entree ? 'entrée' : 'sortie'})</option>)}</SelectField>
         <TextField label="Montant (€)" required inputMode="numeric" value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })}
           error={v.amount && !(Number.isInteger(amount) && amount > 0) ? 'Montant entier positif' : null} />
@@ -186,10 +193,16 @@ function EntryForm({ d, onClose, onDone }: { d: Data; onClose: () => void; onDon
           hint="Semaine en cours uniquement. L’heure d’enregistrement est en plus horodatée automatiquement." />
         <TextField label="Libellé" required value={v.label} onChange={(e) => setV({ ...v, label: e.target.value })}
           placeholder={v.kind === 'cotisation' ? 'Cotisation annuelle' : v.kind === 'depense' ? 'Achat de matériel' : 'Don pour…'} />
-        {v.kind === 'cotisation' && <SelectField label="Membre" value={v.member} onChange={(e) => setV({ ...v, member: e.target.value })}>
-          <option value="">—</option>{actifs.map((m) => <option key={m.id} value={m.id}>N° {m.numero} — {m.nom}</option>)}</SelectField>}
-        <TextField label={v.kind === 'depense' ? 'Bénéficiaire' : v.kind === 'cotisation' ? 'Payeur (si non inscrit)' : 'Donateur / payeur'} value={v.counterparty}
-          onChange={(e) => setV({ ...v, counterparty: e.target.value })} />
+        <div className="sm:col-span-2"><SelectField label={v.kind === 'depense' ? 'Bénéficiaire' : v.kind === 'cotisation' ? 'Membre' : 'Donateur / payeur'} value={v.member}
+          onChange={(e) => setV({ ...v, member: e.target.value })}>
+          <option value="">Personne non inscrite au registre</option>{actifs.map((m) => <option key={m.id} value={m.id}>N° {m.numero} — {m.nom}</option>)}</SelectField></div>
+        {!v.member && (<>
+          <TextField label="Nom et prénom" required value={v.counterparty} maxLength={120} placeholder="Prénom NOM"
+            onChange={(e) => setV({ ...v, counterparty: e.target.value })} error={v.counterparty.trim() && !fullName ? 'Nom et prénom attendus' : null}
+            hint="Obligatoire pour une personne non inscrite au registre." />
+          <TextField label="Numéro de téléphone" required type="tel" inputMode="tel" value={v.phone} maxLength={25} placeholder="555-0123"
+            onChange={(e) => setV({ ...v, phone: e.target.value })} error={phoneOk ? null : 'Numéro invalide'} />
+        </>)}
         <div className="sm:col-span-2"><TextArea label="Note" rows={2} value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} hint="Justificatif, numéro de facture…" /></div>
       </div>
     </Modal>
@@ -208,6 +221,7 @@ function EntryDetail({ e, member, canWrite, onClose, onDone }: { e: AssocEntry; 
         <dt className="text-muted">Date et heure</dt><dd>{formatDateTime(e.occurred_at)}</dd>
         <dt className="text-muted">Libellé</dt><dd>{e.label}</dd>
         {e.counterparty && <><dt className="text-muted">Tiers</dt><dd>{e.counterparty}</dd></>}
+        {e.counterparty_phone && <><dt className="text-muted">Téléphone</dt><dd>{e.counterparty_phone}</dd></>}
         {member && <><dt className="text-muted">Membre</dt><dd>N° {member.numero} — {member.nom}</dd></>}
         {e.note && <><dt className="text-muted">Note</dt><dd className="whitespace-pre-wrap">{e.note}</dd></>}
         <dt className="text-muted">Enregistrée</dt><dd>le {formatDateTime(e.created_at)} par {e.created_by_name ?? '—'}</dd>
@@ -243,7 +257,7 @@ function Membres({ d, canWrite, reload }: { d: Data; canWrite: boolean; reload: 
         toolbar={<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={former} onChange={(e) => setFormer(e.target.checked)} /> Anciens membres</label>}
         columns={[
           { key: 'n', header: 'N°', value: (m) => m.numero, render: (m) => m.numero, className: 'text-right' },
-          { key: 'nom', header: 'Nom', value: (m) => m.nom, render: (m) => <><span className="font-medium">{m.nom}</span><span className="block text-xs text-muted">{m.qualite}</span></> },
+          { key: 'nom', header: 'Nom', value: (m) => m.nom, render: (m) => <><span className="font-medium">{m.nom}</span><span className="block text-xs text-muted">{m.qualite}{m.phone ? ` · ${m.phone}` : ''}</span></> },
           { key: 'j', header: 'Adhésion', value: (m) => m.joined_at, render: (m) => formatDateTime(m.joined_at) },
           { key: 'c', header: 'Cotisations', value: (m) => cotis.get(m.id) ?? 0, render: (m) => formatEuro(cotis.get(m.id) ?? 0), className: 'text-right' },
           { key: 's', header: 'Sortie', value: (m) => m.left_at ?? '', render: (m) => m.left_at ? <span className="text-xs">{formatDateTime(m.left_at)}<span className="block text-muted">{m.left_reason}</span></span>
@@ -263,22 +277,25 @@ function Membres({ d, canWrite, reload }: { d: Data; canWrite: boolean; reload: 
 
 function MemberForm({ assoc, m, onClose, onDone }: { assoc: string; m: AssocMember | null; onClose: () => void; onDone: () => Promise<void> }) {
   const toast = useToast();
-  const [v, setV] = useState({ nom: m?.nom ?? '', discord: m?.discord_id ?? '', qualite: m?.qualite ?? 'Membre', at: toLocalInput(m ? new Date(m.joined_at) : new Date()), note: m?.note ?? '' });
+  const [v, setV] = useState({ nom: m?.nom ?? '', phone: m?.phone ?? '', discord: m?.discord_id ?? '', qualite: m?.qualite ?? 'Membre', at: toLocalInput(m ? new Date(m.joined_at) : new Date()), note: m?.note ?? '' });
+  const phoneOk = PHONE_RE.test(v.phone.trim());
   const [busy, setBusy] = useState(false);
   const discordOk = !v.discord.trim() || /^\d{5,25}$/.test(v.discord.trim());
   return (
     <Modal open title={m ? `Membre N° ${m.numero}` : 'Inscrire un membre'} onClose={() => !busy && onClose()} footer={<>
       <Button variant="secondary" onClick={onClose}>Annuler</Button>
-      <Button loading={busy} disabled={!v.nom.trim() || !v.at || !discordOk} onClick={async () => {
+      <Button loading={busy} disabled={!v.nom.trim() || !v.at || !discordOk || !phoneOk} onClick={async () => {
         setBusy(true);
         try {
           unwrap(await supabase.rpc('association_member_save', { p_id: m?.id ?? null, p_assoc: assoc, p_nom: v.nom, p_discord: v.discord.trim() || null,
-            p_qualite: v.qualite, p_joined_at: new Date(v.at).toISOString(), p_note: v.note || null }));
+            p_qualite: v.qualite, p_joined_at: new Date(v.at).toISOString(), p_note: v.note || null, p_phone: v.phone.trim() }));
           toast('success', m ? 'Fiche mise à jour' : 'Membre inscrit'); await onDone();
         } catch (e) { toast('danger', errorMessage(e)); setBusy(false); }
       }}>Enregistrer</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="sm:col-span-2"><TextField label="Nom RP" required value={v.nom} onChange={(e) => setV({ ...v, nom: e.target.value })} /></div>
+        <TextField label="Nom RP" required value={v.nom} onChange={(e) => setV({ ...v, nom: e.target.value })} />
+        <TextField label="Numéro de téléphone" required type="tel" inputMode="tel" maxLength={25} placeholder="555-0123" value={v.phone}
+          onChange={(e) => setV({ ...v, phone: e.target.value })} error={v.phone.trim() && !phoneOk ? 'Numéro invalide' : null} />
         <TextField label="Qualité" value={v.qualite} onChange={(e) => setV({ ...v, qualite: e.target.value })} list="assoc-qualites" />
         <datalist id="assoc-qualites"><option value="Membre" /><option value="Membre actif" /><option value="Membre bienfaiteur" /><option value="Membre d’honneur" /><option value="Membre du bureau" /><option value="Bénévole" /></datalist>
         <TextField label="Date et heure d’adhésion" type="datetime-local" required value={v.at} onChange={(e) => setV({ ...v, at: e.target.value })} />

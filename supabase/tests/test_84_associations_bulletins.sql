@@ -46,9 +46,9 @@ select tests.ok((select (c->>'solde_debut')::bigint = 6700 and (c->>'regularisat
 select tests.ok((select (public.association_week_current((select id from k where name = 'a'))->>'solde_fin')::bigint
   = sum(private.assoc_signed(kind, amount)) from public.association_entries where association_id = (select id from k where name = 'a') and cancelled_at is null),
   'solde de la semaine = solde réel du journal');
-select tests.throws($$select public.association_entry_add((select id from k where name = 'a'), 'don', 10, (select t from k where name = 'w0') - interval '1 minute', 'Don', 'X', null, null)$$,
+select tests.throws($$select public.association_entry_add((select id from k where name = 'a'), 'don', 10, (select t from k where name = 'w0') - interval '1 minute', 'Don', 'Jean DUPONT', null, null, '555-0199')$$,
   'semaine close : antidatage refusé', '22023');
-select tests.ok(public.association_entry_add((select id from k where name = 'a'), 'don', 10, now(), 'Don', 'X', null, null) is not null, 'saisie dans la semaine en cours');
+select tests.ok(public.association_entry_add((select id from k where name = 'a'), 'don', 10, now(), 'Don', 'Jean DUPONT', null, null, '555-0199') is not null, 'saisie dans la semaine en cours');
 select tests.throws($$insert into public.association_bulletins(association_id, ref, period, period_start, period_end, solde_debut, entrees, depenses, regularisations, solde_fin, data)
   values ((select id from k where name = 'a'), 'AB-X', '2026-S01', now(), now(), 0, 0, 0, 0, 0, '{}')$$, 'pas d''écriture directe de bulletin', '42501');
 select tests.logout();

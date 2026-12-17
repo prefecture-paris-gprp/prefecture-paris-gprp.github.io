@@ -16,7 +16,7 @@ insert into k select 'a', public.association_create('Les Amis du Port', 'Animati
 select tests.throws($$select public.association_create('les amis du port', null, null, null, null)$$, 'nom en double refusé', '23505');
 select tests.ok((select code like 'AS-%' and status = 'active' from public.associations where id = (select id from k where name = 'a')), 'association créée avec code');
 select tests.ok((select role = 'president' from public.association_access where association_id = (select id from k where name = 'a') and revoked_at is null), 'présidente désignée');
-select tests.throws($$select public.association_entry_add((select id from k where name = 'a'), 'don', 100, now(), 'Don', 'X', null, null)$$, 'la Préfecture ne tient pas les comptes', '42501');
+select tests.throws($$select public.association_entry_add((select id from k where name = 'a'), 'don', 100, now(), 'Don', 'Jean DUPONT', null, null, '555-0199')$$, 'la Préfecture ne tient pas les comptes', '42501');
 select tests.logout();
 
 -- Bureau : la présidente (compte en attente) accède et compose son bureau
@@ -31,31 +31,38 @@ select tests.logout();
 
 -- Registre : la secrétaire, pas le trésorier
 select tests.login((select treso from u));
-select tests.throws($$select public.association_member_save(null, (select id from k where name = 'a'), 'Bob', null, 'Membre', now(), null)$$, 'le trésorier ne tient pas le registre', '42501');
+select tests.throws($$select public.association_member_save(null, (select id from k where name = 'a'), 'Bob', null, 'Membre', now(), null, '555-0101')$$, 'le trésorier ne tient pas le registre', '42501');
 select tests.logout();
 select tests.login((select secr from u));
-insert into k select 'm1', public.association_member_save(null, (select id from k where name = 'a'), 'Bob MEMBRE', null, 'Membre', now() - interval '3 days', null);
-insert into k select 'm2', public.association_member_save(null, (select id from k where name = 'a'), 'Chloé MEMBRE', '100000000000000199', 'Membre du bureau', now() - interval '1 day', null);
+insert into k select 'm1', public.association_member_save(null, (select id from k where name = 'a'), 'Bob MEMBRE', null, 'Membre', now() - interval '3 days', null, '555-0102');
+insert into k select 'm2', public.association_member_save(null, (select id from k where name = 'a'), 'Chloé MEMBRE', '100000000000000199', 'Membre du bureau', now() - interval '1 day', null, '555 0103');
 select tests.ok((select array_agg(numero order by numero) = array[1, 2] from public.association_members where association_id = (select id from k where name = 'a')), 'numéros d''ordre successifs');
-select tests.throws($$select public.association_member_save(null, (select id from k where name = 'a'), 'Futur', null, 'Membre', now() + interval '1 day', null)$$, 'adhésion future refusée', '22023');
+select tests.throws($$select public.association_member_save(null, (select id from k where name = 'a'), 'Futur', null, 'Membre', now() + interval '1 day', null, '555-0104')$$, 'adhésion future refusée', '22023');
+select tests.throws($$select public.association_member_save(null, (select id from k where name = 'a'), 'Sans Téléphone', null, 'Membre', now(), null, null)$$, 'membre : téléphone obligatoire', '22023');
+select tests.ok((select phone = '555-0102' from public.association_members where id = (select id from k where name = 'm1')), 'membre : téléphone enregistré');
 select tests.throws($$select public.association_member_leave((select id from k where name = 'm2'), now(), '')$$, 'sortie sans motif refusée', '22023');
 select public.association_member_leave((select id from k where name = 'm2'), now(), 'Démission');
 delete from public.association_members where id = (select id from k where name = 'm2');
 select tests.ok((select count(*) from public.association_members) = 2, 'suppression du registre sans effet pour le bureau');
-select tests.throws($$select public.association_entry_add((select id from k where name = 'a'), 'don', 100, now(), 'Don', 'X', null, null)$$, 'la secrétaire ne tient pas les comptes', '42501');
+select tests.throws($$select public.association_entry_add((select id from k where name = 'a'), 'don', 100, now(), 'Don', 'Jean DUPONT', null, null, '555-0199')$$, 'la secrétaire ne tient pas les comptes', '42501');
 select tests.logout();
 
 -- Journal : le trésorier
 select tests.login((select treso from u));
-insert into k select 'e1', public.association_entry_add((select id from k where name = 'a'), 'cotisation', 500, greatest(now() - interval '2 hours', (date_trunc('week', now() at time zone 'Europe/Paris') at time zone 'Europe/Paris')), 'Cotisation annuelle', null, (select id from k where name = 'm1'), null);
-insert into k select 'e2', public.association_entry_add((select id from k where name = 'a'), 'don', 10000, greatest(now() - interval '1 hour', (date_trunc('week', now() at time zone 'Europe/Paris') at time zone 'Europe/Paris') + interval '1 second'), 'Don pour la fête', 'Garage Test', null, null);
-insert into k select 'e3', public.association_entry_add((select id from k where name = 'a'), 'depense', 3000, now(), 'Achat de matériel', 'Fournisseur', null, 'Ticket 42');
+insert into k select 'e1', public.association_entry_add((select id from k where name = 'a'), 'cotisation', 500, greatest(now() - interval '2 hours', (date_trunc('week', now() at time zone 'Europe/Paris') at time zone 'Europe/Paris')), 'Cotisation annuelle', null, (select id from k where name = 'm1'), null, null);
+insert into k select 'e2', public.association_entry_add((select id from k where name = 'a'), 'don', 10000, greatest(now() - interval '1 hour', (date_trunc('week', now() at time zone 'Europe/Paris') at time zone 'Europe/Paris') + interval '1 second'), 'Don pour la fête', 'Paul GARAGISTE', null, null, '555-0300');
+insert into k select 'e3', public.association_entry_add((select id from k where name = 'a'), 'depense', 3000, now(), 'Achat de matériel', 'Marc FOURNIER', null, 'Ticket 42', '555-0200');
 select tests.ok((select counterparty = 'Bob MEMBRE' and ref like 'AO-%' and created_by_name is not null and created_at is not null
   from public.association_entries where id = (select id from k where name = 'e1')), 'cotisation : membre, référence, auteur et horodatage');
-select tests.throws($$select public.association_entry_add((select id from k where name = 'a'), 'cotisation', 500, now(), 'Cotisation', null, null, null)$$, 'cotisation sans membre refusée', '22023');
-select tests.throws($$select public.association_entry_add((select id from k where name = 'a'), 'don', 0, now(), 'Don', null, null, null)$$, 'montant nul refusé', '22023');
-select tests.throws($$select public.association_entry_add((select id from k where name = 'a'), 'don', 10, now() + interval '1 day', 'Don', null, null, null)$$, 'opération future refusée', '22023');
-select tests.throws($$select public.association_entry_add((select id from k where name = 'a'), 'vol', 10, now(), 'X', null, null, null)$$, 'type inconnu refusé', '22023');
+select tests.throws($$select public.association_entry_add((select id from k where name = 'a'), 'cotisation', 500, now(), 'Cotisation', null, null, null, null)$$, 'cotisation sans membre refusée', '22023');
+select tests.throws($$select public.association_entry_add((select id from k where name = 'a'), 'don', 0, now(), 'Don', null, null, null, null)$$, 'montant nul refusé', '22023');
+select tests.throws($$select public.association_entry_add((select id from k where name = 'a'), 'don', 10, now() + interval '1 day', 'Don', null, null, null, null)$$, 'opération future refusée', '22023');
+select tests.throws($$select public.association_entry_add((select id from k where name = 'a'), 'vol', 10, now(), 'X', null, null, null, null)$$, 'type inconnu refusé', '22023');
+select tests.throws($$select public.association_entry_add((select id from k where name = 'a'), 'don', 10, now(), 'Don', 'Garage', null, null, '555-0301')$$, 'non inscrit : nom et prénom exigés', '22023');
+select tests.throws($$select public.association_entry_add((select id from k where name = 'a'), 'don', 10, now(), 'Don', 'Paul GARAGISTE', null, null, null)$$, 'non inscrit : téléphone exigé', '22023');
+select tests.throws($$select public.association_entry_add((select id from k where name = 'a'), 'don', 10, now(), 'Don', 'Paul GARAGISTE', null, null, 'abc')$$, 'téléphone invalide refusé', '22023');
+select tests.ok((select counterparty = 'Bob MEMBRE' and counterparty_phone = '555-0102' from public.association_entries where id = (select id from k where name = 'e1')), 'membre inscrit : nom et téléphone repris du registre');
+select tests.ok((select counterparty_phone = '555-0300' from public.association_entries where id = (select id from k where name = 'e2')), 'non inscrit : téléphone enregistré');
 update public.association_entries set amount = 1 where id = (select id from k where name = 'e2');
 delete from public.association_entries where id = (select id from k where name = 'e2');
 select tests.ok((select amount = 10000 from public.association_entries where id = (select id from k where name = 'e2')), 'modification ou suppression directe sans effet');
@@ -112,7 +119,7 @@ select tests.throws($$select public.association_set_status((select id from k whe
 select public.association_set_status((select id from k where name = 'a'), 'suspendue', 'Contrôle en cours');
 select tests.logout();
 select tests.login((select treso from u));
-select tests.throws($$select public.association_entry_add((select id from k where name = 'a'), 'don', 10, now(), 'Don', 'X', null, null)$$, 'association suspendue : écriture bloquée', '22023');
+select tests.throws($$select public.association_entry_add((select id from k where name = 'a'), 'don', 10, now(), 'Don', 'Jean DUPONT', null, null, '555-0199')$$, 'association suspendue : écriture bloquée', '22023');
 select tests.ok((select count(*) from public.association_entries) = 3, 'consultation toujours possible');
 select tests.logout();
 
@@ -127,4 +134,16 @@ select public.association_access_revoke((select id from public.association_acces
 select tests.logout();
 select tests.login((select treso from u));
 select tests.ok((select count(*) from public.my_associations()) = 0 and (select count(*) from public.association_entries) = 0, 'accès retiré : plus rien de visible');
+select tests.logout();
+
+-- « Voir en tant que » : associations et personnes de leur bureau
+create temp table va as select tests.create_user('Admin aperçu', '100000000000000109') as id;
+grant select on va to authenticated;
+select tests.approve((select id from va), array['admin.view_as']);
+select tests.login((select id from va));
+select tests.ok((select e ->> 'code' like 'AS-%' and (select count(*) from jsonb_array_elements(e -> 'members') m where m ->> 'role' = 'president' and m ->> 'profile_id' = (select pres from u)::text) = 1
+  from jsonb_array_elements(public.view_as_targets() -> 'associations') e where e ->> 'id' = (select id from k where name = 'a')::text),
+  'aperçu : association listée avec sa présidente');
+select tests.ok((select (e -> 'associations') ? 'Les Amis du Port' from jsonb_array_elements(public.view_as_targets() -> 'people') e where e ->> 'id' = (select pres from u)::text),
+  'aperçu : association indiquée sur la fiche de la personne');
 select tests.logout();
