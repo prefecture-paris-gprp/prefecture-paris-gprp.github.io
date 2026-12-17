@@ -34,7 +34,7 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/calendrier', label: 'Calendrier', icon: CalendarDays, approvedOnly: true, agentOnly: true },
     { to: '/disponibilites', label: 'Mes disponibilités', icon: CalendarClock, approvedOnly: true, agentOnly: true },
     { to: '/contacts', label: 'Messages de contact', icon: Mail, check: { any: ['contact.manage'] } },
-    { to: '/demarches', label: 'Démarches des citoyens', icon: FileStack, check: { any: ['contact.manage', 'companies.manage'] } },
+    { to: '/demarches', label: 'Démarches des citoyens', icon: FileStack, check: { any: ['contact.manage', 'associations.manage'] } },
     { to: '/associations', label: 'Associations', icon: HandHeart, check: { any: ['associations.manage'] } },
     { to: '/rendez-vous-citoyens', label: 'Demandes des citoyens', icon: Inbox, check: { any: ['citizens.requests', 'calendar.read', 'calendar.write'] } },
     { to: '/espace-citoyen', label: 'Espace citoyen', icon: Globe, check: { any: ['citizens.publish'] } },

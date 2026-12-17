@@ -254,7 +254,7 @@ export function AppRoutes() {
           <Route element={<RequirePermission check={{ any: ['contact.manage'] }} />}>
             <Route path="contacts" element={<ContactInboxPage />} />
           </Route>
-          <Route element={<RequirePermission check={{ any: ['contact.manage', 'companies.manage'] }} />}>
+          <Route element={<RequirePermission check={{ any: ['contact.manage', 'associations.manage'] }} />}>
             <Route path="demarches" element={<DemarchesInboxPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['citizens.requests', 'calendar.read', 'calendar.write'] }} />}>

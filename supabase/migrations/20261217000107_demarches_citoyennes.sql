@@ -1,17 +1,18 @@
--- Démarches de l'espace citoyen : demande de création d'entreprise, demande
+-- Démarches de l'espace citoyen : demande de création d'association, demande
 -- d'organisation d'événement, suggestion d'événement.
 --
---  * dépôt par un compte Discord (citoyen ou autre) ; création d'entreprise et
+--  * dépôt par un compte Discord (citoyen ou autre) ; création d'association et
 --    organisation d'événement exigent un compte finalisé (carte d'identité vérifiée) ;
 --  * contenu du formulaire contrôlé et normalisé côté serveur ;
---  * instruction par les agents « contact.manage » (et « companies.manage » pour les
---    créations d'entreprise) : prise en charge, complément, décision motivée, échanges
---    avec pièces jointes ; l'entreprise peut être créée directement depuis la demande.
+--  * instruction par les agents « contact.manage » (et « associations.manage » pour les
+--    créations d'association) : prise en charge, complément, décision motivée, échanges
+--    avec pièces jointes ; l'association peut être créée directement depuis la demande,
+--    le demandeur en devient président.
 
 create table public.citizen_demarches (
   id uuid primary key default gen_random_uuid(),
   ref text not null unique,
-  kind text not null check (kind in ('entreprise', 'evenement', 'suggestion')),
+  kind text not null check (kind in ('association', 'evenement', 'suggestion')),
   requester_id uuid not null references public.profiles(id) on delete cascade,
   requester_label text not null,
   title text not null check (length(trim(title)) between 2 and 120),
@@ -21,7 +22,7 @@ create table public.citizen_demarches (
   decision_note text,
   decided_at timestamptz,
   decided_by_name text,
-  company_id uuid references public.companies(id),
+  association_id uuid references public.associations(id),
   assigned_to uuid references public.profiles(id) on delete set null,
   assigned_name text,
   created_at timestamptz not null default now(),
@@ -48,7 +49,7 @@ create index citizen_demarche_messages_att on public.citizen_demarche_messages u
 
 create or replace function private.demarche_staff(p_kind text) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select private.has_perm('contact.manage') or (p_kind = 'entreprise' and private.has_perm('companies.manage'))
+  select private.has_perm('contact.manage') or (p_kind = 'association' and private.has_perm('associations.manage'))
 $$;
 
 alter table public.citizen_demarches enable row level security;
@@ -126,22 +127,23 @@ language plpgsql stable set search_path = '' as $$
 declare v_start timestamptz; v_end timestamptz; v_needs jsonb; v_org text;
 begin
   if p is null or jsonb_typeof(p) <> 'object' then raise exception 'Formulaire invalide' using errcode = '22023'; end if;
-  if p_kind = 'entreprise' then
-    title := private.dm_text(p, 'nom', 'Nom de l''entreprise', 2, 80);
+  if p_kind = 'association' then
+    title := private.dm_text(p, 'nom', 'Nom de l''association', 2, 120);
     data := jsonb_build_object(
       'nom', title,
-      'secteur', private.dm_choice(p, 'secteur', 'Secteur', array['commerce', 'restauration', 'automobile', 'transport', 'agriculture', 'industrie',
-        'services', 'loisirs', 'immobilier', 'securite', 'sante', 'autre']),
-      'activite', private.dm_text(p, 'activite', 'Activité', 3, 200),
-      'forme', private.dm_choice(p, 'forme', 'Forme juridique', array['EI', 'SARL', 'SAS', 'SA', 'autre']),
-      'adresse', private.dm_text(p, 'adresse', 'Adresse ou locaux', 3, 200),
-      'employes', private.dm_int(p, 'employes', 'Employés prévus', 0, 500, true),
-      'apport', private.dm_int(p, 'apport', 'Apport de départ', 0, 1000000000000, false),
-      'associes', private.dm_text(p, 'associes', 'Associés', 0, 500),
-      'projet', private.dm_text(p, 'projet', 'Présentation du projet', 30, 4000),
+      'domaine', private.dm_choice(p, 'domaine', 'Domaine', array['culture', 'sport', 'loisirs', 'solidarite', 'social', 'environnement', 'education',
+        'sante', 'quartier', 'professionnel', 'autre']),
+      'objet', private.dm_text(p, 'objet', 'Objet de l''association', 20, 2000),
+      'siege', private.dm_text(p, 'siege', 'Siège', 3, 200),
+      'membres', private.dm_int(p, 'membres', 'Membres fondateurs', 2, 1000, true),
+      'fondateurs', private.dm_text(p, 'fondateurs', 'Membres fondateurs (noms)', 0, 1000),
+      'tresorier', private.dm_text(p, 'tresorier', 'Trésorier pressenti', 0, 120),
+      'secretaire', private.dm_text(p, 'secretaire', 'Secrétaire pressenti', 0, 120),
+      'cotisation', private.dm_int(p, 'cotisation', 'Cotisation annuelle prévue', 0, 1000000000, false),
+      'activites', private.dm_text(p, 'activites', 'Activités prévues', 30, 4000),
       'contact', private.dm_text(p, 'contact', 'Moyen de contact en jeu', 0, 120));
-    if exists (select 1 from public.companies where lower(trim(name)) = lower(title)) then
-      raise exception 'Une entreprise porte déjà le nom « % »', title using errcode = '23505';
+    if exists (select 1 from public.associations where lower(trim(name)) = lower(title)) then
+      raise exception 'Une association porte déjà le nom « % »', title using errcode = '23505';
     end if;
   elsif p_kind = 'evenement' then
     title := private.dm_text(p, 'titre', 'Nom de l''événement', 3, 120);
@@ -182,7 +184,7 @@ begin
 end $$;
 
 -- Nom du demandeur : identité vérifiée si elle existe (obligatoire pour une
--- création d'entreprise ou un événement), sinon nom du compte.
+-- création d'association ou un événement), sinon nom du compte.
 create or replace function private.demarche_requester(p_kind text) returns text
 language plpgsql stable security definer set search_path = '' as $$
 declare i public.citizen_identities;
@@ -204,7 +206,7 @@ end $$;
 create or replace function public.demarche_submit(p_kind text, p_data jsonb, p_attachments jsonb default null)
 returns uuid language plpgsql security definer set search_path = '' as $$
 declare v_label text; v_title text; v_data jsonb; v_files jsonb; v_id uuid; v_ref text;
-  v_kind_label text := case p_kind when 'entreprise' then 'Création d''entreprise' when 'evenement' then 'Organisation d''événement' else 'Suggestion d''événement' end;
+  v_kind_label text := case p_kind when 'association' then 'Création d''association' when 'evenement' then 'Organisation d''événement' else 'Suggestion d''événement' end;
 begin
   v_label := private.demarche_requester(p_kind);
   select n.title, n.data into v_title, v_data from private.demarche_normalize(p_kind, p_data) n;
@@ -213,11 +215,11 @@ begin
   if (select count(*) from public.citizen_demarches where requester_id = auth.uid() and created_at > now() - interval '24 hours') >= 5 then
     raise exception 'Limite atteinte : 5 démarches par jour. Réessayez demain.' using errcode = '54000';
   end if;
-  if p_kind = 'entreprise' and exists (select 1 from public.citizen_demarches where kind = 'entreprise' and status in ('deposee', 'instruction', 'complement')
+  if p_kind = 'association' and exists (select 1 from public.citizen_demarches where kind = 'association' and status in ('deposee', 'instruction', 'complement')
      and lower(title) = lower(v_title)) then
     raise exception 'Une demande de création est déjà en cours pour « % »', v_title using errcode = '23505';
   end if;
-  v_ref := private.new_ref(case p_kind when 'entreprise' then 'DE' when 'evenement' then 'EV' else 'SG' end);
+  v_ref := private.new_ref(case p_kind when 'association' then 'DA' when 'evenement' then 'EV' else 'SG' end);
   insert into public.citizen_demarches(ref, kind, requester_id, requester_label, title, data, requester_read_at)
   values (v_ref, p_kind, auth.uid(), v_label, v_title, v_data, now())
   returning id into v_id;
@@ -225,8 +227,8 @@ begin
   values (v_id, false, auth.uid(), v_label, 'Demande déposée.', v_files);
   perform private.notify_perm('contact.manage', 'contact', v_kind_label || ' : ' || v_title, v_label || ' — ' || v_ref,
     '/demarches?id=' || v_id, 'normal', 'citizen_demarches', v_id::text, 'demarche_new_' || v_id);
-  if p_kind = 'entreprise' then
-    perform private.notify_perm('companies.manage', 'contact', v_kind_label || ' : ' || v_title, v_label || ' — ' || v_ref,
+  if p_kind = 'association' then
+    perform private.notify_perm('associations.manage', 'contact', v_kind_label || ' : ' || v_title, v_label || ' — ' || v_ref,
       '/demarches?id=' || v_id, 'normal', 'citizen_demarches', v_id::text, 'demarche_new_' || v_id);
   end if;
   perform private.audit('demarche_submit', 'citizen_demarches', v_id::text, null, jsonb_build_object('kind', p_kind, 'title', v_title), 'demarches');
@@ -294,11 +296,11 @@ end $$;
 -- ---------------------------------------------------------------------------
 create or replace function public.demarche_inbox()
 returns table (id uuid, ref text, kind text, title text, status text, requester_label text, discord_username text,
-  assigned_name text, created_at timestamptz, last_message_at timestamptz, unread boolean, company_id uuid)
+  assigned_name text, created_at timestamptz, last_message_at timestamptz, unread boolean, association_id uuid)
 language sql stable security definer set search_path = '' as $$
   select d.id, d.ref, d.kind, d.title, d.status, d.requester_label, p.discord_username, d.assigned_name, d.created_at, d.last_message_at,
     (d.staff_read_at is null or exists (select 1 from public.citizen_demarche_messages m where m.demarche_id = d.id and not m.from_staff and m.created_at > d.staff_read_at)),
-    d.company_id
+    d.association_id
   from public.citizen_demarches d left join public.profiles p on p.id = d.requester_id
   where private.demarche_staff(d.kind)
   order by d.last_message_at desc
@@ -352,35 +354,33 @@ begin
     jsonb_build_object('status', p_status), 'demarches', v_note);
 end $$;
 
--- Création de l'entreprise depuis la demande : le demandeur en devient dirigeant.
-create or replace function public.demarche_create_company(p_id uuid, p_name text, p_activity text, p_note text default null)
+-- Création de l'association depuis la demande : le demandeur en devient président.
+create or replace function public.demarche_create_association(p_id uuid, p_name text, p_objet text, p_siege text, p_note text default null)
 returns uuid language plpgsql security definer set search_path = '' as $$
-declare d public.citizen_demarches; v_discord text; v_company uuid;
+declare d public.citizen_demarches; v_discord text; v_assoc uuid;
 begin
-  perform private.require_perm('companies.manage');
+  perform private.require_perm('associations.manage');
   select * into d from public.citizen_demarches where id = p_id for update;
-  if d.id is null or d.kind <> 'entreprise' then raise exception 'Demande de création introuvable' using errcode = 'P0002'; end if;
+  if d.id is null or d.kind <> 'association' then raise exception 'Demande de création introuvable' using errcode = 'P0002'; end if;
   if d.status not in ('deposee', 'instruction', 'complement') then raise exception 'Cette démarche est close' using errcode = '22023'; end if;
   select discord_id into v_discord from public.profiles where id = d.requester_id;
   if v_discord is null then raise exception 'Le compte du demandeur n''a pas d''identifiant Discord' using errcode = '22023'; end if;
-  if coalesce(length(trim(p_name)), 0) < 2 then raise exception 'Nom de l''entreprise obligatoire' using errcode = '22023'; end if;
-  v_company := public.company_create(trim(p_name), nullif(trim(coalesce(p_activity, '')), ''), v_discord, d.requester_label, 'auto', null,
-    'Demande de création ' || d.ref);
-  update public.citizen_demarches set company_id = v_company where id = p_id;
+  if coalesce(length(trim(p_name)), 0) < 2 then raise exception 'Nom de l''association obligatoire' using errcode = '22023'; end if;
+  v_assoc := public.association_create(trim(p_name), p_objet, p_siege, v_discord, d.requester_label);
+  update public.citizen_demarches set association_id = v_assoc where id = p_id;
   perform public.demarche_decide(p_id, 'acceptee',
-    coalesce(nullif(trim(coalesce(p_note, '')), ''), 'Entreprise « ' || trim(p_name) || ' » créée ; vous en êtes le dirigeant.'));
-  perform private.notify(d.requester_id, 'contact', 'Votre entreprise est créée', '« ' || trim(p_name) || ' » : retrouvez-la dans votre espace.',
-    '/entreprise/' || v_company, 'high', 'companies', v_company::text);
-  return v_company;
+    coalesce(nullif(trim(coalesce(p_note, '')), ''), 'Association « ' || trim(p_name) || ' » créée ; vous en êtes le président.'));
+  -- le président est notifié par l'attribution de son accès (lien vers l'association)
+  return v_assoc;
 end $$;
 
 revoke all on function public.demarche_submit(text, jsonb, jsonb), public.demarche_reply(uuid, text, jsonb), public.demarche_cancel(uuid, text),
   public.demarche_mark_read(uuid), public.demarche_inbox(), public.demarche_take(uuid), public.demarche_decide(uuid, text, text),
-  public.demarche_create_company(uuid, text, text, text) from public, anon;
+  public.demarche_create_association(uuid, text, text, text, text) from public, anon;
 grant execute on function public.demarche_submit(text, jsonb, jsonb), public.demarche_reply(uuid, text, jsonb), public.demarche_cancel(uuid, text),
   public.demarche_mark_read(uuid), public.demarche_inbox(), public.demarche_take(uuid), public.demarche_decide(uuid, text, text),
-  public.demarche_create_company(uuid, text, text, text) to authenticated;
+  public.demarche_create_association(uuid, text, text, text, text) to authenticated;
 revoke all on function private.demarche_normalize(text, jsonb), private.demarche_requester(text) from public, anon, authenticated;
 
-update public.permissions set description = 'Lire et répondre aux messages envoyés depuis l''espace Contact, et instruire les démarches de l''espace citoyen (création d''entreprise, organisation et suggestion d''événement).'
+update public.permissions set description = 'Lire et répondre aux messages envoyés depuis l''espace Contact, et instruire les démarches de l''espace citoyen (création d''association, organisation et suggestion d''événement).'
  where code = 'contact.manage';

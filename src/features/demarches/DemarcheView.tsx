@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Building2, Check, Hand, HelpCircle, Send, X } from 'lucide-react';
+import { ArrowLeft, Check, Hand, HandHeart, HelpCircle, Send, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { useAuth } from '@/auth/AuthProvider';
@@ -33,7 +33,7 @@ export function DemarcheView({ id, staff, onBack, onChanged, subtitle }: {
   const [busy, setBusy] = useState<string | null>(null);
   const [decide, setDecide] = useState<'complement' | 'acceptee' | 'refusee' | null>(null);
   const [cancel, setCancel] = useState(false);
-  const [company, setCompany] = useState(false);
+  const [creating, setCreating] = useState(false);
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => { void supabase.rpc('demarche_mark_read', { p_id: id }).then(() => onChanged()); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [q.data]);
@@ -65,7 +65,7 @@ export function DemarcheView({ id, staff, onBack, onChanged, subtitle }: {
               <div className="border-t border-border p-3 sm:p-4">
                 <Alert tone={d.status === 'acceptee' ? 'success' : d.status === 'refusee' ? 'danger' : 'info'} title={`${st.label}${d.decided_at ? ` le ${formatDateTime(d.decided_at)}` : ''}`}>
                   {d.decision_note}{d.decided_by_name ? ` — ${d.decided_by_name}` : ''}
-                  {d.company_id && <> <Link className="font-medium underline" to={`/entreprise/${d.company_id}`}>Ouvrir l’entreprise</Link></>}
+                  {d.association_id && <> <Link className="font-medium underline" to={`/association/${d.association_id}`}>Ouvrir l’association</Link></>}
                 </Alert>
               </div>)}
             {staff && open && (
@@ -73,10 +73,10 @@ export function DemarcheView({ id, staff, onBack, onChanged, subtitle }: {
                 {!d.assigned_name && <Button size="sm" variant="secondary" loading={busy === 'take'} disabled={!!busy}
                   onClick={() => void run('take', () => supabase.rpc('demarche_take', { p_id: d.id }).then(unwrap), 'Démarche prise en charge')}><Hand /> Prendre en charge</Button>}
                 {d.status !== 'complement' && <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => setDecide('complement')}><HelpCircle /> Demander un complément</Button>}
-                {d.kind === 'entreprise' && can({ any: ['companies.manage'] })
-                  ? <Button size="sm" disabled={!!busy} onClick={() => setCompany(true)}><Building2 /> Accepter et créer l’entreprise</Button>
+                {d.kind === 'association' && can({ any: ['associations.manage'] })
+                  ? <Button size="sm" disabled={!!busy} onClick={() => setCreating(true)}><HandHeart /> Accepter et créer l’association</Button>
                   : <Button size="sm" disabled={!!busy} onClick={() => setDecide('acceptee')}><Check /> {sugg ? 'Retenir' : 'Accepter'}</Button>}
-                {d.kind === 'entreprise' && can({ any: ['companies.manage'] }) &&
+                {d.kind === 'association' && can({ any: ['associations.manage'] }) &&
                   <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => setDecide('acceptee')}><Check /> Accepter sans créer</Button>}
                 <Button size="sm" variant="danger" disabled={!!busy} onClick={() => setDecide('refusee')}><X /> {sugg ? 'Ne pas retenir' : 'Refuser'}</Button>
               </div>)}
@@ -133,30 +133,31 @@ export function DemarcheView({ id, staff, onBack, onChanged, subtitle }: {
           {cancel && <ConfirmDialog open tone="danger" title="Annuler la demande" confirmLabel="Annuler la demande" reason="optional"
             message="La démarche est close ; vous pourrez en déposer une nouvelle." onClose={() => setCancel(false)}
             onConfirm={async (note) => { unwrap(await supabase.rpc('demarche_cancel', { p_id: d.id, p_reason: note || null })); toast('success', 'Demande annulée'); await q.reload(); await onChanged(); }} />}
-          {company && <CreateCompany d={d} onClose={() => setCompany(false)} onDone={async () => { setCompany(false); await q.reload(); await onChanged(); }} />}
+          {creating && <CreateAssociation d={d} onClose={() => setCreating(false)} onDone={async () => { setCreating(false); await q.reload(); await onChanged(); }} />}
         </div>);
     })()}</AsyncView>
   );
 }
 
-function CreateCompany({ d, onClose, onDone }: { d: Demarche; onClose: () => void; onDone: () => Promise<void> }) {
+function CreateAssociation({ d, onClose, onDone }: { d: Demarche; onClose: () => void; onDone: () => Promise<void> }) {
   const toast = useToast();
-  const [v, setV] = useState({ name: String(d.data.nom ?? d.title), activity: String(d.data.activite ?? ''), note: '' });
+  const [v, setV] = useState({ name: String(d.data.nom ?? d.title), objet: String(d.data.objet ?? ''), siege: String(d.data.siege ?? ''), note: '' });
   const [busy, setBusy] = useState(false);
   return (
-    <Modal open title="Créer l’entreprise" onClose={onClose} footer={<>
+    <Modal open title="Créer l’association" onClose={onClose} footer={<>
       <Button variant="secondary" onClick={onClose}>Annuler</Button>
       <Button loading={busy} disabled={v.name.trim().length < 2} onClick={async () => {
         setBusy(true);
         try {
-          unwrap(await supabase.rpc('demarche_create_company', { p_id: d.id, p_name: v.name, p_activity: v.activity || null, p_note: v.note || null }));
-          toast('success', 'Entreprise créée ; le demandeur en est le dirigeant'); await onDone();
+          unwrap(await supabase.rpc('demarche_create_association', { p_id: d.id, p_name: v.name, p_objet: v.objet || null, p_siege: v.siege || null, p_note: v.note || null }));
+          toast('success', 'Association créée ; le demandeur en est le président'); await onDone();
         } catch (e) { toast('danger', errorMessage(e)); setBusy(false); }
-      }}><Building2 /> Créer</Button>
+      }}><HandHeart /> Créer</Button>
     </>}>
-      <p className="text-sm text-muted">L’entreprise est créée (SIREN et SIRET attribués) et <strong>{d.requester_label}</strong> en devient le dirigeant ; la demande est acceptée.</p>
-      <TextField label="Nom" required value={v.name} maxLength={80} onChange={(e) => setV({ ...v, name: e.target.value })} />
-      <TextField label="Activité" value={v.activity} maxLength={200} onChange={(e) => setV({ ...v, activity: e.target.value })} />
+      <p className="text-sm text-muted">L’association est créée (RNA, SIREN et SIRET attribués) et <strong>{d.requester_label}</strong> en devient président ; la demande est acceptée.</p>
+      <TextField label="Nom" required value={v.name} maxLength={120} onChange={(e) => setV({ ...v, name: e.target.value })} />
+      <TextArea label="Objet" rows={3} value={v.objet} maxLength={2000} onChange={(e) => setV({ ...v, objet: e.target.value })} />
+      <TextField label="Siège" value={v.siege} maxLength={200} onChange={(e) => setV({ ...v, siege: e.target.value })} />
       <TextArea label="Message au demandeur (facultatif)" rows={3} value={v.note} maxLength={2000} onChange={(e) => setV({ ...v, note: e.target.value })} />
     </Modal>
   );

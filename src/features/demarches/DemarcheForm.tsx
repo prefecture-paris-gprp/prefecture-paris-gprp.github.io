@@ -8,11 +8,11 @@ import { SelectField, TextArea, TextField } from '@/components/ui/Field';
 import { AttachPicker, PendingFiles, uploadAttachments } from '@/components/ui/Attachments';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
-import { BESOINS, EVENT_TYPES, FORMES, KINDS, localToIso, ORGANISATEURS, SECTEURS, type DemarcheKind } from './api';
+import { BESOINS, DOMAINES, EVENT_TYPES, KINDS, localToIso, ORGANISATEURS, type DemarcheKind } from './api';
 
 type V = Record<string, string>;
 const BLANK: Record<DemarcheKind, V> = {
-  entreprise: { nom: '', secteur: '', activite: '', forme: 'SARL', adresse: '', employes: '', apport: '', associes: '', projet: '', contact: '' },
+  association: { nom: '', domaine: '', objet: '', siege: '', membres: '', fondateurs: '', tresorier: '', secretaire: '', cotisation: '', activites: '', contact: '' },
   evenement: { titre: '', type: '', debut: '', fin: '', lieu: '', participants: '', organisateur: 'particulier', structure: '', description: '', securite: '', contact: '' },
   suggestion: { titre: '', type: '', description: '', periode: '', lieu: '', public: '' },
 };
@@ -31,8 +31,9 @@ export function DemarcheForm({ kind, onCancel, onDone }: { kind: DemarcheKind; o
   const num = (k: string) => !v[k] || /^\d+$/.test(v[k]!.trim());
   const start = v.debut ? new Date(v.debut).getTime() : NaN;
   const end = v.fin ? new Date(v.fin).getTime() : NaN;
-  const ok = kind === 'entreprise'
-    ? len('nom') >= 2 && !!v.secteur && len('activite') >= 3 && len('adresse') >= 3 && !!v.employes && num('employes') && num('apport') && len('projet') >= 30
+  const ok = kind === 'association'
+    ? len('nom') >= 2 && !!v.domaine && len('objet') >= 20 && len('siege') >= 3 && !!v.membres && num('membres') && Number(v.membres) >= 2
+      && num('cotisation') && len('activites') >= 30
     : kind === 'evenement'
       ? len('titre') >= 3 && !!v.type && start > Date.now() && end > start && len('lieu') >= 3 && !!v.participants && num('participants')
         && (v.organisateur === 'particulier' || len('structure') >= 2) && len('description') >= 20
@@ -56,22 +57,26 @@ export function DemarcheForm({ kind, onCancel, onDone }: { kind: DemarcheKind; o
         <div><h2 className="text-lg font-semibold">{KINDS[kind].label}</h2><p className="text-sm text-muted">{KINDS[kind].text}</p></div>
         <Button size="sm" variant="ghost" onClick={onCancel}>Fermer</Button>
       </div>
-      {kind === 'entreprise' && (<>
-        <TextField label="Nom de l’entreprise" required maxLength={80} {...f('nom')} />
+      {kind === 'association' && (<>
+        <TextField label="Nom de l’association" required maxLength={120} {...f('nom')} />
+        <SelectField label="Domaine" required {...f('domaine')}><option value="">Choisir…</option>
+          {Object.entries(DOMAINES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</SelectField>
+        <TextArea label="Objet de l’association" required rows={3} maxLength={2000} {...f('objet')} error={counter('objet', 20)}
+          hint="Le but de l’association, tel qu’il figurera dans ses statuts." />
+        <TextField label="Siège" required maxLength={200} placeholder="Adresse du siège" {...f('siege')} />
         <div className="grid gap-3 sm:grid-cols-2">
-          <SelectField label="Secteur" required {...f('secteur')}><option value="">Choisir…</option>
-            {Object.entries(SECTEURS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</SelectField>
-          <SelectField label="Forme juridique" required {...f('forme')}>{Object.entries(FORMES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</SelectField>
+          <TextField label="Nombre de membres fondateurs" required inputMode="numeric" maxLength={4} {...f('membres')}
+            error={!num('membres') ? 'Nombre entier' : v.membres && Number(v.membres) < 2 ? 'Deux au moins' : null} />
+          <TextField label="Cotisation annuelle prévue (€)" inputMode="numeric" maxLength={10} {...f('cotisation')} error={num('cotisation') ? null : 'Montant entier'} />
         </div>
-        <TextField label="Activité" required maxLength={200} placeholder="Ex. : boulangerie artisanale, garage de réparation…" {...f('activite')} />
-        <TextField label="Adresse ou locaux envisagés" required maxLength={200} {...f('adresse')} />
+        <TextArea label="Membres fondateurs (facultatif)" rows={2} maxLength={1000} placeholder="Noms des membres fondateurs" {...f('fondateurs')} />
         <div className="grid gap-3 sm:grid-cols-2">
-          <TextField label="Employés prévus" required inputMode="numeric" maxLength={3} {...f('employes')} error={num('employes') ? null : 'Nombre entier'} />
-          <TextField label="Apport de départ (€)" inputMode="numeric" maxLength={13} {...f('apport')} error={num('apport') ? null : 'Montant entier'} />
+          <TextField label="Trésorier pressenti (facultatif)" maxLength={120} {...f('tresorier')} />
+          <TextField label="Secrétaire pressenti (facultatif)" maxLength={120} {...f('secretaire')} />
         </div>
-        <TextField label="Associés (facultatif)" maxLength={500} placeholder="Noms des associés éventuels" {...f('associes')} />
-        <TextArea label="Présentation du projet" required rows={6} maxLength={4000} {...f('projet')} error={counter('projet', 30)}
-          hint="Activité, clientèle, besoins, ce qui distingue votre entreprise…" />
+        <p className="text-xs text-muted">Vous serez le président de l’association ; vous désignerez ensuite vous-même votre bureau dans l’espace de l’association.</p>
+        <TextArea label="Activités prévues" required rows={5} maxLength={4000} {...f('activites')} error={counter('activites', 30)}
+          hint="Événements, rencontres, actions, public concerné…" />
         <TextField label="Moyen de contact en jeu (facultatif)" maxLength={120} placeholder="Numéro de téléphone du jeu…" {...f('contact')} />
       </>)}
       {kind === 'evenement' && (<>

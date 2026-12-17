@@ -40,7 +40,7 @@ export function CitizenHome() {
     { to: '/citoyens/informations', icon: Megaphone, title: 'Informations citoyens', text: 'Annonces, fermetures, démarches et actualités de la Préfecture.', meta: infos.data ? `${infos.data.length} publication(s)` : null },
     { to: '/citoyens/arretes', icon: ScrollText, title: 'Arrêtés en vigueur', text: 'Les arrêtés préfectoraux applicables, à venir et abrogés.', meta: arretes.data ? `${inForce} en vigueur` : null },
     { to: '/citoyens/rendez-vous', icon: CalendarCheck, title: 'Prendre rendez-vous', text: 'Demandez un rendez-vous à un agent ; il accepte ou vous propose un autre créneau.', meta: 'Connexion Discord' },
-    { to: '/citoyens/demarches', icon: FileStack, title: 'Démarches', text: 'Créer une entreprise, organiser un événement ou suggérer une idée d’événement.', meta: 'Connexion Discord' },
+    { to: '/citoyens/demarches', icon: FileStack, title: 'Démarches', text: 'Créer une association, organiser un événement ou suggérer une idée d’événement.', meta: 'Connexion Discord' },
   ];
   return (
     <div className="space-y-8">

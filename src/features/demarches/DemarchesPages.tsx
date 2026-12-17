@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Building2, CalendarHeart, ChevronRight, FileStack, Inbox, Lightbulb, LogIn, LogOut, UserRound } from 'lucide-react';
+import { HandHeart, CalendarHeart, ChevronRight, FileStack, Inbox, Lightbulb, LogIn, LogOut, UserRound } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { useAuth } from '@/auth/AuthProvider';
@@ -16,7 +16,7 @@ import { isOpen, KIND_LIST, KINDS, statusLabel, type Demarche, type DemarcheKind
 import { DemarcheForm } from './DemarcheForm';
 import { DemarcheView } from './DemarcheView';
 
-const ICONS = { entreprise: Building2, evenement: CalendarHeart, suggestion: Lightbulb } as const;
+const ICONS = { association: HandHeart, evenement: CalendarHeart, suggestion: Lightbulb } as const;
 
 /** Espace citoyen : /citoyens/demarches. */
 export function CitizenDemarchesPage() {
@@ -24,7 +24,7 @@ export function CitizenDemarchesPage() {
   if (loading || (session && !profile)) return <Spinner />;
   if (!session) return (
     <>
-      <Heading title="Démarches" subtitle="Créer une entreprise, organiser un événement ou proposer une idée à la Préfecture." />
+      <Heading title="Démarches" subtitle="Créer une association, organiser un événement ou proposer une idée à la Préfecture." />
       <div className="mb-5 grid gap-3 sm:grid-cols-3">{KIND_LIST.map((k) => { const I = ICONS[k]; return (
         <div key={k} className="rounded-xl border border-border bg-surface p-4 shadow-sm">
           <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-primary-soft text-primary"><I className="h-5 w-5" /></span>
@@ -32,7 +32,7 @@ export function CitizenDemarchesPage() {
         </div>); })}</div>
       <div className="max-w-xl rounded-xl border border-border bg-surface p-6 shadow-sm">
         <p className="font-semibold">Connexion requise</p>
-        <p className="mt-1 text-sm text-muted">Connectez-vous avec Discord pour déposer une démarche et suivre la réponse. La création d’entreprise et l’organisation d’événement demandent en plus un compte finalisé (carte d’identité du jeu).</p>
+        <p className="mt-1 text-sm text-muted">Connectez-vous avec Discord pour déposer une démarche et suivre la réponse. La création d’association et l’organisation d’événement demandent en plus un compte finalisé (carte d’identité du jeu).</p>
         <Button className="mt-5 h-11 w-full sm:w-auto" onClick={() => void signIn('/citoyens/demarches')}><LogIn /> Se connecter avec Discord</Button>
       </div>
     </>
@@ -40,7 +40,7 @@ export function CitizenDemarchesPage() {
   const blocked = profile && ['suspended', 'refused', 'revoked'].includes(profile.status);
   return (
     <>
-      <Heading title="Démarches" subtitle="Créer une entreprise, organiser un événement ou proposer une idée à la Préfecture." />
+      <Heading title="Démarches" subtitle="Créer une association, organiser un événement ou proposer une idée à la Préfecture." />
       <div className="mb-5 flex flex-wrap items-center gap-2 rounded-lg bg-surface-2 px-3 py-2 text-sm">
         <UserRound className="h-4 w-4 text-muted" /><span className="min-w-0 flex-1 truncate">Connecté : <strong>{profile?.discord_username ?? 'Compte Discord'}</strong></span>
         <Button size="sm" variant="ghost" onClick={() => void signOut()}><LogOut /> Se déconnecter</Button>
@@ -105,7 +105,7 @@ function List({ items, onOpen, staff }: { items: (Pick<InboxDemarche, 'id' | 're
 
 type Filter = 'todo' | 'all' | 'closed';
 
-/** Préfecture : /demarches (accueil « contact.manage », créations d'entreprise aussi pour « companies.manage »). */
+/** Préfecture : /demarches (accueil « contact.manage », créations d'association aussi pour « associations.manage »). */
 export function DemarchesInboxPage() {
   const [params, setParams] = useSearchParams();
   const open = params.get('id');
@@ -116,7 +116,7 @@ export function DemarchesInboxPage() {
   return (
     <>
       <PageHeader eyebrow="Espace citoyen" title="Démarches des citoyens"
-        subtitle="Demandes de création d’entreprise, d’organisation d’événement et suggestions déposées depuis l’espace citoyen." />
+        subtitle="Demandes de création d’association, d’organisation d’événement et suggestions déposées depuis l’espace citoyen." />
       {open ? (
         <DemarcheView id={open} staff onBack={() => setParams({})} onChanged={() => q.reload()}
           subtitle={current ? `${current.requester_label}${current.discord_username ? ` · @${current.discord_username}` : ''} · déposée le ${formatDateTime(current.created_at)}` : undefined} />
