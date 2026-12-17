@@ -83,6 +83,7 @@ import { CitizenAdminPage } from '@/features/citizen/CitizenAdminPage';
 import { CitizenInboxPage } from '@/features/citizen/CitizenInboxPage';
 import { CitizenContactPage, ContactPage } from '@/features/contact/ContactPages';
 import { ContactInboxPage } from '@/features/contact/ContactInboxPage';
+import { CitizenDemarchesPage, DemarchesInboxPage } from '@/features/demarches/DemarchesPages';
 import { CitizenIdentitiesPage } from '@/features/citizen/CitizenIdentitiesPage';
 import { AssistancePage } from '@/features/assistance/AssistancePage';
 import { ChatBubble } from '@/features/assistance/ChatBubble';
@@ -118,6 +119,7 @@ export function AppRoutes() {
         <Route path="arretes" element={<CitizenArretesPage />} />
         <Route path="arretes/:id" element={<CitizenArretesPage />} />
         <Route path="rendez-vous" element={<CitizenAppointmentsPage />} />
+        <Route path="demarches" element={<CitizenDemarchesPage />} />
         <Route path="contact" element={<CitizenContactPage />} />
       </Route>
       <Route path="/en-attente" element={<PendingPage />} />
@@ -251,6 +253,9 @@ export function AppRoutes() {
           </Route>
           <Route element={<RequirePermission check={{ any: ['contact.manage'] }} />}>
             <Route path="contacts" element={<ContactInboxPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['contact.manage', 'companies.manage'] }} />}>
+            <Route path="demarches" element={<DemarchesInboxPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['citizens.requests', 'calendar.read', 'calendar.write'] }} />}>
             <Route path="rendez-vous-citoyens" element={<CitizenInboxPage />} />

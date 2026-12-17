@@ -1,5 +1,5 @@
 import { Link, NavLink, Outlet } from 'react-router-dom';
-import { CalendarCheck, Home, LogIn, Mail, Megaphone, ScrollText, ShieldCheck } from 'lucide-react';
+import { CalendarCheck, FileStack, Home, LogIn, Mail, Megaphone, ScrollText, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/auth/AuthProvider';
 import { GlobalSearch } from '@/components/search/GlobalSearch';
 
@@ -8,10 +8,11 @@ const LINKS = [
   { to: '/citoyens/informations', label: 'Informations', icon: Megaphone },
   { to: '/citoyens/arretes', label: 'Arrêtés', icon: ScrollText },
   { to: '/citoyens/rendez-vous', label: 'Rendez-vous', icon: CalendarCheck },
+  { to: '/citoyens/demarches', label: 'Démarches', icon: FileStack },
   { to: '/citoyens/contact', label: 'Contact', icon: Mail },
 ];
 
-/** Espace citoyen : pages publiques, sans connexion (sauf la prise de rendez-vous et le contact). */
+/** Espace citoyen : pages publiques, sans connexion (sauf rendez-vous, démarches et contact). */
 export function CitizenLayout() {
   const { session, profile } = useAuth();
   const staff = profile?.status === 'approved';

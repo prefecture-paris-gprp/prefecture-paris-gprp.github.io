@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, CalendarCheck, Download, FileText, Megaphone, Pin, ScrollText, Search } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarCheck, Download, FileStack, FileText, Megaphone, Pin, ScrollText, Search } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { dayKey } from '@/features/calendar/dates';
 import { ArreteHtml, ArretePdf } from './ArreteDocument';
@@ -40,15 +40,16 @@ export function CitizenHome() {
     { to: '/citoyens/informations', icon: Megaphone, title: 'Informations citoyens', text: 'Annonces, fermetures, démarches et actualités de la Préfecture.', meta: infos.data ? `${infos.data.length} publication(s)` : null },
     { to: '/citoyens/arretes', icon: ScrollText, title: 'Arrêtés en vigueur', text: 'Les arrêtés préfectoraux applicables, à venir et abrogés.', meta: arretes.data ? `${inForce} en vigueur` : null },
     { to: '/citoyens/rendez-vous', icon: CalendarCheck, title: 'Prendre rendez-vous', text: 'Demandez un rendez-vous à un agent ; il accepte ou vous propose un autre créneau.', meta: 'Connexion Discord' },
+    { to: '/citoyens/demarches', icon: FileStack, title: 'Démarches', text: 'Créer une entreprise, organiser un événement ou suggérer une idée d’événement.', meta: 'Connexion Discord' },
   ];
   return (
     <div className="space-y-8">
       <section className="rounded-2xl bg-sidebar p-6 text-sidebar-ink sm:p-8">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sidebar-muted">République française · Jeu de rôle</p>
         <h1 className="mt-2 text-2xl font-semibold text-white sm:text-3xl">Espace citoyen</h1>
-        <p className="mt-2 max-w-2xl text-sm text-sidebar-ink/80 sm:text-base">Consultez librement les informations et les arrêtés de la Préfecture de Police. Aucune connexion n’est nécessaire, sauf pour demander un rendez-vous.</p>
+        <p className="mt-2 max-w-2xl text-sm text-sidebar-ink/80 sm:text-base">Consultez librement les informations et les arrêtés de la Préfecture de Police. Aucune connexion n’est nécessaire, sauf pour demander un rendez-vous ou déposer une démarche.</p>
       </section>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         {tiles.map((t) => (
           <Link key={t.to} to={t.to} className="group flex flex-col rounded-xl border border-border bg-surface p-4 shadow-sm transition hover:border-primary/50">
             <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-primary-soft text-primary"><t.icon className="h-5 w-5" /></span>
