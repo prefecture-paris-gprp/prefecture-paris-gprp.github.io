@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { BadgeCheck, CalendarCheck, CalendarPlus, Check, Clock, IdCard, LogIn, LogOut, ScanLine, UserRound, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
@@ -52,8 +52,9 @@ export function CitizenAppointmentsPage() {
   );
 }
 
-/** Le compte doit être finalisé (carte d'identité vérifiée) pour demander un rendez-vous. */
-export function IdentityGate() {
+/** Le compte doit être finalisé (carte d'identité vérifiée) pour demander un rendez-vous.
+ *  `render` remplace la suite (rendez-vous) : autres espaces qui dépendent de la vérification. */
+export function IdentityGate({ render }: { render?: (verified: boolean) => ReactNode } = {}) {
   const { session, userId } = useAuth();
   const toast = useToast();
   const uid = userId ?? session!.user.id;
@@ -80,7 +81,7 @@ export function IdentityGate() {
           </>)}
         </div>
       )}
-      {id?.status === 'verifie' ? <Requests /> : <MyRequestsOnly />}
+      {render ? render(id?.status === 'verifie') : id?.status === 'verifie' ? <Requests /> : <MyRequestsOnly />}
       {scan && <IdCardReader title="Ma carte d’identité" useLabel="Envoyer pour vérification" busy={busy}
         note="Sur téléphone : prenez une capture de la carte dans le jeu. La lecture se fait dans votre navigateur."
         onClose={() => setScan(false)}

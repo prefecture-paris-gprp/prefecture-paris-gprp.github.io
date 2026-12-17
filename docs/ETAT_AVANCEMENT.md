@@ -6,7 +6,7 @@ Mis à jour le 02/12/2026 (tous les modules du cahier des charges). « Terminé 
 
 | Suite | Résultat |
 |---|---|
-| Tests SQL (106 migrations, RLS multi-comptes sur chaque module) | 1506 assertions ✔ |
+| Tests SQL (107 migrations, RLS multi-comptes sur chaque module) | 1538 assertions ✔ |
 | Retrait des effectifs (`admin.users`, fiche compte ou fiche agent) : sans révocation, le compte revient « en attente » avec une demande vierge (grade, service, permissions effacés), fiche RH retirée puis rétablie si la nouvelle demande est approuvée | ✔ |
 | Convoyage de fonds (`convoy.manage`) : entreprises désignées convoyeurs, ordre de collecte (à récupérer / à remettre) à chaque bulletin émis, disponibilités (créneaux + lieu) publiées par les entreprises et rendez-vous fixé par le convoyeur, validation du passage avec observations, « Valider la collecte » = date et heure de dépôt à la Préfecture notifiées, réception qui enregistre le paiement | ✔ |
 | Accueil : lecture de la carte d’identité (capture collée, déposée ou photographiée) dans le navigateur — nom, prénoms, date de naissance, sexe, nationalité, taille, n° du document pré-remplis, cadre de la carte détecté et ajustable, photo d’identité conservée (stockage privé) sur la fiche visiteur et le passage | ✔ |
@@ -45,6 +45,7 @@ Mis à jour le 02/12/2026 (tous les modules du cahier des charges). « Terminé 
 | Identifiants générés automatiquement : SIREN (9 chiffres, clé de Luhn) et SIRET (SIREN + NIC) pour chaque entreprise, RNA (W + 9 chiffres), SIREN et SIRET pour chaque association ; existants complétés, uniques et non modifiables | ✔ |
 | Pièces jointes dans tous les messages : contact citoyens/entreprises, demandes de moyens, communications de crise, assistance (en plus de la messagerie interne) ; 10 fichiers de 10 Mo au plus, visibles des seuls participants | ✔ |
 | Associations à la semaine : saisie dans la semaine en cours (lundi 00 h, heure de Paris), bulletin financier hebdomadaire émis automatiquement pour chaque semaine écoulée (soldes d’ouverture et de clôture chaînés, entrées, dépenses, régularisations, détail des opérations, membres), figé, imprimable et exportable ; aperçu de la semaine en cours | ✔ |
+| Démarches de l’espace citoyen : demande de création d’association, demande d’organisation d’événement (dates, lieu, participants, organisateur, besoins police / secours / voirie) et suggestion d’événement ; pièces jointes, suivi et échanges ; instruction par l’accueil (« contact.manage ») avec complément, acceptation ou refus motivés ; création directe de l’association depuis la demande (« associations.manage »), le demandeur en devient président | ✔ |
 | Import réel de la sauvegarde (2 passes + contrôles) | idempotent ✔, 28 contrôles ✔ |
 | Vitest (permissions, gardes, règles fiscales, contrats, paie, PDF, Discord, dates, formulaires) | 71 tests ✔ (dont chiffrement Web Push vérifié,  remplissage réel de modèles Word / odt / PDF) |
 | Bout en bout (build servi comme GitHub Pages, routes profondes, mobile) | ✔ |
