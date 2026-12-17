@@ -7,11 +7,11 @@ export interface Association { id: string; code: string; name: string; objet: st
   rna?: string | null; siren?: string | null; siret?: string | null }
 export interface AssocAccess { id: string; association_id: string; discord_id: string; rp_name: string; role: AssocRole; granted_at: string;
   granted_by_name: string | null; revoked_at: string | null; revoked_by_name: string | null; revoke_reason: string | null }
-export interface AssocMember { id: string; association_id: string; numero: number; nom: string; discord_id: string | null; qualite: string;
+export interface AssocMember { id: string; association_id: string; numero: number; nom: string; discord_id: string | null; qualite: string; phone?: string | null;
   joined_at: string; left_at: string | null; left_reason: string | null; note: string | null; created_at: string; created_by_name: string | null;
   updated_at: string; updated_by_name: string | null }
 export interface AssocEntry { id: string; association_id: string; ref: string; kind: EntryKind; amount: number; occurred_at: string; label: string;
-  counterparty: string | null; member_id: string | null; note: string | null; created_at: string; created_by_name: string | null;
+  counterparty: string | null; counterparty_phone?: string | null; member_id: string | null; note: string | null; created_at: string; created_by_name: string | null;
   cancelled_at: string | null; cancelled_by_name: string | null; cancel_reason: string | null }
 
 export const ROLES: Record<AssocRole, string> = { president: 'Président(e)', tresorier: 'Trésorier(ère)', secretaire: 'Secrétaire', membre: 'Membre du bureau (lecture)' };
@@ -63,16 +63,16 @@ const csvCell = (v: string | number | null | undefined) => {
 
 /** Journal au format CSV (séparateur « ; », lisible par Excel). */
 export function entriesCsv(entries: AssocEntry[]): string {
-  const head = ['Référence', 'Date et heure de l’opération', 'Type', 'Libellé', 'Tiers', 'Entrée', 'Dépense', 'Enregistrée le', 'Par', 'Annulée le', 'Motif d’annulation', 'Note'];
-  const rows = entries.map((e) => [e.ref, frParis.format(new Date(e.occurred_at)), KINDS[e.kind].l, e.label, e.counterparty,
+  const head = ['Référence', 'Date et heure de l’opération', 'Type', 'Libellé', 'Tiers', 'Téléphone', 'Entrée', 'Dépense', 'Enregistrée le', 'Par', 'Annulée le', 'Motif d’annulation', 'Note'];
+  const rows = entries.map((e) => [e.ref, frParis.format(new Date(e.occurred_at)), KINDS[e.kind].l, e.label, e.counterparty, e.counterparty_phone,
     KINDS[e.kind].entree ? e.amount : '', KINDS[e.kind].entree ? '' : e.amount, frParis.format(new Date(e.created_at)), e.created_by_name,
     e.cancelled_at ? frParis.format(new Date(e.cancelled_at)) : '', e.cancel_reason, e.note]);
   return [head, ...rows].map((r) => r.map(csvCell).join(';')).join('\r\n');
 }
 
 export function membersCsv(members: AssocMember[]): string {
-  const head = ['N°', 'Nom', 'Qualité', 'Adhésion', 'Sortie', 'Motif de sortie', 'Discord', 'Note', 'Inscrit le', 'Par'];
-  const rows = members.map((m) => [m.numero, m.nom, m.qualite, frParis.format(new Date(m.joined_at)), m.left_at ? frParis.format(new Date(m.left_at)) : '',
+  const head = ['N°', 'Nom', 'Téléphone', 'Qualité', 'Adhésion', 'Sortie', 'Motif de sortie', 'Discord', 'Note', 'Inscrit le', 'Par'];
+  const rows = members.map((m) => [m.numero, m.nom, m.phone, m.qualite, frParis.format(new Date(m.joined_at)), m.left_at ? frParis.format(new Date(m.left_at)) : '',
     m.left_reason, m.discord_id, m.note, frParis.format(new Date(m.created_at)), m.created_by_name]);
   return [head, ...rows].map((r) => r.map(csvCell).join(';')).join('\r\n');
 }

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Building2, Eye, Landmark, Search, Users } from 'lucide-react';
+import { Building2, Eye, HandHeart, Landmark, Search, Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { useAuth } from '@/auth/AuthProvider';
@@ -11,14 +11,15 @@ import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { Tabs } from '@/features/crise/components';
 
-interface Person { id: string; name: string; discord: string | null; status: string; grade: string | null; service: string | null; companies: string[]; budget: string[]; allowed: boolean }
+interface Person { id: string; name: string; discord: string | null; status: string; grade: string | null; service: string | null; companies: string[]; budget: string[]; associations?: string[]; allowed: boolean }
 interface Member { discord_id: string; role: string; profile_id: string | null; name: string }
 interface Group { id: string; name: string; code?: string; kind?: string; members: Member[] }
-interface Targets { people: Person[]; companies: Group[]; services: Group[] }
-type Tab = 'entreprises' | 'services' | 'personnes';
+interface Targets { people: Person[]; companies: Group[]; services: Group[]; associations?: Group[] }
+type Tab = 'entreprises' | 'services' | 'associations' | 'personnes';
 
 const STATUS: Record<string, string> = { pending: 'En attente', approved: 'Approuvé', suspended: 'Suspendu', rejected: 'Refusé', revoked: 'Révoqué' };
-const ROLE: Record<string, string> = { dirigeant: 'Dirigeant', acces_exceptionnel: 'Accès exceptionnel', responsable: 'Responsable', membre: 'Membre' };
+const ROLE: Record<string, string> = { dirigeant: 'Dirigeant', acces_exceptionnel: 'Accès exceptionnel', responsable: 'Responsable', membre: 'Membre',
+  president: 'Président(e)', tresorier: 'Trésorier(e)', secretaire: 'Secrétaire' };
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** Administration : voir le site du point de vue d'un autre compte (lecture seule). */
@@ -38,7 +39,7 @@ export function ViewAsPage() {
   return (
     <>
       <PageHeader eyebrow="Administration" title="Voir le site en tant que…"
-        subtitle="Consultez le site exactement comme une entreprise, un service public ou une personne le voit." />
+        subtitle="Consultez le site exactement comme une entreprise, un service public, une association ou une personne le voit." />
       <div className="mb-5"><Alert tone="info">
         Pendant l’aperçu, vous voyez les menus, les pages et les données de la personne choisie, <strong>en lecture seule</strong> : aucune modification
         n’est possible. Un bandeau permet de revenir à votre compte à tout moment ; l’aperçu se ferme seul au bout de 4 heures. Chaque aperçu est journalisé.
@@ -51,15 +52,17 @@ export function ViewAsPage() {
         return (
           <>
             <Tabs<Tab> tabs={[{ id: 'entreprises', label: 'Entreprises', count: d.companies.length }, { id: 'services', label: 'Services publics', count: d.services.length },
+              { id: 'associations', label: 'Associations', count: (d.associations ?? []).length },
               { id: 'personnes', label: 'Une personne', count: d.people.length }]} value={tab} onChange={setTab} />
             <label className="relative mb-4 block max-w-md">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
               <input className="w-full rounded-lg border border-border bg-surface py-2 pl-9 pr-3 text-sm" placeholder="Rechercher…" value={search} onChange={(e) => setSearch(e.target.value)} />
             </label>
-            {tab === 'personnes' ? <PeopleList list={d.people.filter((p) => match(p.name, p.discord, p.service, p.grade, ...p.companies, ...p.budget))} busy={busy} onGo={go} />
-              : <GroupList groups={(tab === 'entreprises' ? d.companies : d.services).filter((g) => match(g.name, g.code, ...g.members.map((m) => m.name)))}
-                  icon={tab === 'entreprises' ? <Building2 /> : <Landmark />} people={people} busy={busy} onGo={go}
-                  empty={tab === 'entreprises' ? 'Aucune entreprise' : 'Aucun service public'} />}
+            {tab === 'personnes' ? <PeopleList list={d.people.filter((p) => match(p.name, p.discord, p.service, p.grade, ...p.companies, ...p.budget, ...(p.associations ?? [])))} busy={busy} onGo={go} />
+              : <GroupList groups={(tab === 'entreprises' ? d.companies : tab === 'associations' ? d.associations ?? [] : d.services)
+                    .filter((g) => match(g.name, g.code, ...g.members.map((m) => m.name)))}
+                  icon={tab === 'entreprises' ? <Building2 /> : tab === 'associations' ? <HandHeart /> : <Landmark />} people={people} busy={busy} onGo={go}
+                  empty={tab === 'entreprises' ? 'Aucune entreprise' : tab === 'associations' ? 'Aucune association' : 'Aucun service public'} />}
           </>
         );
       }}</AsyncView>
@@ -109,6 +112,7 @@ function PeopleList({ list, busy, onGo }: { list: Person[]; busy: string | null;
               {p.service && <Badge tone="info">{p.service}</Badge>}
               {p.companies.map((c) => <Badge key={c} tone="warning">{c}</Badge>)}
               {p.budget.map((c) => <Badge key={c} tone="info">{c}</Badge>)}
+              {(p.associations ?? []).map((c) => <Badge key={`a-${c}`} tone="success">{c}</Badge>)}
               {!p.allowed && <span className="text-muted">Aperçu impossible (vous-même ou administrateur des aperçus)</span>}
             </div>
           </div>
