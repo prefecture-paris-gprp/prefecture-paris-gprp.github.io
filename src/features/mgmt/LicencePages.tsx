@@ -20,7 +20,7 @@ export interface LType { id: string; name: string; description: string | null; d
 type LStatus = 'deposee' | 'instruction' | 'complement' | 'accordee' | 'refusee' | 'retiree';
 export interface LRequest { id: string; ref: string; type_id: string; company_id: string | null; association_id?: string | null; requester_profile: string | null; requester_name: string | null; details: string; status: LStatus;
   decision_note: string | null; number: string | null; valid_from: string | null; valid_until: string | null; decided_by_name: string | null; decided_at: string | null; created_at: string; updated_at: string }
-interface LFile { id: string; path: string; name: string; mime: string | null; size: number | null; uploaded_by_name: string | null; created_at: string }
+interface LFile { id: string; message_id?: string | null; path: string; name: string; mime: string | null; size: number | null; uploaded_by_name: string | null; created_at: string }
 interface LMessage { id: string; author_name: string | null; from_admin: boolean; body: string; created_at: string }
 
 export const LIC_STATUS: Record<LStatus, { l: string; t: 'neutral' | 'info' | 'warning' | 'success' | 'danger' }> = {
@@ -226,7 +226,10 @@ export function LicencePage() {
               {d.messages.length === 0 ? <p className="text-sm text-muted">Aucun message.</p> : (
                 <ul className="space-y-2">{d.messages.map((m) => (
                   <li key={m.id} className={`rounded-lg p-2 text-sm ${m.from_admin ? 'bg-primary-soft' : 'bg-surface-2'}`}>
-                    <span className="text-xs text-muted">{m.author_name}{m.from_admin ? ' (Préfecture)' : ''} · {formatDateTime(m.created_at)}</span><p className="whitespace-pre-wrap">{m.body}</p></li>))}</ul>)}
+                    <span className="text-xs text-muted">{m.author_name}{m.from_admin ? ' (Préfecture)' : ''} · {formatDateTime(m.created_at)}</span><p className="whitespace-pre-wrap">{m.body}</p>
+                    {d.files.some((f) => f.message_id === m.id) && <ul className="mt-1.5 flex flex-wrap gap-1.5">{d.files.filter((f) => f.message_id === m.id).map((f) => (
+                      <li key={f.id}><button type="button" className="inline-flex max-w-full items-center gap-1 rounded-md border border-border bg-surface px-2 py-1 text-xs text-primary hover:underline" onClick={() => void open(f)}>
+                        <Paperclip className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{f.name}</span></button></li>))}</ul>}</li>))}</ul>)}
               {!['refusee', 'retiree'].includes(d.r.status) && <div className="mt-3 space-y-2">
                 <TextArea label="Votre message" rows={3} value={msg} onChange={(e) => setMsg(e.target.value)} />
                 <div className="flex flex-wrap items-start justify-between gap-2"><FilePicker files={files} setFiles={setFiles} />
@@ -239,9 +242,9 @@ export function LicencePage() {
             </Card>
           </div>
           <div className="space-y-6">
-            <Card title="Pièces jointes" icon={<Paperclip />}>
-              {d.files.length === 0 ? <p className="text-sm text-muted">Aucune pièce.</p> : (
-                <ul className="space-y-1 text-sm">{d.files.map((f) => (
+            <Card title="Pièces de la demande" icon={<Paperclip />}>
+              {d.files.filter((f) => !f.message_id).length === 0 ? <p className="text-sm text-muted">Aucune pièce jointe à la demande initiale.</p> : (
+                <ul className="space-y-1 text-sm">{d.files.filter((f) => !f.message_id).map((f) => (
                   <li key={f.id}><button type="button" className="text-left text-primary hover:underline" onClick={() => void open(f)}>{f.name}</button>
                     <span className="block text-xs text-muted">{f.uploaded_by_name} · {formatDate(f.created_at)}</span></li>))}</ul>)}
             </Card>
