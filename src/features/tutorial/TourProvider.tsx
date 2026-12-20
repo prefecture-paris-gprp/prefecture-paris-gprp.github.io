@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ListChecks, X } from 'lucide-react';
 import { useAuth } from '@/auth/AuthProvider';
 import { supabase } from '@/lib/supabase';
-import { companyTourSteps, type PeriodInfo, type TourStep } from './steps';
+import { companyTourSteps } from './steps';
+import type { PeriodInfo, TaxOverview, TourApi, TourStep } from './types';
 
 interface TourCtx { start: (companyId?: string) => void; available: boolean; seen: boolean }
 const Ctx = createContext<TourCtx>({ start: () => undefined, available: false, seen: true });
@@ -26,6 +27,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
   const { companies } = useAuth();
   const [companyId, setCompanyId] = useState<string | null>(null);
   const [info, setInfo] = useState<PeriodInfo | null>(null);
+  const [overview, setOverview] = useState<TaxOverview | null>(null);
   const [index, setIndex] = useState(0);
   const [seen, setSeen] = useState(readSeen);
 
@@ -35,12 +37,13 @@ export function TourProvider({ children }: { children: ReactNode }) {
     setIndex(0);
     setCompanyId(target);
     void supabase.rpc('declaration_period_info').then(({ data }) => setInfo((data as PeriodInfo | null) ?? null));
+    void supabase.rpc('company_tax_overview', { p_company: target }).then(({ data }) => setOverview((data as TaxOverview | null) ?? null));
   }, [companies]);
 
   const stop = useCallback(() => { setCompanyId(null); writeSeen(); setSeen(true); }, []);
   const company = companies.find((c) => c.company_id === companyId);
-  const steps = useMemo(() => company ? companyTourSteps({ companyId: company.company_id, companyName: company.name, leader: company.role === 'dirigeant', info }) : [],
-    [company, info]);
+  const steps = useMemo(() => company ? companyTourSteps({ companyId: company.company_id, companyName: company.name, leader: company.role === 'dirigeant', info, overview }) : [],
+    [company, info, overview]);
 
   const value = useMemo(() => ({ start, available: companies.length > 0, seen }), [start, companies.length, seen]);
   return (
@@ -61,6 +64,18 @@ function TourOverlay({ steps, index, setIndex, onClose }: { steps: TourStep[]; i
   const bubble = useRef<HTMLDivElement>(null);
   const [bubbleH, setBubbleH] = useState(220);
   const last = index === steps.length - 1;
+  const chapters = useMemo(() => {
+    const out: TourApi['chapters'] = [];
+    steps.forEach((s, i) => {
+      const name = s.chapter ?? '';
+      const c = out.find((x) => x.name === name);
+      if (c) c.count++; else out.push({ name, index: i, count: 1 });
+    });
+    return out;
+  }, [steps]);
+  const summaryIndex = steps.findIndex((s) => s.title === 'Sommaire');
+  const chapterNo = chapters.findIndex((c) => c.name === step.chapter);
+  const chapter = chapters[chapterNo];
 
   // Aller sur la bonne page / le bon onglet.
   useEffect(() => {
@@ -120,7 +135,7 @@ function TourOverlay({ steps, index, setIndex, onClose }: { steps: TourStep[]; i
   }, [next, prev, onClose]);
 
   const mobile = vw < 640;
-  const width = Math.min(380, vw - 32);
+  const width = Math.min(step.wide ? 460 : 380, vw - 32);
   // Position de la bulle : sous la cible, sinon au-dessus, sinon centrée. Sur téléphone : en bas.
   let pos: { top: number; left: number };
   if (mobile) {
@@ -137,6 +152,7 @@ function TourOverlay({ steps, index, setIndex, onClose }: { steps: TourStep[]; i
   }
   const hole = box ?? { top: vh / 2, left: vw / 2, width: 0, height: 0 };
   const progress = ((index + 1) / steps.length) * 100;
+  const body = typeof step.body === 'function' ? step.body({ goTo: setIndex, chapters, current: index }) : step.body;
 
   return (
     <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-label="Tutoriel de l'espace entreprise">
@@ -158,12 +174,16 @@ function TourOverlay({ steps, index, setIndex, onClose }: { steps: TourStep[]; i
           <div className="mb-2 flex items-start gap-3">
             {step.icon && <span className="tour-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary [&_svg]:h-5 [&_svg]:w-5">{step.icon}</span>}
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-medium uppercase tracking-wider text-muted">Étape {index + 1} sur {steps.length}{step.chapter && ` · ${step.chapter}`}</p>
+              <p className="text-[11px] font-medium uppercase tracking-wider text-muted">
+                {chapter && chapterNo > 0 ? <>Chapitre {chapterNo}/{chapters.length - 1} · {chapter.name}</> : <>Étape {index + 1} sur {steps.length}</>}
+              </p>
               <h2 className="text-base font-semibold leading-snug">{step.title}</h2>
             </div>
+            {summaryIndex >= 0 && index !== summaryIndex && <button type="button" onClick={() => setIndex(summaryIndex)} title="Sommaire" aria-label="Sommaire"
+              className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted hover:bg-surface-2 hover:text-ink"><ListChecks className="h-4 w-4" /><span className="hidden sm:inline">Sommaire</span></button>}
             <button type="button" onClick={onClose} className="rounded-md p-1 text-muted hover:bg-surface-2 hover:text-ink" aria-label="Quitter le tutoriel"><X className="h-4 w-4" /></button>
           </div>
-          <div className="max-h-[38vh] space-y-2 overflow-y-auto text-sm leading-relaxed text-ink/90 sm:max-h-[46vh]">{step.body}</div>
+          <div className="max-h-[38vh] space-y-2 overflow-y-auto text-sm leading-relaxed text-ink/90 sm:max-h-[52vh]">{body}</div>
           <div className="mt-4 flex items-center justify-between gap-2">
             <button type="button" onClick={onClose} className="text-xs text-muted hover:text-ink hover:underline">{last ? '' : 'Passer le tutoriel'}</button>
             <div className="flex gap-2">

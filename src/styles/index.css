@@ -177,12 +177,24 @@ details[open] > :not(summary) { animation: fx-rise .25s ease-out backwards; }
 .tour-bubble { transition: top .5s cubic-bezier(.22, .8, .2, 1), left .5s cubic-bezier(.22, .8, .2, 1); animation: fx-pop .35s cubic-bezier(.2, .7, .2, 1) backwards; }
 .tour-content { animation: tour-slide .4s cubic-bezier(.2, .7, .2, 1) backwards; }
 .tour-icon { animation: fx-badge .5s cubic-bezier(.2, .7, .2, 1) .1s backwards; }
-.tour-cal > * { animation: fx-rise .4s cubic-bezier(.2, .7, .2, 1) backwards; }
-.tour-cal > :nth-child(2) { animation-delay: .12s; }
-.tour-cal > :nth-child(3) { animation-delay: .24s; }
 @keyframes tour-ring { 0% { box-shadow: 0 0 0 2px rgb(255 255 255 / .9), 0 0 0 4px rgb(59 130 246 / .6); } 70%, 100% { box-shadow: 0 0 0 2px rgb(255 255 255 / .9), 0 0 0 16px rgb(59 130 246 / 0); } }
 @keyframes tour-slide { from { opacity: 0; transform: translateX(14px); } }
 @media (prefers-reduced-motion: reduce) {
   .tour-veil, .tour-spot, .tour-bubble { transition: none; }
-  .tour-ring, .tour-bubble, .tour-content, .tour-icon, .tour-cal > * { animation: none; }
+  .tour-ring, .tour-bubble, .tour-content, .tour-icon { animation: none; }
+}
+.tour-stagger > * { animation: fx-rise .4s cubic-bezier(.2, .7, .2, 1) backwards; }
+.tour-stagger > :nth-child(2) { animation-delay: .1s; } .tour-stagger > :nth-child(3) { animation-delay: .2s; }
+.tour-stagger > :nth-child(4) { animation-delay: .3s; } .tour-stagger > :nth-child(5) { animation-delay: .4s; }
+.tour-stagger > :nth-child(6) { animation-delay: .5s; } .tour-stagger > :nth-child(n+7) { animation-delay: .6s; }
+.tour-stagger-deep > div > * { animation: fx-rise .45s cubic-bezier(.2, .7, .2, 1) backwards; }
+.tour-stagger-deep > div > :nth-child(2) { animation-delay: .35s; } .tour-stagger-deep > div > :nth-child(3) { animation-delay: .7s; } .tour-stagger-deep > div > :nth-child(n+4) { animation-delay: 1.05s; }
+.tour-timeline > li { animation: tour-slide .4s cubic-bezier(.2, .7, .2, 1) backwards; }
+.tour-dot { animation: fx-badge .45s cubic-bezier(.2, .7, .2, 1) backwards; }
+.tour-bar { transform-origin: left; animation: tour-grow .7s cubic-bezier(.2, .7, .2, 1) backwards; }
+.tour-caret { display: inline-block; width: 1px; height: 1em; margin-left: 1px; vertical-align: -2px; background: currentColor; animation: tour-blink .8s steps(1) infinite; }
+@keyframes tour-grow { from { transform: scaleX(0); } }
+@keyframes tour-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .tour-stagger > *, .tour-stagger-deep > div > *, .tour-timeline > li, .tour-dot, .tour-bar, .tour-caret { animation: none; }
 }

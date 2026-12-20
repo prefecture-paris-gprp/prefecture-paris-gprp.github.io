@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
 
-export function Card({ title, description, icon, actions, children, className = '', padded = true }: {
+export function Card({ title, description, icon, actions, children, className = '', padded = true, tour }: {
   title?: ReactNode; description?: ReactNode; icon?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; padded?: boolean;
+  /** Repère du tutoriel (attribut data-tour). */
+  tour?: string;
 }) {
   return (
-    <section className={`rounded-xl border border-border bg-surface shadow-card ${className}`}>
+    <section data-tour={tour} className={`rounded-xl border border-border bg-surface shadow-card ${className}`}>
       {(title || actions) && (
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-5 sm:py-4">
           <div className="flex min-w-0 items-start gap-3">
