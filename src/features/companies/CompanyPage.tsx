@@ -16,7 +16,7 @@ import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { formatDate, formatDateTime, formatEuro, formatPeriod, idempotencyKey, formatSiren } from '@/lib/format';
 import type { Assessment, CompanyEmployee, Declaration } from '@/types/db';
-import { ASSESS_STATUS, DECL_STATUS, loadCompany, type CompanyData, type Penalty, type Sanction } from './api';
+import { ASSESS_STATUS, DECL_STATUS, loadCompany, type CompanyData, type Payment, type Penalty, type Sanction } from './api';
 import { DeclarationForm } from '@/features/fiscal/DeclarationForm';
 import { DeclarationSummary } from '@/features/fiscal/DeclarationDetail';
 import type { ReleveApply } from '@/features/fiscal/releve';
@@ -26,6 +26,7 @@ import { ExemptionsCard } from './Exemptions';
 import { CompanyControlsTab } from '@/features/mgmt/FinanceExtraPages';
 import { CompanyCollectTab } from '@/features/convoy/CompanyCollectTab';
 import { AvisModal, LatestAvis } from './AvisView';
+import { CancelPlanDialog, DueModal, DuesCard, PlanModal, PlansCard, activePlanFor, loadPlans, paidOn, type Plan } from './DuesAndPlans';
 import { listOrders } from '@/features/convoy/api';
 
 const TABS = ['synthese', 'imposition', 'declarations', 'finances', 'bulletins', 'salaries', 'dirigeants', 'sanctions', 'controles', 'collecte', 'acces'] as const;
@@ -112,8 +113,8 @@ type TabProps = { data: CompanyData; reload: () => Promise<void> };
 
 function Overview({ data }: { data: CompanyData }) {
   const leader = data.leaders.find((l) => !l.ended_at);
-  const due = data.assessments.filter((a) => a.status === 'a_payer').reduce((s, a) => s + a.amount, 0)
-    + data.penalties.filter((p) => p.status === 'due').reduce((s, p) => s + p.amount, 0);
+  const due = data.assessments.filter((a) => a.status === 'a_payer').reduce((s, a) => s + Math.max(0, a.amount - paidOn(data.payments, { assessment: a.id })), 0)
+    + data.penalties.filter((p) => p.status === 'due').reduce((s, p) => s + Math.max(0, p.amount - paidOn(data.payments, { penalty: p.id })), 0);
   const activeSanctions = data.sanctions.filter((s) => s.status === 'active' || s.status === 'contestee');
   return (
     <div className="grid gap-4 md:grid-cols-3">
@@ -200,12 +201,21 @@ function DeclarationsTab({ data, reload }: TabProps) {
 function AssessmentsTab({ data, reload }: TabProps) {
   const { can } = useAuth();
   const toast = useToast();
+  const companyId = data.company!.id;
+  const plansQ = useQuery(() => loadPlans(companyId), [companyId]);
+  const plans = plansQ.data ?? [];
+  const reloadAll = async () => { await Promise.all([reload(), plansQ.reload()]); };
   const [pay, setPay] = useState<{ assessment?: Assessment; penalty?: Penalty } | null>(null);
-  const [penalty, setPenalty] = useState(false);
+  const [due, setDue] = useState(false);
+  const [plan, setPlan] = useState<{ assessment?: Assessment; penalty?: Penalty } | null>(null);
+  const [cancelPlan, setCancelPlan] = useState<Plan | null>(null);
   const [cancel, setCancel] = useState<Penalty | null>(null);
   const [avis, setAvis] = useState<Assessment | null>(null);
   const canPay = can({ all: ['finance.payments'] });
   const periodOf = (a: Assessment) => data.declarations.find((d) => d.id === a.declaration_id)?.period ?? '';
+  const planTarget = plan && (plan.assessment
+    ? { t: { assessment: plan.assessment.id }, label: `Bulletin ${plan.assessment.ref} — ${formatPeriod(periodOf(plan.assessment))}`, due: plan.assessment.amount }
+    : { t: { penalty: plan.penalty!.id }, label: plan.penalty!.label ?? plan.penalty!.reason, due: plan.penalty!.amount });
   return (
     <div className="space-y-6">
       <LatestAvis assessments={data.assessments} />
@@ -213,25 +223,24 @@ function AssessmentsTab({ data, reload }: TabProps) {
         <DataTable rows={data.assessments} rowKey={(a) => a.id} empty="Aucun bulletin" columns={[
           { key: 'ref', header: 'Référence', value: (a) => a.ref, render: (a) => <span className="font-mono text-xs">{a.ref}{a.version > 1 && ` v${a.version}`}</span> },
           { key: 'period', header: 'Période', value: periodOf, render: (a) => formatPeriod(periodOf(a)) },
-          { key: 'amount', header: 'Montant', value: (a) => a.amount, render: (a) => formatEuro(a.amount), className: 'text-right' },
+          { key: 'amount', header: 'Montant', value: (a) => a.amount, render: (a) => { const pd = paidOn(data.payments, { assessment: a.id }); return <>{formatEuro(a.amount)}
+            {a.status === 'a_payer' && pd > 0 && <span className="block text-xs text-muted">reste {formatEuro(Math.max(0, a.amount - pd))}</span>}</>; }, className: 'text-right' },
           { key: 'issued', header: 'Émis le', value: (a) => a.issued_at, render: (a) => formatDateTime(a.issued_at) },
-          { key: 'due', header: 'Échéance', value: (a) => a.due_at, render: (a) => formatDateTime(a.due_at) },
+          { key: 'due', header: 'Échéance', value: (a) => a.due_at, render: (a) => { const pl = a.status === 'a_payer' ? activePlanFor(plans, { assessment: a.id }) : undefined;
+            return pl ? <span><Badge tone={pl.state === 'en_retard' ? 'danger' : 'info'}>Échéancier</Badge>{pl.next && <span className="block text-xs text-muted">{formatEuro(pl.next.reste)} avant le {formatDateTime(pl.next.due_at)}</span>}</span>
+              : formatDateTime(a.due_at); } },
           { key: 'status', header: 'Statut', value: (a) => a.status, render: (a) => <Badge tone={ASSESS_STATUS[a.status].tone}>{ASSESS_STATUS[a.status].label}</Badge> },
           { key: 'pdf', header: 'Document', render: (a) => <span className="flex flex-wrap gap-1">
             {a.snapshot && <Button size="sm" variant="ghost" onClick={() => setAvis(a)}>Voir l’avis</Button>}<AssessmentPdfLink a={a} /></span> },
-          ...(canPay ? [{ key: 'act', header: '', render: (a: Assessment) => a.status === 'a_payer' && <Button size="sm" onClick={() => setPay({ assessment: a })}>Enregistrer un paiement</Button> }] : []),
+          ...(canPay ? [{ key: 'act', header: '', render: (a: Assessment) => a.status === 'a_payer' && <span className="flex flex-wrap justify-end gap-1">
+            <Button size="sm" onClick={() => setPay({ assessment: a })}>Paiement</Button>
+            {!activePlanFor(plans, { assessment: a.id }) && a.amount - paidOn(data.payments, { assessment: a.id }) > 1 &&
+              <Button size="sm" variant="secondary" onClick={() => setPlan({ assessment: a })}>Échéancier</Button>}</span> }] : []),
         ]} />
       </Card>
-      <Card title="Pénalités" actions={canPay && <Button size="sm" variant="secondary" onClick={() => setPenalty(true)}>Nouvelle pénalité</Button>}>
-        {data.penalties.length === 0 ? <EmptyState title="Aucune pénalité" /> : (
-          <ul className="divide-y divide-border text-sm">{data.penalties.map((p) => (
-            <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <span>{p.reason} — <strong>{formatEuro(p.amount)}</strong> <Badge tone={p.status === 'due' ? 'warning' : p.status === 'payee' ? 'success' : 'neutral'}>{p.status === 'due' ? 'Due' : p.status === 'payee' ? 'Payée' : 'Annulée'}</Badge></span>
-              {canPay && p.status === 'due' && <span className="flex gap-2">
-                <Button size="sm" onClick={() => setPay({ penalty: p })}>Paiement</Button>
-                <Button size="sm" variant="secondary" onClick={() => setCancel(p)}>Annuler</Button></span>}
-            </li>))}</ul>)}
-      </Card>
+      <DuesCard penalties={data.penalties} payments={data.payments} plans={plans} canPay={canPay} onAdd={() => setDue(true)}
+        onPay={(p) => setPay({ penalty: p })} onPlan={(p) => setPlan({ penalty: p })} onCancel={setCancel} />
+      {(plans.length > 0 || canPay) && <PlansCard plans={plans} canManage={canPay} onCancel={setCancelPlan} />}
       <Card title="Paiements enregistrés">
         {data.payments.length === 0 ? <EmptyState title="Aucun paiement" /> : (
           <ul className="divide-y divide-border text-sm">{data.payments.map((p) => (
@@ -239,11 +248,14 @@ function AssessmentsTab({ data, reload }: TabProps) {
               {p.recorded_by_name && <span className="text-muted"> · saisi par {p.recorded_by_name}</span>}</li>))}</ul>)}
       </Card>
       {avis && <AvisModal a={avis} onClose={() => setAvis(null)} />}
-      {pay && <PaymentModal companyId={data.company!.id} target={pay} onClose={() => setPay(null)} onDone={reload} />}
-      {penalty && <PenaltyModal companyId={data.company!.id} declarations={data.declarations} onClose={() => setPenalty(false)} onDone={reload} />}
-      {cancel && <ConfirmDialog open title="Annuler la pénalité" tone="danger" reason="required" confirmLabel="Annuler la pénalité"
-        message={<>{cancel.reason} — {formatEuro(cancel.amount)}</>} onClose={() => setCancel(null)}
-        onConfirm={async (reason) => { unwrap(await supabase.rpc('penalty_cancel', { p_penalty: cancel.id, p_reason: reason })); toast('success', 'Pénalité annulée'); await reload(); }} />}
+      {pay && <PaymentModal companyId={companyId} target={pay} payments={data.payments} plans={plans} onClose={() => setPay(null)} onDone={reloadAll} />}
+      {due && <DueModal companyId={companyId} declarations={data.declarations} onClose={() => setDue(false)} onDone={reloadAll} />}
+      {planTarget && <PlanModal companyId={companyId} target={planTarget.t} label={planTarget.label} due={planTarget.due}
+        paid={paidOn(data.payments, planTarget.t)} onClose={() => setPlan(null)} onDone={reloadAll} />}
+      {cancelPlan && <CancelPlanDialog plan={cancelPlan} onClose={() => setCancelPlan(null)} onDone={reloadAll} />}
+      {cancel && <ConfirmDialog open title="Annuler la somme due" tone="danger" reason="required" confirmLabel="Annuler la somme due"
+        message={<>{cancel.label ?? cancel.reason} — {formatEuro(cancel.amount)}</>} onClose={() => setCancel(null)}
+        onConfirm={async (reason) => { unwrap(await supabase.rpc('penalty_cancel', { p_penalty: cancel.id, p_reason: reason })); toast('success', 'Somme due annulée'); await reloadAll(); }} />}
     </div>
   );
 }
@@ -258,10 +270,14 @@ function AssessmentPdfLink({ a }: { a: Assessment }) {
   }}>Consulter le PDF</Button>;
 }
 
-function PaymentModal({ companyId, target, onClose, onDone }: { companyId: string; target: { assessment?: Assessment; penalty?: Penalty }; onClose: () => void; onDone: () => Promise<void> }) {
+function PaymentModal({ companyId, target, payments, plans, onClose, onDone }: { companyId: string; target: { assessment?: Assessment; penalty?: Penalty };
+  payments: Payment[]; plans: Plan[]; onClose: () => void; onDone: () => Promise<void> }) {
   const toast = useToast();
-  const due = target.assessment?.amount ?? target.penalty?.amount ?? 0;
-  const [amount, setAmount] = useState(String(due));
+  const t = target.assessment ? { assessment: target.assessment.id } : { penalty: target.penalty?.id };
+  const total = target.assessment?.amount ?? target.penalty?.amount ?? 0;
+  const due = Math.max(0, total - paidOn(payments, t));
+  const pl = activePlanFor(plans, t);
+  const [amount, setAmount] = useState(String(pl?.next?.reste ?? due));
   const [method, setMethod] = useState('virement');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -278,41 +294,13 @@ function PaymentModal({ companyId, target, onClose, onDone }: { companyId: strin
           toast('success', 'Paiement enregistré'); await onDone(); onClose();
         } catch (e) { toast('danger', errorMessage(e)); setBusy(false); }
       }}>Enregistrer</Button></>}>
-      <p className="text-sm">Montant dû : <strong>{formatEuro(due)}</strong></p>
+      <p className="text-sm">Reste à payer : <strong>{formatEuro(due)}</strong>{due !== total && <span className="text-muted"> (sur {formatEuro(total)})</span>}</p>
+      {pl?.next && <Alert tone="info">Échéancier en cours : versement n° {pl.next.rank}, {formatEuro(pl.next.reste)} avant le {formatDateTime(pl.next.due_at)}.</Alert>}
       <TextField label="Montant payé (€)" required inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />
       <SelectField label="Moyen" value={method} onChange={(e) => setMethod(e.target.value)}>
         <option value="virement">Virement</option><option value="especes">Espèces</option><option value="autre">Autre</option>
       </SelectField>
       <TextArea label="Note" value={note} onChange={(e) => setNote(e.target.value)} />
-    </Modal>
-  );
-}
-
-function PenaltyModal({ companyId, declarations, onClose, onDone }: { companyId: string; declarations: Declaration[]; onClose: () => void; onDone: () => Promise<void> }) {
-  const toast = useToast();
-  const [v, setV] = useState({ kind: 'retard', amount: '', reason: '', declaration: '' });
-  const [busy, setBusy] = useState(false);
-  const n = Number(v.amount);
-  return (
-    <Modal open title="Nouvelle pénalité" onClose={onClose} footer={<>
-      <Button variant="secondary" onClick={onClose}>Annuler</Button>
-      <Button loading={busy} disabled={!Number.isInteger(n) || n <= 0 || !v.reason.trim()} onClick={async () => {
-        setBusy(true);
-        try {
-          unwrap(await supabase.rpc('penalty_create', { p_company: companyId, p_declaration: v.declaration || null, p_kind: v.kind, p_amount: n, p_reason: v.reason.trim() }));
-          toast('success', 'Pénalité enregistrée'); await onDone(); onClose();
-        } catch (e) { toast('danger', errorMessage(e)); setBusy(false); }
-      }}>Enregistrer</Button></>}>
-      <Alert tone="info">La majoration de retard sur déclaration est appliquée automatiquement selon les règles fiscales. Cette saisie concerne les pénalités décidées manuellement.</Alert>
-      <SelectField label="Nature" value={v.kind} onChange={(e) => setV({ ...v, kind: e.target.value })}>
-        <option value="retard">Retard</option><option value="convocation">Absence à convocation</option><option value="majoration">Majoration de paiement tardif</option>
-        <option value="amende">Amende</option><option value="autre">Autre</option>
-      </SelectField>
-      <SelectField label="Déclaration liée" value={v.declaration} onChange={(e) => setV({ ...v, declaration: e.target.value })}>
-        <option value="">— Aucune —</option>{declarations.map((d) => <option key={d.id} value={d.id}>{d.ref} — {formatPeriod(d.period)}</option>)}
-      </SelectField>
-      <TextField label="Montant (€)" required inputMode="numeric" value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} />
-      <TextArea label="Motif" required value={v.reason} onChange={(e) => setV({ ...v, reason: e.target.value })} />
     </Modal>
   );
 }
