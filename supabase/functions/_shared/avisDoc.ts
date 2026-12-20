@@ -13,8 +13,9 @@ export interface AvisSnapshot {
     period?: string; declarant_name?: string; submitted_at?: string; ca?: number; charges?: number; masse?: number; resultat?: number;
     impot_brut?: number; impot?: number; cotisations_brutes?: number; cotisations?: number; maj_pct?: number | string; majoration?: number; credit?: number;
     total?: number; taux_is?: number | string | null; taux_cot?: number | string | null; rectificative?: boolean; version?: number;
-    detail?: { is?: AvisTranche[]; cot?: AvisTranche[]; cotBase?: string; salaries?: { nom: string; salaire: number; cotisation: number }[] };
-    exoneration?: null | { rang: number; sur: number; tauxIS: number; tauxCot: number; montantIS: number; montantCot: number };
+    detail?: { is?: AvisTranche[]; cot?: AvisTranche[]; cotBase?: string; salaries?: { nom: string; salaire: number; cotisation: number }[];
+      autres?: { id: string; nom: string; assiette?: string; calcul?: string; taux?: number | null; base?: number | null; brut: number; montant: number }[] };
+    exoneration?: null | { rang: number; sur: number; tauxIS: number; tauxCot: number; montantIS: number; montantCot: number; montantAutres?: number };
   };
   dispenseRetard?: { montant: number; motif?: string };
 }
@@ -72,10 +73,16 @@ export function avisSvg(a: AvisDoc): string {
   }
   const tauxCot = Number(d.taux_cot ?? 0);
   row(`Cotisations sur les salaires (${pct(tauxCot)} effectif)`, d.cotisations_brutes ?? 0, { bold: true });
+  // Catégories d'impôts personnalisées (règles fiscales « autres impôts »).
+  for (const o of det.autres ?? []) {
+    const how = o.calcul === 'taux' && o.base != null ? ` (${pct(Number(o.taux ?? 0))} de ${euro(o.base)})` : '';
+    row(`${short(o.nom, 50)}${how}`, o.brut, { bold: true });
+  }
   const ex = d.exoneration;
   if (ex) {
     if (ex.montantIS) row(`Exonération de démarrage sur l’impôt (${ex.rang}/${ex.sur} · ${pct(ex.tauxIS)})`, ex.montantIS, { minus: true, color: C.green });
     if (ex.montantCot) row(`Exonération de démarrage sur les cotisations (${pct(ex.tauxCot)})`, ex.montantCot, { minus: true, color: C.green });
+    if (ex.montantAutres) row('Exonération de démarrage sur les autres impôts', ex.montantAutres, { minus: true, color: C.green });
   }
   if ((d.majoration ?? 0) > 0) row(`Majoration de retard (${pct(Number(d.maj_pct ?? 0))})`, d.majoration!, { color: C.red });
   if (a.snapshot.dispenseRetard?.montant) row('Majoration de retard dispensée', a.snapshot.dispenseRetard.montant, { minus: true, color: C.green });

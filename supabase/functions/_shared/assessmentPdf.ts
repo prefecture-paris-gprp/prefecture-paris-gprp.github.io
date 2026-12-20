@@ -12,8 +12,8 @@ export interface AssessmentForPdf {
       ref: string; period: string; ca: number; charges: number; masse: number; resultat: number; impot_brut: number; impot: number;
       cotisations_brutes: number; cotisations: number; maj_pct: number; majoration: number; credit: number; total: number; late: boolean;
       rectificative: boolean; version: number; declarant_name: string;
-      detail: { is: Tranche[]; cot: Tranche[]; cotBase: string };
-      exoneration: null | { rang: number; sur: number; tauxIS: number; tauxCot: number; montantIS: number; montantCot: number };
+      detail: { is: Tranche[]; cot: Tranche[]; cotBase: string; autres?: { id: string; nom: string; brut: number; montant: number }[] };
+      exoneration: null | { rang: number; sur: number; tauxIS: number; tauxCot: number; montantIS: number; montantCot: number; montantAutres?: number };
     };
   };
 }
@@ -83,9 +83,11 @@ export async function buildAssessmentPdf(a: AssessmentForPdf): Promise<Uint8Arra
 
   ensure(20); text('Liquidation', M, 12, bold); y -= 16; line();
   row('Impôt brut', d.impot_brut); row('Cotisations brutes', d.cotisations_brutes);
+  for (const o of d.detail.autres ?? []) row(o.nom, o.brut);
   if (d.exoneration) {
     ensure(12); text(`Exonération de démarrage - période ${d.exoneration.rang}/${d.exoneration.sur} (${d.exoneration.tauxIS} % / ${d.exoneration.tauxCot} %)`, M, 9); y -= 12;
     row('Exonération sur impôt', -d.exoneration.montantIS); row('Exonération sur cotisations', -d.exoneration.montantCot);
+    if (d.exoneration.montantAutres) row('Exonération sur autres impôts', -d.exoneration.montantAutres);
   }
   if (d.majoration > 0) row(`Pénalité de retard (${d.maj_pct} %)`, d.majoration);
   if (d.credit > 0) row('Crédit imputé', -d.credit);

@@ -11,7 +11,74 @@ export interface TaxParams {
   chargesPlafondPct?: number | null;
   /** Au-delà de ce montant de charges, un justificatif est attendu (null = jamais). */
   justifSeuil?: number | null;
+  /** Catégories d'impôts personnalisées, calculées à chaque déclaration. */
+  autresImpots?: AutreImpot[];
   [k: string]: unknown;
+}
+
+export type Assiette = 'ca' | 'benefice' | 'charges' | 'masse' | 'salarie' | 'aucune';
+export type Calcul = 'taux' | 'bareme' | 'forfait';
+export interface AutreImpot {
+  id: string; nom: string; description?: string; actif: boolean;
+  assiette: Assiette; calcul: Calcul;
+  taux?: number | null; bareme?: Tranche[] | null; montant?: number | null;
+  /** Dû seulement si l'assiette atteint ce montant (par salaire pour « salarie »). */
+  seuil?: number | null;
+  /** L'exonération de démarrage (taux « impôt ») s'applique aussi. */
+  exonerable?: boolean;
+}
+
+export const ASSIETTES: { value: Assiette; label: string; hint: string }[] = [
+  { value: 'ca', label: 'Chiffre d’affaires', hint: 'Sur le CA déclaré de la semaine' },
+  { value: 'benefice', label: 'Bénéfice', hint: 'Sur le résultat (CA − charges − salaires), s’il est positif' },
+  { value: 'charges', label: 'Charges', hint: 'Sur les charges déclarées' },
+  { value: 'masse', label: 'Masse salariale', hint: 'Sur le total des salaires de la semaine' },
+  { value: 'salarie', label: 'Chaque salarié', hint: 'Calculé séparément sur chaque salaire versé' },
+  { value: 'aucune', label: 'Montant fixe', hint: 'Forfait par semaine où l’entreprise a eu une activité' },
+];
+export const CALCULS: { value: Calcul; label: string }[] = [
+  { value: 'taux', label: 'Pourcentage fixe' }, { value: 'bareme', label: 'Barème progressif' }, { value: 'forfait', label: 'Montant forfaitaire' },
+];
+export const assietteLabel = (a: string) => ASSIETTES.find((x) => x.value === a)?.label ?? a;
+
+/** Identifiant lisible et unique tiré du nom (« Taxe sur le CA » → « taxe-sur-le-ca »). */
+export function slugify(nom: string, taken: string[] = []): string {
+  const base = nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32) || 'impot';
+  let id = base; let n = 2;
+  while (taken.includes(id)) id = `${base}-${n++}`;
+  return id;
+}
+
+const fmt = (n: number) => n.toLocaleString('fr-FR');
+/** Explication en une phrase de la façon dont la catégorie est calculée. */
+export function describeAutre(a: AutreImpot): string {
+  const seuil = a.seuil != null && a.seuil > 0 ? ` à partir de ${fmt(a.seuil)} €${a.assiette === 'salarie' ? ' de salaire' : ''}` : '';
+  const sur = a.assiette === 'salarie' ? 'par salarié payé' : `du ${assietteLabel(a.assiette).toLowerCase()}`;
+  let txt: string;
+  if (a.calcul === 'forfait') {
+    txt = a.assiette === 'aucune' ? `${fmt(a.montant ?? 0)} € par semaine d’activité`
+      : a.assiette === 'salarie' ? `${fmt(a.montant ?? 0)} € par salarié payé` : `${fmt(a.montant ?? 0)} € par semaine${seuil ? '' : ' (si l’assiette est positive)'}`;
+  } else if (a.calcul === 'taux') txt = `${a.taux ?? 0} % ${sur}`;
+  else txt = `barème progressif ${sur}`;
+  return txt + seuil + (a.exonerable ? ' · exonération de démarrage appliquée' : '');
+}
+
+export function validateAutres(list: AutreImpot[] | undefined): string[] {
+  const e: string[] = []; const ids = new Set<string>();
+  (list ?? []).forEach((a, i) => {
+    const n = a.nom?.trim() || `Catégorie ${i + 1}`;
+    if (!a.nom || a.nom.trim().length < 2 || a.nom.trim().length > 60) e.push(`${n} : nom de 2 à 60 caractères.`);
+    if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(a.id)) e.push(`${n} : identifiant invalide.`);
+    if (ids.has(a.id)) e.push(`${n} : identifiant en double.`); ids.add(a.id);
+    if ((a.description ?? '').length > 300) e.push(`${n} : description de 300 caractères au plus.`);
+    if (a.assiette === 'aucune' && a.calcul !== 'forfait') e.push(`${n} : sans assiette, seul un montant forfaitaire est possible.`);
+    if (a.calcul === 'taux' && !pct(a.taux)) e.push(`${n} : taux entre 0 et 100.`);
+    if (a.calcul === 'forfait' && !(Number.isInteger(a.montant) && (a.montant as number) >= 0)) e.push(`${n} : montant forfaitaire entier positif.`);
+    if (a.calcul === 'bareme') { const b = validateBareme(a.bareme ?? []); if (b) e.push(`${n} — ${b}`); }
+    if (a.seuil != null && !(Number.isInteger(a.seuil) && a.seuil >= 0)) e.push(`${n} : seuil entier positif.`);
+  });
+  if ((list ?? []).length > 20) e.push('20 catégories d’impôts au plus.');
+  return e;
 }
 export interface RuleVersion { id: string; version: number; params: TaxParams; reason: string; source: string; created_at: string; created_by: string | null }
 
@@ -53,6 +120,7 @@ export function validateParams(p: TaxParams): string[] {
   if (plaf != null && !(Number.isFinite(plaf) && plaf > 0 && plaf <= 1000)) e.push('Plafond des charges : pourcentage du CA entre 1 et 1000.');
   const seuil = p.justifSeuil;
   if (seuil != null && !(Number.isInteger(seuil) && seuil >= 0)) e.push('Seuil des justificatifs : montant entier positif.');
+  e.push(...validateAutres(p.autresImpots));
   return e;
 }
 
@@ -80,6 +148,7 @@ const LABELS: Record<string, string> = {
   exoCot: 'Exonération cotisations', exoPeriodes: 'Durée de l’exonération', exoDegressif: 'Exonération dégressive',
   debutSuivi: 'Début du suivi', rappelEcheance: 'Rappel d’échéance',
   chargesPlafondPct: 'Plafond des charges déductibles', justifSeuil: 'Seuil des justificatifs de charges',
+  autresImpots: 'Autres impôts et taxes',
 };
 export const paramLabel = (k: string) => LABELS[k] ?? k;
 

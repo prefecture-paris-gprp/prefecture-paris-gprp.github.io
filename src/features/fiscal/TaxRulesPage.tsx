@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Calculator, CalendarClock, History, Landmark, Percent, Plus, Scale, Sparkles, Trash2, Users } from 'lucide-react';
+import { Calculator, CalendarClock, ChevronDown, ChevronUp, History, Landmark, Layers, Percent, Plus, Scale, Sparkles, Trash2, Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { useAuth } from '@/auth/AuthProvider';
@@ -16,7 +16,10 @@ import { formatDateTime, formatEuro } from '@/lib/format';
 import type { DeclarationPreview } from '@/types/db';
 import { CalculationBreakdown } from './DeclarationDetail';
 import { FiscalResetButton } from './FiscalReset';
-import { deadlineLabel, diffParams, exemptionSchedule, paramLabel, validateParams, type RuleVersion, type TaxParams, type Tranche } from './rules';
+import {
+  ASSIETTES, CALCULS, assietteLabel, deadlineLabel, describeAutre, diffParams, exemptionSchedule, paramLabel, slugify, validateAutres, validateParams,
+  type AutreImpot, type Assiette, type Calcul, type RuleVersion, type TaxParams, type Tranche,
+} from './rules';
 
 const loadVersions = async () => unwrap(await supabase.from('tax_rule_versions').select('*').order('version', { ascending: false })) as RuleVersion[];
 
@@ -43,6 +46,24 @@ export function BaremeChart({ rows }: { rows: Tranche[] }) {
           </tr>); })}</tbody>
       </table>
     </div>
+  );
+}
+
+/** Liste lisible des autres impôts (vue Préfecture et vue entreprise). */
+export function AutresImpotsList({ items, showInactive = false }: { items: AutreImpot[]; showInactive?: boolean }) {
+  const list = showInactive ? items : items.filter((a) => a.actif !== false);
+  if (list.length === 0) return <p className="text-sm text-muted">Aucun autre impôt ou taxe n’est appliqué.</p>;
+  return (
+    <ul className="space-y-3">
+      {list.map((a) => (
+        <li key={a.id} className={`rounded-lg border border-border p-3 ${a.actif === false ? 'opacity-60' : ''}`}>
+          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">{a.nom}
+            <Badge tone="info">{assietteLabel(a.assiette)}</Badge>{a.actif === false && <Badge>Désactivé</Badge>}</p>
+          {a.description && <p className="mt-1 text-sm text-muted">{a.description}</p>}
+          <p className="mt-1 text-sm">{describeAutre(a)}</p>
+          {a.calcul === 'bareme' && a.bareme && <details className="mt-2 text-sm"><summary className="cursor-pointer text-primary">Voir le barème</summary><div className="mt-2"><BaremeChart rows={a.bareme} /></div></details>}
+        </li>))}
+    </ul>
   );
 }
 
@@ -86,6 +107,9 @@ export function TaxRulesPage() {
                   <tbody>{exemptionSchedule(p).map((r) => (
                     <tr key={r.rang} className="tabular border-t border-border"><td className="py-2">{r.rang}<sup>{r.rang === 1 ? 're' : 'e'}</sup> semaine</td><td className="text-right">−{r.is} %</td><td className="text-right">−{r.cot} %</td></tr>))}</tbody>
                 </table>)}
+            </Card>
+            <Card title="Autres impôts et taxes" description="Catégories supplémentaires calculées à chaque déclaration, en plus de l’impôt et des cotisations." icon={<Layers />} className="lg:col-span-2">
+              <AutresImpotsList items={p.autresImpots ?? []} showInactive />
             </Card>
             <Card title="Historique des versions" icon={<History />} className="lg:col-span-2">
               <ol className="relative space-y-4 border-l border-border pl-5">
@@ -182,6 +206,88 @@ function TrancheEditor({ rows, onChange }: { rows: Tranche[]; onChange: (r: Tran
   );
 }
 
+const NEW_BAREME: Tranche[] = [{ taux: 0, jusqua: 100000, libelle: '' }, { taux: 5, jusqua: null, libelle: '' }];
+
+function AutreImpotEditor({ a, index, count, taken, onChange, onRemove, onMove }: {
+  a: DraftAutre; index: number; count: number; taken: string[]; onChange: (a: AutreImpot) => void; onRemove: () => void; onMove: (d: -1 | 1) => void;
+}) {
+  const set = (patch: Partial<AutreImpot>) => onChange({ ...a, ...patch });
+  const errs = validateAutres([a]);
+  const setAssiette = (assiette: Assiette) => set({ assiette, ...(assiette === 'aucune' ? { calcul: 'forfait' as Calcul, montant: a.montant ?? 0 } : {}) });
+  const setCalcul = (calcul: Calcul) => set({
+    calcul,
+    ...(calcul === 'taux' && a.taux == null ? { taux: 1 } : {}),
+    ...(calcul === 'forfait' && a.montant == null ? { montant: 0 } : {}),
+    ...(calcul === 'bareme' && !a.bareme?.length ? { bareme: structuredClone(NEW_BAREME) } : {}),
+  });
+  return (
+    <div className={`rounded-xl border p-4 ${a.actif ? 'border-border' : 'border-dashed border-border opacity-80'}`}>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <p className="mr-auto text-sm font-semibold">{a.nom.trim() || `Catégorie ${index + 1}`}</p>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={a.actif} onChange={(e) => set({ actif: e.target.checked })} /> Active</label>
+        <button type="button" aria-label="Monter" disabled={index === 0} onClick={() => onMove(-1)} className="rounded-md p-1.5 text-muted hover:bg-surface-2 disabled:opacity-30"><ChevronUp className="h-4 w-4" /></button>
+        <button type="button" aria-label="Descendre" disabled={index === count - 1} onClick={() => onMove(1)} className="rounded-md p-1.5 text-muted hover:bg-surface-2 disabled:opacity-30"><ChevronDown className="h-4 w-4" /></button>
+        <button type="button" aria-label={`Supprimer ${a.nom || 'la catégorie'}`} onClick={onRemove} className="rounded-md p-1.5 text-muted hover:bg-danger/10 hover:text-danger"><Trash2 className="h-4 w-4" /></button>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField label="Nom" value={a.nom} maxLength={60} placeholder="Ex. Taxe sur les ventes d’alcool"
+          onChange={(e) => { const nom = e.target.value; set(a._new ? { nom, id: slugify(nom, taken) } : { nom }); }} />
+        <TextField label="Description (facultatif)" value={a.description ?? ''} maxLength={300} placeholder="Visible par les entreprises"
+          onChange={(e) => set({ description: e.target.value || undefined })} />
+        <SelectField label="Calculée sur" value={a.assiette} onChange={(e) => setAssiette(e.target.value as Assiette)}
+          hint={ASSIETTES.find((x) => x.value === a.assiette)?.hint}>
+          {ASSIETTES.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
+        </SelectField>
+        <SelectField label="Mode de calcul" value={a.calcul} onChange={(e) => setCalcul(e.target.value as Calcul)}>
+          {CALCULS.filter((x) => a.assiette !== 'aucune' || x.value === 'forfait').map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
+        </SelectField>
+        {a.calcul === 'taux' && <NumberInput label="Taux" suffix="%" step={0.1} value={a.taux ?? undefined} onChange={(v) => set({ taux: v })} />}
+        {a.calcul === 'forfait' && <NumberInput label={a.assiette === 'salarie' ? 'Montant par salarié' : 'Montant par semaine'} suffix="€" value={a.montant ?? undefined} onChange={(v) => set({ montant: v })} />}
+        {a.assiette !== 'aucune' && (
+          <OptionalNumber label={a.assiette === 'salarie' ? 'Seulement à partir d’un salaire de' : 'Seulement à partir de'} suffix="€" value={a.seuil}
+            onChange={(v) => set({ seuil: v })} hint="En dessous, rien n’est dû. Vide = toujours dû." />)}
+      </div>
+      {a.calcul === 'bareme' && <div className="mt-4"><p className="field-label">Barème</p><TrancheEditor rows={a.bareme ?? []} onChange={(r) => set({ bareme: r })} /></div>}
+      <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={!!a.exonerable} onChange={(e) => set({ exonerable: e.target.checked })} /> Réduite par l’exonération de démarrage (même taux que l’impôt)</label>
+      <p className="mt-3 rounded-lg bg-surface-2 px-3 py-2 text-sm"><span className="text-muted">En clair : </span>{describeAutre(a)}</p>
+      {errs.length > 0 && <p className="mt-2 text-sm text-danger">{errs[0]}</p>}
+    </div>
+  );
+}
+
+type DraftAutre = AutreImpot & { _new?: boolean };
+
+function AutresImpotsEditor({ items, onChange }: { items: DraftAutre[]; onChange: (l: DraftAutre[]) => void }) {
+  const ids = items.map((x) => x.id);
+  const move = (i: number, d: -1 | 1) => { const n = [...items]; const [x] = n.splice(i, 1); n.splice(i + d, 0, x!); onChange(n); };
+  return (
+    <div className="space-y-4">
+      {items.length === 0 && <p className="text-sm text-muted">Aucune catégorie. Ajoutez par exemple une taxe sur le chiffre d’affaires, une taxe par salarié ou une licence hebdomadaire.</p>}
+      {items.map((a, i) => (
+        <AutreImpotEditor key={i} a={a} index={i} count={items.length} taken={ids.filter((_, j) => j !== i)}
+          onChange={(x) => onChange(items.map((y, j) => (j === i ? x : y)))} onRemove={() => onChange(items.filter((_, j) => j !== i))} onMove={(d) => move(i, d)} />))}
+      <Button size="sm" variant="secondary" disabled={items.length >= 20}
+        onClick={() => onChange([...items, { id: slugify('nouvel-impot', ids), nom: '', actif: true, assiette: 'ca', calcul: 'taux', taux: 1, exonerable: false, _new: true }])}>
+        <Plus /> Ajouter une catégorie d’impôt
+      </Button>
+    </div>
+  );
+}
+
+/** Retire les marqueurs d'édition et les champs inutiles au mode de calcul choisi. */
+function cleanAutres(list: DraftAutre[] | undefined): AutreImpot[] | undefined {
+  if (!list) return list;
+  return list.map(({ _new: _n, ...a }) => {
+    const out: AutreImpot = { id: a.id, nom: a.nom.trim(), actif: a.actif, assiette: a.assiette, calcul: a.calcul, exonerable: !!a.exonerable };
+    if (a.description?.trim()) out.description = a.description.trim();
+    if (a.calcul === 'taux') out.taux = a.taux ?? null;
+    if (a.calcul === 'forfait') out.montant = a.montant ?? null;
+    if (a.calcul === 'bareme') out.bareme = a.bareme ?? [];
+    if (a.assiette !== 'aucune' && a.seuil != null) out.seuil = a.seuil;
+    return out;
+  });
+}
+
 interface SimInput { ca: string; charges: string; salaries: string; rank: string; late: boolean }
 
 function Simulator({ current, draft }: { current: TaxParams; draft: TaxParams }) {
@@ -245,8 +351,14 @@ export function TaxRulesEditorPage() {
 function RulesEditor({ current }: { current: RuleVersion }) {
   const navigate = useNavigate();
   const toast = useToast();
-  const [p, setP] = useState<TaxParams>(() => structuredClone(current.params));
+  const [draft, setP] = useState<TaxParams>(() => structuredClone(current.params));
   const [confirm, setConfirm] = useState(false);
+  const p = useMemo<TaxParams>(() => {
+    if (!draft.autresImpots) return draft;
+    const { autresImpots, ...rest } = draft;
+    // Liste vidée alors qu'elle n'existait pas : aucune modification.
+    return autresImpots.length === 0 && !current.params.autresImpots ? rest as TaxParams : { ...rest, autresImpots: cleanAutres(autresImpots) } as TaxParams;
+  }, [draft, current.params.autresImpots]);
   const errors = useMemo(() => validateParams(p), [p]);
   const changed = useMemo(() => diffParams(current.params, p), [current.params, p]);
   const up = (patch: Partial<TaxParams>) => setP((x) => ({ ...x, ...patch }));
@@ -317,6 +429,9 @@ function RulesEditor({ current }: { current: RuleVersion }) {
               <OptionalNumber label="Justificatif obligatoire dès" suffix="€" value={p.justifSeuil} onChange={(v) => up({ justifSeuil: v })}
                 hint="Sans justificatif au-delà de ce montant, une alerte est levée. Vide = jamais." />
             </div>
+          </Card>
+          <Card title="Autres impôts et taxes" description="Créez vos propres catégories : ce qu’elles taxent, comment elles se calculent et à partir de quel montant. Elles s’ajoutent à chaque déclaration, la majoration de retard s’y applique aussi." icon={<Layers />}>
+            <AutresImpotsEditor items={(draft.autresImpots ?? []) as DraftAutre[]} onChange={(l) => up({ autresImpots: l })} />
           </Card>
           <Card title="Exonération de démarrage" description="Réduction appliquée aux premières semaines d’activité d’une entreprise." icon={<Percent />}>
             <label className="mb-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={p.exoActive} onChange={(e) => up({ exoActive: e.target.checked })} /> Exonération active</label>

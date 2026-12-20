@@ -26,6 +26,13 @@ describe('avis d’imposition', () => {
     const masse = { ...SAMPLE_AVIS, snapshot: { ...SAMPLE_AVIS.snapshot, declaration: { ...d, detail: { ...d.detail, cotBase: 'masse', cot: [{ de: 0, a: null, taux: 5, montant: 6959 }] } } } };
     expect(avisSvg(masse)).toContain('Cotisations · à 5 %');
   });
+  it('autres impôts et leur exonération', () => {
+    const d = SAMPLE_AVIS.snapshot.declaration!;
+    const s = avisSvg({ ...SAMPLE_AVIS, snapshot: { ...SAMPLE_AVIS.snapshot, declaration: { ...d,
+      detail: { ...d.detail, autres: [{ id: 'tca', nom: 'Taxe sur le CA', assiette: 'ca', calcul: 'taux', taux: 2, base: 100000, brut: 2000, montant: 1000 }] },
+      exoneration: { rang: 1, sur: 3, tauxIS: 50, tauxCot: 0, montantIS: 10, montantCot: 0, montantAutres: 1000 } } } });
+    expect(s).toContain('Taxe sur le CA (2 % de 100 000 €)'); expect(s).toContain('Exonération de démarrage sur les autres impôts');
+  });
   it('rendu PNG', async () => {
     await initWasm(readFileSync('node_modules/@resvg/resvg-wasm/index_bg.wasm'));
     const fontBuffers = FONT_FILES.map((f) => new Uint8Array(readFileSync(`public/fonts/${f}`)));
