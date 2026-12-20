@@ -33,6 +33,15 @@ describe('avis d’imposition', () => {
       exoneration: { rang: 1, sur: 3, tauxIS: 50, tauxCot: 0, montantIS: 10, montantCot: 0, montantAutres: 1000 } } } });
     expect(s).toContain('Taxe sur le CA (2 % de 100 000 €)'); expect(s).toContain('Exonération de démarrage sur les autres impôts');
   });
+  it('autres sommes à régler et total', () => {
+    const aRegler = { impot: 22099, autresTotal: 8000, total: 30099,
+      autres: [{ type: 'echeance' as const, label: 'Échéancier du bulletin BI-1, versement 2', amount: 5000 }, { type: 'somme' as const, label: 'Redevance', amount: 3000 }] };
+    const s = avisSvg({ ...SAMPLE_AVIS, snapshot: { ...SAMPLE_AVIS.snapshot, aRegler } });
+    expect(s).toContain('Autres sommes à régler avec ce bulletin'); expect(s).toContain('Montant total à régler');
+    expect(s).toContain('30 099'); expect(s).toContain('versement 2');
+    const paid = avisSvg({ ...SAMPLE_AVIS, status: 'payee', paid_at: '2026-11-25T10:00:00Z', snapshot: { ...SAMPLE_AVIS.snapshot, aRegler } });
+    expect(paid).not.toContain('Montant total à régler'); expect(paid).toContain('suivies séparément');
+  });
   it('rendu PNG', async () => {
     await initWasm(readFileSync('node_modules/@resvg/resvg-wasm/index_bg.wasm'));
     const fontBuffers = FONT_FILES.map((f) => new Uint8Array(readFileSync(`public/fonts/${f}`)));
