@@ -277,3 +277,31 @@ export function DueModal({ companyId, declarations, onClose, onDone }: { company
   );
 }
 
+
+// ── À régler (bulletin + autres sommes) ─────────────────────────────────────
+export interface SettleLine { type: 'echeance' | 'somme' | 'bulletin'; label: string; amount: number; due_at?: string | null }
+export interface ARegler { impot: number; autres: SettleLine[]; autresTotal: number; total: number; avant?: string }
+export const aReglerOf = (snapshot: unknown): ARegler | null => {
+  const a = (snapshot as { aRegler?: ARegler } | null | undefined)?.aRegler;
+  return a && Array.isArray(a.autres) ? a : null;
+};
+export const loadToSettle = async (companyId: string) =>
+  unwrap(await supabase.rpc('company_amounts_to_settle', { p_company: companyId })) as SettleLine[];
+const SETTLE_TYPE: Record<SettleLine['type'], string> = { echeance: 'Échéancier', somme: 'Somme due', bulletin: 'Bulletin impayé' };
+
+/** Ce qui arrive à échéance dans les 7 jours et n'est pas déjà dans une collecte en cours :
+ *  sera ajouté au prochain bulletin (et à la collecte du convoyeur). */
+export function ToSettleCard({ lines }: { lines: SettleLine[] }) {
+  if (!lines.length) return null;
+  const total = lines.reduce((t, l) => t + l.amount, 0);
+  return (
+    <Card title="À régler avec le prochain bulletin" actions={<span className="font-semibold tabular-nums">{formatEuro(total)}</span>}>
+      <p className="mb-2 text-xs text-muted">Sommes arrivant à échéance dans les 7 jours : elles s’ajoutent à l’impôt de la semaine sur le prochain bulletin et à la collecte du convoyeur.</p>
+      <ul className="divide-y divide-border text-sm">{lines.map((l, i) => (
+        <li key={i} className="flex items-start justify-between gap-3 py-2">
+          <span><Badge tone={l.type === 'bulletin' ? 'danger' : l.type === 'echeance' ? 'info' : 'warning'}>{SETTLE_TYPE[l.type]}</Badge> {l.label}
+            {l.due_at && <span className="block text-xs text-muted">avant le {formatDateTime(l.due_at)}</span>}</span>
+          <strong className="tabular-nums">{formatEuro(l.amount)}</strong></li>))}</ul>
+    </Card>
+  );
+}

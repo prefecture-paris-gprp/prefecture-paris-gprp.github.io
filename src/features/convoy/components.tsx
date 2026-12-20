@@ -32,6 +32,9 @@ export function OrderDetail({ o, onClose, footer }: { o: ConvoyOrder; onClose: (
         <dt className="text-muted">Convoyeur</dt><dd>{o.convoy_name}</dd>
         <dt className="text-muted">Motif</dt><dd>{o.label}</dd>
         <dt className="text-muted">Montant</dt><dd className="flex items-center gap-2"><strong>{formatEuro(o.amount)}</strong> <DirectionBadge d={o.direction} /></dd>
+        {(o.allocations?.length ?? 0) > 1 && <><dt className="text-muted">Détail</dt><dd><ul className="text-xs">
+          {o.allocations!.map((l, i) => <li key={i} className="flex justify-between gap-3"><span>{l.label}</span><span className="tabular-nums">{formatEuro(l.amount)}</span></li>)}
+        </ul></dd></>}
         <dt className="text-muted">Statut</dt><dd><OrderStatusBadge o={o} /></dd>
         {o.appointment_at && <><dt className="text-muted">Rendez-vous</dt><dd>{formatDateTime(o.appointment_at)}{o.place && ` — ${o.place}`}{o.appointment_note && <span className="block text-xs text-muted">{o.appointment_note}</span>}</dd></>}
         {o.passage_at && <><dt className="text-muted">Passage</dt><dd>{formatDateTime(o.passage_at)} — {formatEuro(o.passage_amount)}{o.passage_by_name && ` · ${o.passage_by_name}`}</dd></>}

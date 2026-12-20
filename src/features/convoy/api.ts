@@ -10,6 +10,8 @@ export interface ConvoyOrder {
   status: OrderStatus; availability_id: string | null; has_availability: boolean; appointment_at: string | null; place: string | null; appointment_note: string | null; booked_by_name: string | null;
   passage_at: string | null; passage_amount: number | null; observations: string | null; passage_by_name: string | null;
   deposit_id: string | null; cancel_reason: string | null; created_at: string;
+  /** Répartition de la collecte : impôt de la semaine, versements d'échéancier, sommes dues, bulletins impayés. */
+  allocations?: { type: 'impot' | 'echeance' | 'somme' | 'bulletin'; label: string; amount: number }[];
   company_name: string; company_code: string; convoy_name: string; deposit_ref: string | null; deposit_status: DepositStatus | null; deposit_at: string | null;
   events: { action: string; note: string | null; by: string | null; at: string }[];
 }

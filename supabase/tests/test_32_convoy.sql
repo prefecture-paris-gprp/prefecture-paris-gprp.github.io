@@ -36,7 +36,9 @@ select tests.login((select admin from u));
 select public.declaration_review((select d from k), true);
 update k set o1 = (select id from tests.orders() where company_id = (select c from k));
 select tests.ok((select direction = 'recuperer' and convoy_id = (select v from k) and status = 'a_planifier'
-  and amount = (select amount from public.tax_assessments where declaration_id = (select d from k)) from tests.orders() where id = (select o1 from k)), 'ordre de collecte créé au montant du bulletin');
+  and amount = (select sum(amount) from public.tax_assessments where company_id = (select c from k) and status = 'a_payer')
+  and jsonb_array_length(allocations) = 2 and allocations -> 1 ->> 'type' = 'bulletin'
+  from tests.orders() where id = (select o1 from k)), 'ordre de collecte : bulletin + bulletin précédent impayé');
 select tests.logout();
 select tests.ok((select count(*) from public.notifications where user_id = (select convoy from u) and title like 'Collecte à effectuer : Garage Ouest%') = 1, 'convoyeur notifié');
 select tests.ok((select count(*) from public.notifications where user_id = (select boss from u) and title like 'Collecte de fonds : indiquez vos disponibilités%') = 1, 'entreprise invitée à donner ses disponibilités');
@@ -141,7 +143,8 @@ select tests.throws($$select public.convoy_deposit_receive((select dep from k), 
 select public.convoy_deposit_receive((select dep from k), (select net from tests.deposits() where id = (select dep from k)));
 select tests.ok((select status from tests.deposits() where id = (select dep from k)) = 'recu', 'dépôt réceptionné');
 select tests.ok((select status from public.tax_assessments where declaration_id = (select d from k)) = 'payee', 'bulletin payé');
-select tests.ok((select count(*) from public.company_payments where method = 'convoyeur' and company_id = (select c from k)) = 1, 'paiement enregistré (convoyeur)');
+select tests.ok((select count(*) from public.company_payments where method = 'convoyeur' and company_id = (select c from k)) = 2, 'paiement réparti (convoyeur) : un par ligne');
+select tests.ok((select count(*) from public.tax_assessments where company_id = (select c from k) and status = 'a_payer') = 0, 'bulletin précédent soldé aussi');
 select tests.ok((select status from tests.orders() where id = (select o1 from k)) = 'effectue', 'la collecte reste effectuée');
 select tests.throws($$select public.convoy_deposit_receive((select dep from k), 1, 'x')$$, 'pas deux réceptions', 'P0002');
 select tests.logout();

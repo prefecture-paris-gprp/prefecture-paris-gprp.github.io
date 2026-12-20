@@ -26,7 +26,7 @@ import { ExemptionsCard } from './Exemptions';
 import { CompanyControlsTab } from '@/features/mgmt/FinanceExtraPages';
 import { CompanyCollectTab } from '@/features/convoy/CompanyCollectTab';
 import { AvisModal, LatestAvis } from './AvisView';
-import { CancelPlanDialog, DueModal, DuesCard, PlanModal, PlansCard, activePlanFor, loadPlans, paidOn, type Plan } from './DuesAndPlans';
+import { CancelPlanDialog, DueModal, DuesCard, PlanModal, PlansCard, ToSettleCard, aReglerOf, activePlanFor, loadPlans, loadToSettle, paidOn, type Plan } from './DuesAndPlans';
 import { listOrders } from '@/features/convoy/api';
 
 const TABS = ['synthese', 'imposition', 'declarations', 'finances', 'bulletins', 'salaries', 'dirigeants', 'sanctions', 'controles', 'collecte', 'acces'] as const;
@@ -204,7 +204,8 @@ function AssessmentsTab({ data, reload }: TabProps) {
   const companyId = data.company!.id;
   const plansQ = useQuery(() => loadPlans(companyId), [companyId]);
   const plans = plansQ.data ?? [];
-  const reloadAll = async () => { await Promise.all([reload(), plansQ.reload()]); };
+  const settleQ = useQuery(() => loadToSettle(companyId), [companyId]);
+  const reloadAll = async () => { await Promise.all([reload(), plansQ.reload(), settleQ.reload()]); };
   const [pay, setPay] = useState<{ assessment?: Assessment; penalty?: Penalty } | null>(null);
   const [due, setDue] = useState(false);
   const [plan, setPlan] = useState<{ assessment?: Assessment; penalty?: Penalty } | null>(null);
@@ -223,8 +224,10 @@ function AssessmentsTab({ data, reload }: TabProps) {
         <DataTable rows={data.assessments} rowKey={(a) => a.id} empty="Aucun bulletin" columns={[
           { key: 'ref', header: 'Référence', value: (a) => a.ref, render: (a) => <span className="font-mono text-xs">{a.ref}{a.version > 1 && ` v${a.version}`}</span> },
           { key: 'period', header: 'Période', value: periodOf, render: (a) => formatPeriod(periodOf(a)) },
-          { key: 'amount', header: 'Montant', value: (a) => a.amount, render: (a) => { const pd = paidOn(data.payments, { assessment: a.id }); return <>{formatEuro(a.amount)}
-            {a.status === 'a_payer' && pd > 0 && <span className="block text-xs text-muted">reste {formatEuro(Math.max(0, a.amount - pd))}</span>}</>; }, className: 'text-right' },
+          { key: 'amount', header: 'Montant', value: (a) => a.amount, render: (a) => { const pd = paidOn(data.payments, { assessment: a.id }); const ar = aReglerOf(a.snapshot); return <>{formatEuro(a.amount)}
+            {a.status === 'a_payer' && pd > 0 && <span className="block text-xs text-muted">reste {formatEuro(Math.max(0, a.amount - pd))}</span>}
+            {a.status === 'a_payer' && ar && ar.autresTotal > 0 && <span className="block text-xs font-medium text-ink" title={ar.autres.map((l) => `${l.label} : ${formatEuro(l.amount)}`).join('\n')}>
+              total à régler {formatEuro(ar.total)}<span className="block font-normal text-muted">dont {formatEuro(ar.autresTotal)} d’autres sommes</span></span>}</>; }, className: 'text-right' },
           { key: 'issued', header: 'Émis le', value: (a) => a.issued_at, render: (a) => formatDateTime(a.issued_at) },
           { key: 'due', header: 'Échéance', value: (a) => a.due_at, render: (a) => { const pl = a.status === 'a_payer' ? activePlanFor(plans, { assessment: a.id }) : undefined;
             return pl ? <span><Badge tone={pl.state === 'en_retard' ? 'danger' : 'info'}>Échéancier</Badge>{pl.next && <span className="block text-xs text-muted">{formatEuro(pl.next.reste)} avant le {formatDateTime(pl.next.due_at)}</span>}</span>
@@ -238,6 +241,7 @@ function AssessmentsTab({ data, reload }: TabProps) {
               <Button size="sm" variant="secondary" onClick={() => setPlan({ assessment: a })}>Échéancier</Button>}</span> }] : []),
         ]} />
       </Card>
+      <ToSettleCard lines={settleQ.data ?? []} />
       <DuesCard penalties={data.penalties} payments={data.payments} plans={plans} canPay={canPay} onAdd={() => setDue(true)}
         onPay={(p) => setPay({ penalty: p })} onPlan={(p) => setPlan({ penalty: p })} onCancel={setCancel} />
       {(plans.length > 0 || canPay) && <PlansCard plans={plans} canManage={canPay} onCancel={setCancelPlan} />}

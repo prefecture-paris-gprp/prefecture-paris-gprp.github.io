@@ -15,6 +15,8 @@ export interface AssessmentForPdf {
       detail: { is: Tranche[]; cot: Tranche[]; cotBase: string; autres?: { id: string; nom: string; brut: number; montant: number }[] };
       exoneration: null | { rang: number; sur: number; tauxIS: number; tauxCot: number; montantIS: number; montantCot: number; montantAutres?: number };
     };
+    /** Autres sommes à régler avec ce bulletin (figées à l'émission). */
+    aRegler?: { impot: number; autresTotal: number; total: number; autres: { label: string; amount: number }[] };
   };
 }
 
@@ -91,7 +93,13 @@ export async function buildAssessmentPdf(a: AssessmentForPdf): Promise<Uint8Arra
   }
   if (d.majoration > 0) row(`Pénalité de retard (${d.maj_pct} %)`, d.majoration);
   if (d.credit > 0) row('Crédit imputé', -d.credit);
-  y -= 4; line(); row('TOTAL DÛ', a.amount, true);
+  y -= 4; line(); row(a.snapshot.aRegler?.autres.length ? 'IMPÔT DE LA SEMAINE' : 'TOTAL DÛ', a.amount, true);
+  const ar = a.snapshot.aRegler;
+  if (ar?.autres.length) {
+    y -= 10; ensure(20); text('Autres sommes à régler avec ce bulletin', M, 12, bold); y -= 16; line();
+    for (const o of ar.autres) row(o.label, o.amount);
+    y -= 4; line(); row('TOTAL À RÉGLER', ar.total, true);
+  }
 
   pages.forEach((p, i) => p.drawText(pdfSafe(`${a.ref} - page ${i + 1}/${pages.length}`), { x: M, y: 30, size: 8, font, color: rgb(0.5, 0.5, 0.55) }));
   return doc.save();

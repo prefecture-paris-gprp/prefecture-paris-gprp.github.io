@@ -18,6 +18,12 @@ export interface AvisSnapshot {
     exoneration?: null | { rang: number; sur: number; tauxIS: number; tauxCot: number; montantIS: number; montantCot: number; montantAutres?: number };
   };
   dispenseRetard?: { montant: number; motif?: string };
+  /** Figé à l'émission : impôt de la semaine + autres sommes arrivées à échéance (échéancier, sommes dues, bulletins impayés). */
+  aRegler?: AvisARegler;
+}
+export interface AvisARegler {
+  impot: number; autresTotal: number; total: number; avant?: string;
+  autres: { type: 'echeance' | 'somme' | 'bulletin'; label: string; amount: number; due_at?: string | null }[];
 }
 export interface AvisDoc {
   ref: string; version: number; amount: number; status: string; issued_at: string; due_at: string; paid_at: string | null; snapshot: AvisSnapshot;
@@ -88,21 +94,35 @@ export function avisSvg(a: AvisDoc): string {
   if (a.snapshot.dispenseRetard?.montant) row('Majoration de retard dispensée', a.snapshot.dispenseRetard.montant, { minus: true, color: C.green });
   if ((d.credit ?? 0) > 0) row('Crédit imputé', d.credit!, { minus: true, color: C.green });
 
+  // Autres sommes à régler avec ce bulletin (versements d'échéancier, sommes dues, bulletins impayés).
+  const ar = a.snapshot.aRegler;
+  const autres = ar?.autres ?? [];
+  if (autres.length) {
+    row('Impôt de la semaine', a.amount, { bold: true });
+    y += 44;
+    els.push(text(M, y, 'Autres sommes à régler avec ce bulletin', { size: 18, weight: 700 }));
+    y += 12; els.push(rule(M, y, W - M));
+    for (const o of autres) row(o.label, o.amount);
+    row('Total des autres sommes', ar!.autresTotal, { bold: true });
+  }
+  const showTotal = autres.length > 0 && a.status === 'a_payer';
+
   y += 34;
   const boxH = 100;
   const paid = a.status === 'payee';
   els.push(`<rect x="${M}" y="${y}" width="${inner}" height="${boxH}" fill="none" stroke="${C.ink}" stroke-width="2.5"/>`);
-  els.push(text(M + 26, y + boxH / 2 + 7, paid ? 'Montant réglé' : 'Montant à régler', { size: 20, weight: 700 }));
+  els.push(text(M + 26, y + boxH / 2 + 7, paid ? 'Montant réglé' : showTotal ? 'Montant total à régler' : 'Montant à régler', { size: 20, weight: 700 }));
   const st = AVIS_STAMP[a.status] ?? AVIS_STAMP.a_payer!;
   els.push(stamp(W / 2 + 10, y + boxH / 2, st.label, st.color, 40));
-  els.push(text(W - M - 26, y + boxH / 2 + 14, euro(a.amount), { size: 38, weight: 700, mono: true, anchor: 'end' }));
+  els.push(text(W - M - 26, y + boxH / 2 + 14, euro(showTotal ? ar!.total : a.amount), { size: 38, weight: 700, mono: true, anchor: 'end' }));
   y += boxH + 34;
 
   els.push(rule(M, y, W - M, 2));
   const foot = paid
     ? `Réglé le ${longDate(a.paid_at)} auprès de la Préfecture de police, Direction des impôts et cotisations. Merci, aucun montant n’est plus dû au titre de cette période.`
+      + (autres.length ? ' Les autres sommes listées ci-dessus sont suivies séparément dans votre espace entreprise.' : '')
     : a.status === 'a_payer'
-      ? `À régler auprès de la Préfecture de police, Direction des impôts et cotisations, au plus tard le ${dueLabel(a.due_at)} (heure de Paris). Un retard de paiement peut entraîner une pénalité.`
+      ? `À régler auprès de la Préfecture de police, Direction des impôts et cotisations, au plus tard le ${dueLabel(a.due_at)} (heure de Paris)${showTotal ? ', impôt et autres sommes compris' : ''}. Un retard de paiement peut entraîner une pénalité.`
       : 'Cet avis n’est plus en vigueur : consultez le dernier avis dans votre espace entreprise.';
   for (const l of wrapText(foot, 14.5, inner)) { y += 24; els.push(text(M, y, l, { size: 14.5, fill: C.muted })); }
   y += 34;
