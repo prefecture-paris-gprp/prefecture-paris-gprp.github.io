@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
 import { formatDateTime, formatEuro, formatPeriod } from '@/lib/format';
-import type { ChargesCap, Declaration, DeclarationPreview, Tranche } from '@/types/db';
+import type { AutreLigne, AutresDetail, ChargesCap, Declaration, DeclarationPreview, Tranche } from '@/types/db';
 import { DECL_STATUS } from '@/features/companies/api';
 import { ReleveCompareModal } from './ReleveCompare';
 import type { ReleveApply } from './releve';
@@ -17,7 +17,7 @@ function Tranches({ title, rows }: { title: string; rows: Tranche[] }) {
   if (rows.length === 0) return null;
   return (
     <div>
-      <h4 className="mb-1 text-sm font-semibold">{title}</h4>
+      {title && <h4 className="mb-1 text-sm font-semibold">{title}</h4>}
       <table className="w-full text-xs">
         <thead className="text-muted"><tr><th className="text-left">Tranche</th><th className="text-right">Base</th><th className="text-right">Taux</th><th className="text-right">Montant</th></tr></thead>
         <tbody>{rows.map((t, i) => (
@@ -30,7 +30,20 @@ function Tranches({ title, rows }: { title: string; rows: Tranche[] }) {
   );
 }
 
-type Calc = Pick<DeclarationPreview, 'ca' | 'charges' | 'masse' | 'resultat' | 'impotBrut' | 'impot' | 'cotisationsBrutes' | 'cotisations' | 'majPct' | 'majoration' | 'total' | 'exoneration'> & { detail: { is: Tranche[]; cot: Tranche[]; cotBase: string } & ChargesCap };
+type Calc = Pick<DeclarationPreview, 'ca' | 'charges' | 'masse' | 'resultat' | 'impotBrut' | 'impot' | 'cotisationsBrutes' | 'cotisations' | 'majPct' | 'majoration' | 'total' | 'exoneration'> & { detail: { is: Tranche[]; cot: Tranche[]; cotBase: string } & ChargesCap & AutresDetail };
+
+const ASSIETTE_TXT: Record<string, string> = { ca: 'du chiffre d’affaires', benefice: 'du bénéfice', charges: 'des charges', masse: 'de la masse salariale' };
+/** « 2 % du chiffre d’affaires (100 000 €) », « 100 € × 3 salariés »… */
+function autreExplication(a: AutreLigne): string {
+  if (a.calcul === 'forfait') {
+    if (a.assiette === 'salarie') return `${formatEuro(a.montantForfait ?? 0)} × ${a.nbSalaries ?? 0} salarié${(a.nbSalaries ?? 0) > 1 ? 's' : ''}`;
+    if (a.assiette === 'aucune') return a.brut > 0 ? 'forfait hebdomadaire' : 'aucune activité cette semaine';
+    return a.brut > 0 ? 'forfait' : 'seuil non atteint';
+  }
+  const base = a.assiette === 'salarie' ? 'sur chaque salaire' : `${ASSIETTE_TXT[a.assiette] ?? ''} (${formatEuro(a.base ?? 0)})`;
+  if (a.brut === 0 && a.seuil != null && a.seuil > 0) return `seuil de ${formatEuro(a.seuil)} non atteint`;
+  return a.calcul === 'taux' ? `${a.taux ?? 0} % ${base}` : `barème progressif ${base}`;
+}
 
 /** Détail du calcul, identique pour l'aperçu et la déclaration enregistrée. */
 export function CalculationBreakdown({ c }: { c: Calc }) {
@@ -51,17 +64,32 @@ export function CalculationBreakdown({ c }: { c: Calc }) {
       </div>
       <Tranches title="Impôt — barème progressif" rows={c.detail.is} />
       <Tranches title={`Cotisations — barème ${c.detail.cotBase === 'masse' ? 'sur la masse salariale' : 'par salarié'}`} rows={c.detail.cot} />
+      {(c.detail.autres?.length ?? 0) > 0 && (
+        <div>
+          <h4 className="mb-1 text-sm font-semibold">Autres impôts et taxes</h4>
+          <ul className="space-y-1.5">{c.detail.autres!.map((a) => (
+            <li key={a.id}>
+              <div className="flex justify-between gap-3"><span>{a.nom} <span className="text-xs text-muted">— {autreExplication(a)}</span></span><span className="tabular">{formatEuro(a.brut)}</span></div>
+              {a.tranches.length > 0 && <div className="mt-1 pl-3"><Tranches title="" rows={a.tranches} /></div>}
+              {a.assiette === 'salarie' && a.calcul !== 'forfait' && a.salaries.some((s) => s.montant > 0) && (
+                <p className="pl-3 text-xs text-muted">{a.salaries.filter((s) => s.montant > 0).map((s) => `${s.nom} : ${formatEuro(s.montant)}`).join(' · ')}</p>)}
+            </li>))}
+          </ul>
+        </div>)}
       <div className="space-y-1">
         {line('Impôt brut', c.impotBrut)}
         {line('Cotisations brutes', c.cotisationsBrutes)}
+        {(c.detail.autres?.length ?? 0) > 0 && line('Autres impôts bruts', c.detail.autres!.reduce((s, a) => s + a.brut, 0))}
         {c.exoneration && (<>
           <p className="text-xs text-muted">Exonération de démarrage — période {c.exoneration.rang}/{c.exoneration.sur} (jusqu’à {c.exoneration.fin}) :
             {' '}{c.exoneration.tauxIS} % sur l’impôt, {c.exoneration.tauxCot} % sur les cotisations</p>
           {line('Exonération impôt', -c.exoneration.montantIS)}
           {line('Exonération cotisations', -c.exoneration.montantCot)}
+          {(c.exoneration.montantAutres ?? 0) > 0 && line('Exonération autres impôts', -(c.exoneration.montantAutres ?? 0))}
         </>)}
         {line('Impôt dû', c.impot)}
         {line('Cotisations dues', c.cotisations)}
+        {(c.detail.autres?.length ?? 0) > 0 && line('Autres impôts dus', c.detail.autres!.reduce((s, a) => s + a.montant, 0))}
         {c.majoration > 0 && line(`Majoration de retard (${c.majPct} %)`, c.majoration)}
         {line('Total dû', c.total, true)}
       </div>

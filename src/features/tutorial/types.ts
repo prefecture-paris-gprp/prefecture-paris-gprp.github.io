@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
+import type { AutreImpot } from '@/features/fiscal/rules';
 
 export interface PeriodInfo { period: string; start: string; end: string; deadline: string; open: boolean }
 export interface Tranche0 { taux: number; jusqua: number | null; libelle?: string }
-export interface TaxRules { version: number; baremeIS: Tranche0[]; baremeCot: Tranche0[]; baremeCotBase: string; majoration: number; delaiJours: number; delaiPaiementJours: number }
+export interface TaxRules { version: number; baremeIS: Tranche0[]; baremeCot: Tranche0[]; baremeCotBase: string; majoration: number; delaiJours: number; delaiPaiementJours: number; autresImpots?: AutreImpot[] }
 export interface TaxOverview {
   period: string; deadline: string; declared: boolean; amountDue: number; activeEmployees: number; weeklyPayroll: number;
   exemption: null | { rang: number; sur: number; exoIS: number; exoCot: number; degressif: boolean; fin: string };

@@ -1,9 +1,10 @@
 import {
   AlarmClock, Banknote, Bell, BookOpenCheck, Building2, Calculator, CalendarClock, CircleSlash, ClipboardCheck, FileCheck2, FilePen, FilePlus2, FileSearch, Gavel,
   GraduationCap, HandCoins, KeyRound, Landmark, LayoutDashboard, ListChecks, Mail, Megaphone, MoonStar, PartyPopper, Percent, Receipt, Scale, Search, Sparkles,
-  Truck, UserCog, UserMinus, UserPlus, UserRound, Users, Wallet,
+  Layers, Truck, UserCog, UserMinus, UserPlus, UserRound, Users, Wallet,
 } from 'lucide-react';
 import { formatEuro } from '@/lib/format';
+import { describeAutre } from '@/features/fiscal/rules';
 import { B, Bareme, Calendar, Flow, FormDemo, LiveExample, Muted, ProfitBars, RulesFacts, Stagger, Timeline, lastMinute } from './widgets';
 import type { TourData, TourStep } from './types';
 
@@ -45,6 +46,7 @@ export function companyTourSteps({ companyId, companyName, leader, info, overvie
   const maj = rules ? `${rules.majoration} %` : 'un pourcentage fixé par les règles fiscales';
   const deadline = info ? lastMinute(info.deadline) : null;
   const cotIndividuel = (rules?.baremeCotBase ?? 'individuel') !== 'masse';
+  const autres = rules?.autresImpots ?? [];
 
   const steps: TourStep[] = [
     // ── Bienvenue ────────────────────────────────────────────────────────────
@@ -89,6 +91,12 @@ export function companyTourSteps({ companyId, companyName, leader, info, overvie
       <p>En plus de l’impôt, des <B>cotisations</B> sont dues sur les salaires, {cotIndividuel ? <>calculées <B>salarié par salarié</B> (sur le salaire de chacun)</> : <>calculées sur la <B>masse salariale</B> totale</>} :</p>
       {rules ? <Bareme rows={rules.baremeCot} unit="salaire" /> : null}
       <Muted>Les salaires réduisent votre bénéfice imposable, mais génèrent des cotisations : déclarez-les exactement.</Muted></> },
+    ...(autres.length > 0 ? [{ chapter: C.tax, icon: <Layers />, route: page('imposition'), target: 'other-taxes', fallback: 'how-taxed', title: 'Les autres impôts et taxes', body: <>
+      <p>La Préfecture applique aussi {autres.length > 1 ? <><B>{autres.length} autres taxes</B></> : <>une <B>autre taxe</B></>}, calculée{autres.length > 1 ? 's' : ''} automatiquement à chaque déclaration :</p>
+      <Stagger className="space-y-1.5">{autres.map((a) => (
+        <div key={a.id} className="rounded-lg bg-surface-2 p-2"><p className="font-semibold">{a.nom}</p><p className="text-xs text-muted">{describeAutre(a)}</p></div>))}
+      </Stagger>
+      <Muted>Elles apparaissent dans le détail du calcul et sur l’avis d’imposition. La majoration de retard s’y applique aussi.</Muted></> } satisfies TourStep] : []),
     { chapter: C.tax, icon: <Sparkles />, route: page('imposition'), target: 'tab-imposition', title: 'L’exonération de démarrage', body: <>
       <p>Une entreprise qui démarre peut bénéficier d’une <B>exonération</B> sur ses premières semaines : une réduction en pourcentage de l’impôt et des cotisations, parfois <B>dégressive</B> (elle diminue chaque semaine).</p>
       {overview?.exemption

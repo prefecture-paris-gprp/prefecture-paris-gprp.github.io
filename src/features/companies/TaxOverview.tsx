@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CalendarClock, Calculator, Landmark, Percent, Users } from 'lucide-react';
+import { CalendarClock, Calculator, Landmark, Layers, Percent, Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { Card, StatCard } from '@/components/ui/Card';
@@ -9,14 +9,15 @@ import { TextField } from '@/components/ui/Field';
 import { formatDateTime, formatEuro, formatPeriod } from '@/lib/format';
 import { errorMessage } from '@/lib/errors';
 import type { CompanyEmployee, DeclarationPreview } from '@/types/db';
-import { BaremeChart } from '@/features/fiscal/TaxRulesPage';
+import { AutresImpotsList, BaremeChart } from '@/features/fiscal/TaxRulesPage';
 import { CalculationBreakdown } from '@/features/fiscal/DeclarationDetail';
-import { deadlineLabel, type Tranche } from '@/features/fiscal/rules';
+import { deadlineLabel, type AutreImpot, type Tranche } from '@/features/fiscal/rules';
 
 interface Overview {
   period: string; deadline: string; declared: boolean; waived?: boolean; amountDue: number; activeEmployees: number; weeklyPayroll: number;
   exemption: null | { rang: number; sur: number; exoIS: number; exoCot: number; degressif: boolean; fin: string };
-  rules: { version: number; baremeIS: Tranche[]; baremeCot: Tranche[]; baremeCotBase: string; majoration: number; delaiJours: number; delaiPaiementJours: number };
+  rules: { version: number; baremeIS: Tranche[]; baremeCot: Tranche[]; baremeCotBase: string; majoration: number; delaiJours: number; delaiPaiementJours: number;
+    autresImpots?: AutreImpot[] };
 }
 
 /** Ce que l'entreprise doit savoir sur son imposition, calculé par le serveur
@@ -25,6 +26,7 @@ export function TaxOverview({ companyId, employees }: { companyId: string; emplo
   const q = useQuery(async () => unwrap(await supabase.rpc('company_tax_overview', { p_company: companyId })) as Overview, [companyId]);
   return <AsyncView state={q}>{(o) => {
     if (!o?.rules) return <Alert tone="warning">Situation fiscale indisponible : aucune règle fiscale en vigueur ou migration manquante.</Alert>;
+    const autres = o.rules.autresImpots ?? [];
     const f = o.exemption ? (o.exemption.degressif ? (o.exemption.sur - o.exemption.rang + 1) / o.exemption.sur : 1) : 0;
     return (
       <div className="space-y-6">
@@ -45,6 +47,7 @@ export function TaxOverview({ companyId, employees }: { companyId: string; emplo
             <li><strong>Bénéfice net</strong> = chiffre d’affaires − charges − salaires versés. C’est lui qui est imposé, pas le chiffre d’affaires.</li>
             <li><strong>Impôt</strong> : barème progressif ci-dessous appliqué au bénéfice net (chaque taux ne porte que sur la part comprise dans sa tranche).</li>
             <li><strong>Cotisations</strong> : barème appliqué {o.rules.baremeCotBase === 'masse' ? 'à la masse salariale' : 'au salaire de chaque salarié'}.</li>
+            {autres.length > 0 && <li><strong>Autres impôts et taxes</strong> : {autres.map((a) => a.nom).join(', ')} (détail ci-dessous).</li>}
             <li>Exonération éventuelle (démarrage ou décision de la Préfecture), puis majoration de {o.rules.majoration} % en cas de dépôt tardif.</li>
           </ol>
         </Card>
@@ -52,6 +55,8 @@ export function TaxOverview({ companyId, employees }: { companyId: string; emplo
           <Card title="Barème de l’impôt"><BaremeChart rows={o.rules.baremeIS} /></Card>
           <Card title="Barème des cotisations"><BaremeChart rows={o.rules.baremeCot} /></Card>
         </div>
+        {autres.length > 0 && <Card tour="other-taxes" title="Autres impôts et taxes" description="Calculés automatiquement à chaque déclaration, en plus de l’impôt et des cotisations." icon={<Layers />}>
+          <AutresImpotsList items={autres} /></Card>}
         <Simulator companyId={companyId} period={o.period} employees={employees} />
       </div>
     );

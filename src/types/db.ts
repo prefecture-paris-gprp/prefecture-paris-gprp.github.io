@@ -75,7 +75,7 @@ export interface Declaration {
   detail: { is: Tranche[]; cot: Tranche[]; cotBase: string } & ChargesCap;
   salaries: { nom: string; salaire: number }[];
   justificatifs?: { path: string; name: string; size: number | null }[];
-  exoneration: null | { rang: number; sur: number; tauxIS: number; tauxCot: number; montantIS: number; montantCot: number; fin: string };
+  exoneration: null | { rang: number; sur: number; tauxIS: number; tauxCot: number; montantIS: number; montantCot: number; montantAutres?: number; fin: string };
   declarant_name: string; note: string | null; submitted_at: string; deadline: string; review_note: string | null;
   late_waived_amount?: number | null; late_waived_at?: string | null; late_waived_by_name?: string | null; late_waived_reason?: string | null;
 }
@@ -90,8 +90,17 @@ export interface DeclarationPreview {
   ca: number; charges: number; masse: number; resultat: number; impotBrut: number; impot: number; cotisationsBrutes: number;
   cotisations: number; majPct: number; majoration: number; total: number; late: boolean; deadline: string; period: string;
   ruleVersion: number; exoneration: Declaration['exoneration']; justifSeuil?: number | null;
-  detail: { is: Tranche[]; cot: Tranche[]; cotBase: string; salaries: { nom: string; salaire: number; cotisation: number; taux: number }[] } & ChargesCap;
+  autres?: number; autresBruts?: number;
+  detail: { is: Tranche[]; cot: Tranche[]; cotBase: string; salaries: { nom: string; salaire: number; cotisation: number; taux: number }[] } & ChargesCap & AutresDetail;
 }
+
+/** Ligne d'un impôt personnalisé dans le détail du calcul (absent sur les anciennes déclarations). */
+export interface AutreLigne {
+  id: string; nom: string; assiette: string; calcul: 'taux' | 'bareme' | 'forfait'; taux?: number | null; montantForfait?: number | null;
+  seuil?: number | null; base: number | null; brut: number; exoneration: number; montant: number; tranches: Tranche[];
+  salaries: { nom: string; salaire: number; montant: number }[]; nbSalaries: number | null;
+}
+export interface AutresDetail { autres?: AutreLigne[] }
 
 /** Plafond des charges déductibles (absent sur les anciennes déclarations). */
 export interface ChargesCap {
