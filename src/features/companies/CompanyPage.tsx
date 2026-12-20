@@ -87,7 +87,7 @@ export function CompanyPage() {
           }} />}
         <div role="tablist" aria-label="Rubriques" className="mb-4 flex flex-wrap gap-1 border-b border-border">
           {visibleTabs.map((t) => (
-            <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
+            <button key={t} role="tab" data-tour={`tab-${t}`} aria-selected={tab === t} onClick={() => setTab(t)}
               className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab === t ? 'border-primary font-semibold text-primary' : 'border-transparent text-muted hover:text-ink'}`}>
               {TAB_LABEL[t]}
             </button>))}
@@ -153,7 +153,7 @@ function DeclarationsTab({ data, reload }: TabProps) {
       <div className="flex flex-col items-end gap-1">
         <div className="flex flex-wrap justify-end gap-2">
           {canWaive && <Button variant="secondary" onClick={() => setWaive(true)}>Dispenser une semaine</Button>}
-          <Button disabled={blocked || info.loading} onClick={() => setForm({})}>Nouvelle déclaration</Button>
+          <Button data-tour="declare-button" disabled={blocked || info.loading} onClick={() => setForm({})}>Nouvelle déclaration</Button>
         </div>
         {openDeclared && nextMonday && <span className="text-xs text-muted">
           {formatPeriod(info.data!.period)} {waived.includes(info.data!.period) ? 'dispensée' : 'déjà déclarée'} · semaine en cours déclarable à partir du lundi {frDate(nextMonday.toISOString().slice(0, 10))}</span>}
@@ -327,7 +327,7 @@ function EmployeesTab({ data, reload }: TabProps) {
   const former = data.employees.filter((e) => e.left_at);
   return (
     <div className="space-y-6">
-      <Card title={`Effectif actuel (${active.length})`} actions={editable && <Button size="sm" onClick={() => setEdit({})}>Ajouter un salarié</Button>}>
+      <Card title={`Effectif actuel (${active.length})`} actions={editable && <Button size="sm" data-tour="add-employee" onClick={() => setEdit({})}>Ajouter un salarié</Button>}>
         <DataTable rows={active} rowKey={(e) => e.id} empty="Aucun salarié actif" columns={[
           { key: 'n', header: 'Nom', value: (e) => e.full_name, render: (e) => e.full_name },
           { key: 'p', header: 'Poste', value: (e) => e.position, render: (e) => e.position ?? '—' },
@@ -503,7 +503,7 @@ function AccessTab({ data, reload, staff }: TabProps & { staff: boolean }) {
   return (
     <Card title="Accès à l’espace entreprise" description="Les déclarants peuvent faire les déclarations, saisir les charges et gérer les salariés de l’entreprise."
       actions={<span className="flex flex-wrap gap-2">
-        <Button size="sm" onClick={() => setDeclarant(true)}>Ajouter un déclarant</Button>
+        <Button size="sm" data-tour="add-declarant" onClick={() => setDeclarant(true)}>Ajouter un déclarant</Button>
         {staff && <Button size="sm" variant="secondary" onClick={() => setGrant(true)}>Accès exceptionnel</Button>}</span>}>
       <DataTable rows={data.access} rowKey={(a) => a.id} empty="Aucun accès" columns={[
         { key: 'n', header: 'Personne', value: (a) => `${a.rp_name ?? ''} ${a.discord_id}`, render: (a) => <>{a.rp_name ?? data.leaders.find((l) => l.discord_id === a.discord_id)?.rp_name ?? '—'}<span className="block font-mono text-xs text-muted">{a.discord_id}</span></> },

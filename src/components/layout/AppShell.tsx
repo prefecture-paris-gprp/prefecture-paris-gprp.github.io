@@ -8,6 +8,8 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { BookOpen, Images, Bell, Siren, Building2, HandHeart, Landmark, ChevronDown, LogOut, Menu, Moon, Sun, Truck, UserRound, X } from 'lucide-react';
 import { useAuth } from '@/auth/AuthProvider';
 import { NAVIGATION } from './navigation';
+import { TourButton } from '@/features/tutorial/TourButton';
+import { TourProvider } from '@/features/tutorial/TourProvider';
 import { GlobalSearch, type SearchPage } from '@/components/search/GlobalSearch';
 import { useNotifications } from '@/features/notifications/useNotifications';
 import { Avatar } from '@/components/ui/Avatar';
@@ -89,6 +91,10 @@ function ProfileChip() {
 }
 
 export function AppShell() {
+  return <TourProvider><Shell /></TourProvider>;
+}
+
+function Shell() {
   const { profile, can, companies, associations, budgetAccounts, convoys, isStaff } = useAuth();
   const { unread } = useNotifications(50);
   const [open, setOpen] = useState(false);
@@ -134,7 +140,7 @@ export function AppShell() {
             <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">{g.label}</p>
             <div className="space-y-0.5">
               {g.items.map((i) => (
-                <NavLink key={i.to} to={i.to} end={i.to === '/'} className={linkCls}>
+                <NavLink key={i.to} to={i.to} end={i.to === '/'} className={linkCls} data-tour={`nav-${i.to}`}>
                   <i.icon className="h-[18px] w-[18px] shrink-0 opacity-90" aria-hidden />
                   <span className="truncate">{i.label}</span>
                   {i.to === '/crise' && activeCrises > 0 && <span className="ml-auto flex items-center gap-1 rounded-full bg-red-600 px-1.5 text-[11px] font-bold text-white"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white motion-reduce:animate-none" />{activeCrises} actif{activeCrises > 1 ? 's' : ''}</span>}
@@ -148,7 +154,7 @@ export function AppShell() {
             <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">Mes entreprises</p>
             <div className="space-y-0.5">
               {companies.map((c) => (
-                <NavLink key={c.company_id} to={`/entreprise/${c.company_id}`} className={linkCls}>
+                <NavLink key={c.company_id} to={`/entreprise/${c.company_id}`} className={linkCls} data-tour="nav-company">
                   <Building2 className="h-[18px] w-[18px] shrink-0" aria-hidden /><span className="truncate">{c.name}</span>
                 </NavLink>))}
               {companies.filter((c) => c.convoyeur).map((c) => (
@@ -217,17 +223,18 @@ export function AppShell() {
         </div>
       )}
       <header className="sticky top-0 z-10 flex h-16 items-center gap-2 border-b border-border bg-surface/85 px-4 backdrop-blur sm:px-6">
-        <button type="button" className="rounded-lg p-2 text-muted hover:bg-surface-2 lg:hidden" aria-label="Ouvrir le menu" aria-expanded={open} onClick={() => setOpen(true)}>
+        <button type="button" data-tour="menu-button" className="rounded-lg p-2 text-muted hover:bg-surface-2 lg:hidden" aria-label="Ouvrir le menu" aria-expanded={open} onClick={() => setOpen(true)}>
           <Menu className="h-5 w-5" />
         </button>
         <span className="lg:hidden"><Brand compact /></span>
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
-          <GlobalSearch pages={searchPages} placeholder="Rechercher partout…" />
+          <TourButton />
+          <span data-tour="search" className="inline-flex"><GlobalSearch pages={searchPages} placeholder="Rechercher partout…" /></span>
           <button type="button" onClick={() => setDark((d) => !d)} className="rounded-lg p-2 text-muted hover:bg-surface-2 hover:text-ink"
             aria-label={dark ? 'Passer au thème clair' : 'Passer au thème sombre'} title={dark ? 'Thème clair' : 'Thème sombre'}>
             {dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
           </button>
-          <Link to="/notifications" className="relative rounded-lg p-2 text-muted hover:bg-surface-2 hover:text-ink" aria-label={`Notifications (${unread} non lues)`}>
+          <Link to="/notifications" data-tour="notifications" className="relative rounded-lg p-2 text-muted hover:bg-surface-2 hover:text-ink" aria-label={`Notifications (${unread} non lues)`}>
             <Bell className="h-5 w-5" />
             {unread > 0 && <span key={unread} className="fx-badge fx-ping absolute right-1 top-1 isolate flex h-4 min-w-4 items-center justify-center rounded-full bg-tricolor px-1 text-[10px] font-bold text-white">{unread > 99 ? '99+' : unread}</span>}
           </Link>
