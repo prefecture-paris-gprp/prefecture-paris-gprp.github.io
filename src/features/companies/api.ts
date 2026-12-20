@@ -2,7 +2,7 @@ import { supabase } from '@/lib/supabase';
 import { unwrap } from '@/lib/useQuery';
 import type { Assessment, Company, CompanyAccess, CompanyEmployee, CompanyLeader, Declaration } from '@/types/db';
 
-export interface Penalty { id: string; kind: string; amount: number; reason: string; status: 'due' | 'payee' | 'annulee'; created_at: string; declaration_id: string | null }
+export interface Penalty { id: string; kind: string; label: string | null; amount: number; reason: string; status: 'due' | 'payee' | 'annulee'; created_at: string; due_at: string | null; declaration_id: string | null }
 export interface Payment { id: string; amount: number; paid_at: string; method: string | null; note: string | null; assessment_id: string | null; penalty_id: string | null; recorded_by_name: string | null }
 export interface Sanction { id: string; ref: string; kind: string; reason: string; decided_on: string; authority: string | null; amount: number | null; status: string; created_at: string }
 export interface SanctionEvent { id: number; sanction_id: string; action: string; from_status: string | null; to_status: string | null; note: string | null; at: string }
