@@ -17,7 +17,7 @@ import type { DeclarationPreview } from '@/types/db';
 import { CalculationBreakdown } from './DeclarationDetail';
 import { FiscalResetButton } from './FiscalReset';
 import {
-  ASSIETTES, CALCULS, assietteLabel, deadlineLabel, describeAutre, diffParams, exemptionSchedule, paramLabel, slugify, validateAutres, validateParams,
+  ASSIETTES, CALCULS, CALCUL_HINT, assietteLabel, deadlineLabel, describeAutre, diffParams, exemptionSchedule, paramLabel, slugify, validateAutres, validateParams,
   type AutreImpot, type Assiette, type Calcul, type RuleVersion, type TaxParams, type Tranche,
 } from './rules';
 
@@ -49,6 +49,21 @@ export function BaremeChart({ rows }: { rows: Tranche[] }) {
   );
 }
 
+/** Tableau des paliers : la tranche atteinte s'applique à tout le montant. */
+function PaliersTable({ rows, montant }: { rows: Tranche[]; montant: boolean }) {
+  let prev = 0;
+  return (
+    <table className="mt-2 w-full text-sm">
+      <thead className="text-xs text-muted"><tr><th className="py-1 text-left font-medium">Si le montant est</th><th className="text-right font-medium">{montant ? 'À payer' : 'Taux sur tout le montant'}</th></tr></thead>
+      <tbody>{rows.map((t, i) => { const from = prev; prev = t.jusqua ?? prev; return (
+        <tr key={i} className="border-t border-border">
+          <td className="py-1.5">{t.jusqua == null ? <>au-delà de <span className="tabular">{formatEuro(from)}</span></> : <>de <span className="tabular">{formatEuro(from)}</span> à <span className="tabular">{formatEuro(t.jusqua)}</span></>} {t.libelle && <Badge tone="warning">{t.libelle}</Badge>}</td>
+          <td className="tabular text-right font-medium">{montant ? formatEuro(t.montant ?? 0) : `${t.taux} %`}</td>
+        </tr>); })}</tbody>
+    </table>
+  );
+}
+
 /** Liste lisible des autres impôts (vue Préfecture et vue entreprise). */
 export function AutresImpotsList({ items, showInactive = false }: { items: AutreImpot[]; showInactive?: boolean }) {
   const list = showInactive ? items : items.filter((a) => a.actif !== false);
@@ -61,7 +76,8 @@ export function AutresImpotsList({ items, showInactive = false }: { items: Autre
             <Badge tone="info">{assietteLabel(a.assiette)}</Badge>{a.actif === false && <Badge>Désactivé</Badge>}</p>
           {a.description && <p className="mt-1 text-sm text-muted">{a.description}</p>}
           <p className="mt-1 text-sm">{describeAutre(a)}</p>
-          {a.calcul === 'bareme' && a.bareme && <details className="mt-2 text-sm"><summary className="cursor-pointer text-primary">Voir le barème</summary><div className="mt-2"><BaremeChart rows={a.bareme} /></div></details>}
+          {a.calcul === 'bareme' && a.bareme && <details className="mt-2 text-sm"><summary className="cursor-pointer text-primary">Voir les tranches</summary><div className="mt-2"><BaremeChart rows={a.bareme} /></div></details>}
+          {a.calcul === 'paliers' && a.bareme && <PaliersTable rows={a.bareme} montant={a.paliersType === 'montant'} />}
         </li>))}
     </ul>
   );
@@ -169,24 +185,29 @@ function NumberInput({ label, value, onChange, suffix, step = 1, hint }: {
   );
 }
 
-function TrancheEditor({ rows, onChange }: { rows: Tranche[]; onChange: (r: Tranche[]) => void }) {
+function TrancheEditor({ rows, onChange, kind = 'taux' }: { rows: Tranche[]; onChange: (r: Tranche[]) => void; kind?: 'taux' | 'montant' }) {
   const set = (i: number, patch: Partial<Tranche>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const cols = kind === 'montant' ? 'sm:grid-cols-[0.9fr_1.2fr_1.2fr_1.2fr_auto]' : 'sm:grid-cols-[1fr_1.2fr_0.8fr_1.4fr_auto]';
   let prev = 0;
   return (
     <div className="space-y-2">
-      <div className="hidden grid-cols-[1fr_1.2fr_0.8fr_1.4fr_auto] gap-2 px-1 text-xs font-medium text-muted sm:grid">
-        <span>De</span><span>Jusqu’à</span><span>Taux</span><span>Libellé (facultatif)</span><span className="w-8" />
+      <div className={`hidden gap-2 px-1 text-xs font-medium text-muted sm:grid ${cols}`}>
+        <span>De</span><span>Jusqu’à</span><span>{kind === 'montant' ? 'Montant' : 'Taux'}</span><span>Libellé (facultatif)</span><span className="w-8" />
       </div>
       {rows.map((r, i) => {
         const from = prev; prev = r.jusqua ?? prev; const last = i === rows.length - 1;
         return (
-          <div key={i} className="grid grid-cols-2 gap-2 rounded-lg border border-border bg-surface-2/50 p-2 sm:grid-cols-[1fr_1.2fr_0.8fr_1.4fr_auto] sm:items-center sm:border-0 sm:bg-transparent sm:p-0">
+          <div key={i} className={`grid grid-cols-2 gap-2 rounded-lg border border-border bg-surface-2/50 p-2 ${cols} sm:items-center sm:border-0 sm:bg-transparent sm:p-0`}>
             <span className="tabular self-center px-1 text-sm text-muted">{formatEuro(from)}</span>
             {last ? <span className="self-center px-1 text-sm text-muted">au-delà (illimitée)</span> : (
               <div className="relative"><input type="number" min={1} aria-label={`Seuil de la tranche ${i + 1}`} className="field-input tabular pr-7" value={r.jusqua ?? ''}
                 onChange={(e) => set(i, { jusqua: e.target.value === '' ? Number.NaN : Number(e.target.value) })} /><span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted">€</span></div>)}
+            {kind === 'montant' ? (
+              <div className="relative"><input type="number" min={0} step={1} aria-label={`Montant de la tranche ${i + 1}`} className="field-input tabular pr-7" value={r.montant == null || Number.isNaN(r.montant) ? '' : r.montant}
+                onChange={(e) => set(i, { montant: e.target.value === '' ? Number.NaN : Number(e.target.value), taux: 0 })} /><span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted">€</span></div>
+            ) : (
             <div className="relative"><input type="number" min={0} max={100} step={0.1} aria-label={`Taux de la tranche ${i + 1}`} className="field-input tabular pr-7" value={Number.isNaN(r.taux) ? '' : r.taux}
-              onChange={(e) => set(i, { taux: e.target.value === '' ? Number.NaN : Number(e.target.value) })} /><span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted">%</span></div>
+              onChange={(e) => set(i, { taux: e.target.value === '' ? Number.NaN : Number(e.target.value) })} /><span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted">%</span></div>)}
             <input aria-label={`Libellé de la tranche ${i + 1}`} className="field-input" placeholder="—" value={r.libelle} onChange={(e) => set(i, { libelle: e.target.value })} />
             <button type="button" aria-label={`Supprimer la tranche ${i + 1}`} disabled={rows.length === 1}
               className="justify-self-end rounded-md p-2 text-muted hover:bg-danger/10 hover:text-danger disabled:opacity-30"
@@ -199,7 +220,8 @@ function TrancheEditor({ rows, onChange }: { rows: Tranche[]; onChange: (r: Tran
         // Nouvelle tranche insérée avant la tranche illimitée.
         const lastBound = rows.slice(0, -1).reduce((m, r) => Math.max(m, r.jusqua ?? 0), 0);
         const next = [...rows];
-        next.splice(rows.length - 1, 0, { taux: rows[rows.length - 1]?.taux ?? 0, jusqua: lastBound + 100000, libelle: '' });
+        const lastRow = rows[rows.length - 1];
+        next.splice(rows.length - 1, 0, { taux: lastRow?.taux ?? 0, jusqua: lastBound + 100000, libelle: '', ...(kind === 'montant' ? { montant: lastRow?.montant ?? 0 } : {}) });
         onChange(next);
       }}><Plus /> Ajouter une tranche</Button>
     </div>
@@ -218,7 +240,11 @@ function AutreImpotEditor({ a, index, count, taken, onChange, onRemove, onMove }
     calcul,
     ...(calcul === 'taux' && a.taux == null ? { taux: 1 } : {}),
     ...(calcul === 'forfait' && a.montant == null ? { montant: 0 } : {}),
-    ...(calcul === 'bareme' && !a.bareme?.length ? { bareme: structuredClone(NEW_BAREME) } : {}),
+    ...((calcul === 'bareme' || calcul === 'paliers') && !a.bareme?.length ? { bareme: structuredClone(NEW_BAREME) } : {}),
+    ...(calcul === 'paliers' && !a.paliersType ? { paliersType: 'taux' as const } : {}),
+  });
+  const setPaliersType = (paliersType: 'taux' | 'montant') => set({
+    paliersType, bareme: (a.bareme ?? []).map((t) => (paliersType === 'montant' ? { ...t, taux: 0, montant: t.montant ?? 0 } : { taux: t.taux, jusqua: t.jusqua, libelle: t.libelle })),
   });
   return (
     <div className={`rounded-xl border p-4 ${a.actif ? 'border-border' : 'border-dashed border-border opacity-80'}`}>
@@ -238,7 +264,7 @@ function AutreImpotEditor({ a, index, count, taken, onChange, onRemove, onMove }
           hint={ASSIETTES.find((x) => x.value === a.assiette)?.hint}>
           {ASSIETTES.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
         </SelectField>
-        <SelectField label="Mode de calcul" value={a.calcul} onChange={(e) => setCalcul(e.target.value as Calcul)}>
+        <SelectField label="Mode de calcul" value={a.calcul} onChange={(e) => setCalcul(e.target.value as Calcul)} hint={CALCUL_HINT[a.calcul]}>
           {CALCULS.filter((x) => a.assiette !== 'aucune' || x.value === 'forfait').map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
         </SelectField>
         {a.calcul === 'taux' && <NumberInput label="Taux" suffix="%" step={0.1} value={a.taux ?? undefined} onChange={(v) => set({ taux: v })} />}
@@ -247,7 +273,15 @@ function AutreImpotEditor({ a, index, count, taken, onChange, onRemove, onMove }
           <OptionalNumber label={a.assiette === 'salarie' ? 'Seulement à partir d’un salaire de' : 'Seulement à partir de'} suffix="€" value={a.seuil}
             onChange={(v) => set({ seuil: v })} hint="En dessous, rien n’est dû. Vide = toujours dû." />)}
       </div>
-      {a.calcul === 'bareme' && <div className="mt-4"><p className="field-label">Barème</p><TrancheEditor rows={a.bareme ?? []} onChange={(r) => set({ bareme: r })} /></div>}
+      {a.calcul === 'bareme' && <div className="mt-4"><p className="field-label">Tranches progressives</p>
+        <p className="mb-2 text-xs text-muted">Chaque taux ne s’applique qu’à la part du montant comprise dans sa tranche.</p>
+        <TrancheEditor rows={a.bareme ?? []} onChange={(r) => set({ bareme: r })} /></div>}
+      {a.calcul === 'paliers' && <div className="mt-4">
+        <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1"><p className="field-label mb-0">Tranches par paliers</p>
+          <label className="flex items-center gap-1.5 text-sm"><input type="radio" checked={a.paliersType !== 'montant'} onChange={() => setPaliersType('taux')} /> Pourcentage par tranche</label>
+          <label className="flex items-center gap-1.5 text-sm"><input type="radio" checked={a.paliersType === 'montant'} onChange={() => setPaliersType('montant')} /> Montant fixe par tranche</label></div>
+        <p className="mb-2 text-xs text-muted">La tranche dans laquelle tombe le montant s’applique à la totalité{a.paliersType === 'montant' ? ' : l’entreprise paie le montant de cette tranche.' : ' : son pourcentage est appliqué à tout le montant.'}</p>
+        <TrancheEditor kind={a.paliersType === 'montant' ? 'montant' : 'taux'} rows={a.bareme ?? []} onChange={(r) => set({ bareme: r })} /></div>}
       <label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={!!a.exonerable} onChange={(e) => set({ exonerable: e.target.checked })} /> Réduite par l’exonération de démarrage (même taux que l’impôt)</label>
       <p className="mt-3 rounded-lg bg-surface-2 px-3 py-2 text-sm"><span className="text-muted">En clair : </span>{describeAutre(a)}</p>
       {errs.length > 0 && <p className="mt-2 text-sm text-danger">{errs[0]}</p>}
@@ -282,7 +316,11 @@ function cleanAutres(list: DraftAutre[] | undefined): AutreImpot[] | undefined {
     if (a.description?.trim()) out.description = a.description.trim();
     if (a.calcul === 'taux') out.taux = a.taux ?? null;
     if (a.calcul === 'forfait') out.montant = a.montant ?? null;
-    if (a.calcul === 'bareme') out.bareme = a.bareme ?? [];
+    if (a.calcul === 'bareme') out.bareme = (a.bareme ?? []).map((t) => ({ taux: t.taux, jusqua: t.jusqua, libelle: t.libelle }));
+    if (a.calcul === 'paliers') {
+      out.paliersType = a.paliersType ?? 'taux';
+      out.bareme = (a.bareme ?? []).map((t) => (out.paliersType === 'montant' ? { taux: 0, jusqua: t.jusqua, libelle: t.libelle, montant: t.montant ?? 0 } : { taux: t.taux, jusqua: t.jusqua, libelle: t.libelle }));
+    }
     if (a.assiette !== 'aucune' && a.seuil != null) out.seuil = a.seuil;
     return out;
   });

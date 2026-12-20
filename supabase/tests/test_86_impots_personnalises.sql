@@ -63,6 +63,27 @@ select tests.ok((tests.c86('[{"id":"tca","nom":"Taxe sur le CA","actif":true,"as
 select tests.ok((tests.c86('[{"id":"tca","nom":"Taxe sur le CA","actif":true,"assiette":"ca","calcul":"taux","taux":2}]', 100000, 20000, '[]',
   '{"rang":1,"sur":3,"fin":"2026-S50","degressif":false,"exoIS":50,"exoCot":0}') ->> 'autres')::bigint = 2000, 'catégorie non exonérable payée en entier');
 
+-- Paliers : la tranche atteinte s'applique à tout le montant
+select tests.ok((tests.c86('[{"id":"pal","nom":"Taxe paliers","actif":true,"assiette":"ca","calcul":"paliers","paliersType":"taux",
+  "bareme":[{"taux":1,"jusqua":50000,"libelle":""},{"taux":3,"jusqua":null,"libelle":""}]}]', 40000, 0, '[]') ->> 'autres')::bigint = 400, 'palier 1 : 1 % de tout');
+select tests.ok((tests.c86('[{"id":"pal","nom":"Taxe paliers","actif":true,"assiette":"ca","calcul":"paliers","paliersType":"taux",
+  "bareme":[{"taux":1,"jusqua":50000,"libelle":""},{"taux":3,"jusqua":null,"libelle":""}]}]', 100000, 0, '[]') ->> 'autres')::bigint = 3000, 'palier 2 : 3 % de tout (non progressif)');
+select tests.ok((tests.c86('[{"id":"pal","nom":"Taxe paliers","actif":true,"assiette":"ca","calcul":"paliers","paliersType":"taux",
+  "bareme":[{"taux":1,"jusqua":50000,"libelle":""},{"taux":3,"jusqua":null,"libelle":""}]}]', 50000, 0, '[]') ->> 'autres')::bigint = 500, 'limite incluse dans la tranche');
+select tests.ok((tests.c86('[{"id":"pal","nom":"Taxe paliers","actif":true,"assiette":"ca","calcul":"paliers","paliersType":"taux",
+  "bareme":[{"taux":1,"jusqua":50000,"libelle":""},{"taux":3,"jusqua":null,"libelle":""}]}]', 100000, 0, '[]') -> 'detail' -> 'autres' -> 0 -> 'tranches' -> 0 ->> 'de')::numeric = 50000,
+  'palier appliqué exposé');
+select tests.ok((tests.c86('[{"id":"lic","nom":"Licence","actif":true,"assiette":"ca","calcul":"paliers","paliersType":"montant",
+  "bareme":[{"taux":0,"montant":200,"jusqua":100000,"libelle":"Petite"},{"taux":0,"montant":1000,"jusqua":null,"libelle":"Grande"}]}]', 250000, 0, '[]') ->> 'autres')::bigint = 1000,
+  'palier en montant fixe');
+select tests.ok((tests.c86('[{"id":"lic","nom":"Licence","actif":true,"assiette":"salarie","calcul":"paliers","paliersType":"montant",
+  "bareme":[{"taux":0,"montant":10,"jusqua":5000,"libelle":""},{"taux":0,"montant":50,"jusqua":null,"libelle":""}]}]', 100000, 0,
+  '[{"nom":"A","salaire":3000},{"nom":"B","salaire":8000}]') ->> 'autres')::bigint = 60, 'paliers par salarié');
+select tests.throws($$select private.validate_tax_params(tests.p86('[{"id":"a","nom":"Taxe A","assiette":"ca","calcul":"paliers","bareme":[{"taux":1,"jusqua":null}]}]'))$$,
+  'type de paliers obligatoire', '22023');
+select tests.throws($$select private.validate_tax_params(tests.p86('[{"id":"a","nom":"Taxe A","assiette":"ca","calcul":"paliers","paliersType":"montant","bareme":[{"taux":0,"jusqua":null}]}]'))$$,
+  'montant de palier obligatoire', '22023');
+
 -- Validation
 select tests.throws($$select private.validate_tax_params(tests.p86('[{"id":"a","nom":"Taxe A","assiette":"ca","calcul":"taux","taux":2},{"id":"a","nom":"Taxe B","assiette":"ca","calcul":"taux","taux":2}]'))$$,
   'identifiant en double refusé', '22023');

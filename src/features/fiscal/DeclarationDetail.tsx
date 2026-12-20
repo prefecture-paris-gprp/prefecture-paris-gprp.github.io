@@ -42,7 +42,13 @@ function autreExplication(a: AutreLigne): string {
   }
   const base = a.assiette === 'salarie' ? 'sur chaque salaire' : `${ASSIETTE_TXT[a.assiette] ?? ''} (${formatEuro(a.base ?? 0)})`;
   if (a.brut === 0 && a.seuil != null && a.seuil > 0) return `seuil de ${formatEuro(a.seuil)} non atteint`;
-  return a.calcul === 'taux' ? `${a.taux ?? 0} % ${base}` : `barème progressif ${base}`;
+  if (a.calcul === 'paliers') {
+    const t = a.tranches[0];
+    if (!t) return `paliers ${base}`;
+    const tr = t.a == null ? `au-delà de ${formatEuro(t.de)}` : `${formatEuro(t.de)} → ${formatEuro(t.a)}`;
+    return `palier ${tr}${t.libelle ? ` (${t.libelle})` : ''} : ${t.taux == null ? 'montant fixe' : `${t.taux} % ${base}`}`;
+  }
+  return a.calcul === 'taux' ? `${a.taux ?? 0} % ${base}` : `tranches progressives ${base}`;
 }
 
 /** Détail du calcul, identique pour l'aperçu et la déclaration enregistrée. */
@@ -70,7 +76,7 @@ export function CalculationBreakdown({ c }: { c: Calc }) {
           <ul className="space-y-1.5">{c.detail.autres!.map((a) => (
             <li key={a.id}>
               <div className="flex justify-between gap-3"><span>{a.nom} <span className="text-xs text-muted">— {autreExplication(a)}</span></span><span className="tabular">{formatEuro(a.brut)}</span></div>
-              {a.tranches.length > 0 && <div className="mt-1 pl-3"><Tranches title="" rows={a.tranches} /></div>}
+              {a.calcul !== 'paliers' && a.tranches.length > 0 && <div className="mt-1 pl-3"><Tranches title="" rows={a.tranches} /></div>}
               {a.assiette === 'salarie' && a.calcul !== 'forfait' && a.salaries.some((s) => s.montant > 0) && (
                 <p className="pl-3 text-xs text-muted">{a.salaries.filter((s) => s.montant > 0).map((s) => `${s.nom} : ${formatEuro(s.montant)}`).join(' · ')}</p>)}
             </li>))}
