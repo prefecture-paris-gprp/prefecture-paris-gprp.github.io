@@ -96,7 +96,7 @@ export interface DeclarationPreview {
 
 /** Ligne d'un impôt personnalisé dans le détail du calcul (absent sur les anciennes déclarations). */
 export interface AutreLigne {
-  id: string; nom: string; assiette: string; calcul: 'taux' | 'bareme' | 'forfait'; taux?: number | null; montantForfait?: number | null;
+  id: string; nom: string; assiette: string; calcul: 'taux' | 'bareme' | 'paliers' | 'forfait'; taux?: number | null; montantForfait?: number | null;
   seuil?: number | null; base: number | null; brut: number; exoneration: number; montant: number; tranches: Tranche[];
   salaries: { nom: string; salaire: number; montant: number }[]; nbSalaries: number | null;
 }

@@ -1,5 +1,5 @@
 /** Modèle et validation des règles fiscales (le serveur revalide tout). */
-export interface Tranche { taux: number; jusqua: number | null; libelle: string }
+export interface Tranche { taux: number; jusqua: number | null; libelle: string; /** Paliers en montant fixe. */ montant?: number }
 export interface TaxParams {
   baremeIS: Tranche[]; baremeCot: Tranche[]; baremeCotBase: 'individuel' | 'masse';
   majoration: number; majorationOffice?: number; majorationImpaye?: number;
@@ -17,11 +17,13 @@ export interface TaxParams {
 }
 
 export type Assiette = 'ca' | 'benefice' | 'charges' | 'masse' | 'salarie' | 'aucune';
-export type Calcul = 'taux' | 'bareme' | 'forfait';
+export type Calcul = 'taux' | 'bareme' | 'paliers' | 'forfait';
 export interface AutreImpot {
   id: string; nom: string; description?: string; actif: boolean;
   assiette: Assiette; calcul: Calcul;
   taux?: number | null; bareme?: Tranche[] | null; montant?: number | null;
+  /** Mode « paliers » : la tranche atteinte donne un pourcentage (sur tout le montant) ou un montant fixe. */
+  paliersType?: 'taux' | 'montant';
   /** Dû seulement si l'assiette atteint ce montant (par salaire pour « salarie »). */
   seuil?: number | null;
   /** L'exonération de démarrage (taux « impôt ») s'applique aussi. */
@@ -37,8 +39,17 @@ export const ASSIETTES: { value: Assiette; label: string; hint: string }[] = [
   { value: 'aucune', label: 'Montant fixe', hint: 'Forfait par semaine où l’entreprise a eu une activité' },
 ];
 export const CALCULS: { value: Calcul; label: string }[] = [
-  { value: 'taux', label: 'Pourcentage fixe' }, { value: 'bareme', label: 'Barème progressif' }, { value: 'forfait', label: 'Montant forfaitaire' },
+  { value: 'taux', label: 'Pourcentage fixe' },
+  { value: 'bareme', label: 'Tranches progressives' },
+  { value: 'paliers', label: 'Tranches par paliers' },
+  { value: 'forfait', label: 'Montant forfaitaire' },
 ];
+export const CALCUL_HINT: Record<Calcul, string> = {
+  taux: 'Un seul pourcentage sur tout le montant.',
+  bareme: 'Comme l’impôt : chaque taux ne s’applique qu’à la part comprise dans sa tranche.',
+  paliers: 'La tranche atteinte s’applique à tout le montant : un pourcentage ou un montant fixe par tranche.',
+  forfait: 'Un montant fixe, quel que soit le montant.',
+};
 export const assietteLabel = (a: string) => ASSIETTES.find((x) => x.value === a)?.label ?? a;
 
 /** Identifiant lisible et unique tiré du nom (« Taxe sur le CA » → « taxe-sur-le-ca »). */
@@ -59,7 +70,14 @@ export function describeAutre(a: AutreImpot): string {
     txt = a.assiette === 'aucune' ? `${fmt(a.montant ?? 0)} € par semaine d’activité`
       : a.assiette === 'salarie' ? `${fmt(a.montant ?? 0)} € par salarié payé` : `${fmt(a.montant ?? 0)} € par semaine${seuil ? '' : ' (si l’assiette est positive)'}`;
   } else if (a.calcul === 'taux') txt = `${a.taux ?? 0} % ${sur}`;
-  else txt = `barème progressif ${sur}`;
+  else if (a.calcul === 'paliers') {
+    const rows = a.bareme ?? []; let de = 0;
+    const parts = rows.map((t) => {
+      const v = a.paliersType === 'montant' ? `${fmt(t.montant ?? 0)} €` : `${t.taux} %`;
+      const r = t.jusqua == null ? `au-delà de ${fmt(de)} € : ${v}` : `jusqu’à ${fmt(t.jusqua)} € : ${v}`; de = t.jusqua ?? de; return r;
+    });
+    txt = `par paliers ${sur} (${parts.join(' ; ')})`;
+  } else txt = `tranches progressives ${sur}`;
   return txt + seuil + (a.exonerable ? ' · exonération de démarrage appliquée' : '');
 }
 
@@ -74,7 +92,10 @@ export function validateAutres(list: AutreImpot[] | undefined): string[] {
     if (a.assiette === 'aucune' && a.calcul !== 'forfait') e.push(`${n} : sans assiette, seul un montant forfaitaire est possible.`);
     if (a.calcul === 'taux' && !pct(a.taux)) e.push(`${n} : taux entre 0 et 100.`);
     if (a.calcul === 'forfait' && !(Number.isInteger(a.montant) && (a.montant as number) >= 0)) e.push(`${n} : montant forfaitaire entier positif.`);
-    if (a.calcul === 'bareme') { const b = validateBareme(a.bareme ?? []); if (b) e.push(`${n} — ${b}`); }
+    if (a.calcul === 'bareme' || a.calcul === 'paliers') { const b = validateBareme(a.bareme ?? []); if (b) e.push(`${n} — ${b}`); }
+    if (a.calcul === 'paliers' && a.paliersType !== 'taux' && a.paliersType !== 'montant') e.push(`${n} : choisissez des paliers en pourcentage ou en montant.`);
+    if (a.calcul === 'paliers' && a.paliersType === 'montant' && (a.bareme ?? []).some((t) => !(Number.isInteger(t.montant) && (t.montant as number) >= 0)))
+      e.push(`${n} : chaque palier doit avoir un montant entier positif.`);
     if (a.seuil != null && !(Number.isInteger(a.seuil) && a.seuil >= 0)) e.push(`${n} : seuil entier positif.`);
   });
   if ((list ?? []).length > 20) e.push('20 catégories d’impôts au plus.');

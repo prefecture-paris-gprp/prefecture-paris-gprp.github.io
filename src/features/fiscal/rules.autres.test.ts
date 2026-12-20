@@ -15,6 +15,15 @@ describe('autres impôts', () => {
     expect(describeAutre({ ...base, assiette: 'aucune', calcul: 'forfait', montant: 500, exonerable: true })).toBe('500 € par semaine d’activité · exonération de démarrage appliquée');
     expect(describeAutre({ ...base, seuil: 50000 })).toContain('à partir de 50');
   });
+  it('paliers', () => {
+    const pal: AutreImpot = { ...base, calcul: 'paliers', paliersType: 'montant',
+      bareme: [{ taux: 0, montant: 200, jusqua: 100000, libelle: '' }, { taux: 0, montant: 1000, jusqua: null, libelle: '' }] };
+    expect(describeAutre(pal)).toBe('par paliers du chiffre d’affaires (jusqu’à 100\u202f000 € : 200 € ; au-delà de 100\u202f000 € : 1\u202f000 €)');
+    expect(validateAutres([pal])).toEqual([]);
+    expect(validateAutres([{ ...pal, paliersType: undefined }])[0]).toContain('paliers');
+    expect(validateAutres([{ ...pal, bareme: [{ taux: 0, jusqua: null, libelle: '' }] }])[0]).toContain('montant');
+    expect(describeAutre({ ...pal, paliersType: 'taux', bareme: [{ taux: 1, jusqua: 50000, libelle: '' }, { taux: 3, jusqua: null, libelle: '' }] })).toContain('au-delà de 50');
+  });
   it('validation alignée sur le serveur', () => {
     expect(validateAutres([base])).toEqual([]);
     expect(validateAutres([base, { ...base, nom: 'Autre' }])[0]).toContain('double');
