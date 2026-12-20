@@ -112,7 +112,7 @@ function MyCompaniesCard() {
   const { companies } = useAuth();
   const info = useQuery(async () => unwrap(await supabase.rpc('declaration_period_info')) as { period: string; deadline: string; open: boolean }, []);
   return (
-    <Card title="Mes entreprises" icon={<Building2 />}>
+    <Card title="Mes entreprises" icon={<Building2 />} tour="dash-companies">
       {info.data && (
         <div className={`mb-4 flex items-start gap-3 rounded-lg p-3 text-sm ${info.data.open ? 'bg-primary-soft/60' : 'bg-danger/10'}`}>
           <CalendarClock className={`mt-0.5 h-4 w-4 shrink-0 ${info.data.open ? 'text-primary' : 'text-danger'}`} />

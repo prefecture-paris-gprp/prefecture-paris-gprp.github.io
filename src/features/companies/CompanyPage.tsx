@@ -119,7 +119,7 @@ function Overview({ data }: { data: CompanyData }) {
     <div className="grid gap-4 md:grid-cols-3">
       <Card title="Dirigeant actuel">{leader ? <p>{leader.rp_name}<br /><span className="font-mono text-xs text-muted">{leader.discord_id}</span><br />
         <span className="text-xs text-muted">depuis le {formatDate(leader.started_at)}</span></p> : <p className="text-muted">Aucun dirigeant</p>}</Card>
-      <Card title="Montant restant dû"><p className="text-2xl font-bold">{formatEuro(due)}</p></Card>
+      <Card tour="due" title="Montant restant dû"><p className="text-2xl font-bold">{formatEuro(due)}</p></Card>
       <Card title="Effectif actuel"><p className="text-2xl font-bold">{data.employees.filter((e) => !e.left_at).length}</p>
         <p className="text-xs text-muted">{data.employees.filter((e) => e.left_at).length} ancien(s) salarié(s)</p></Card>
       {activeSanctions.length > 0 && (

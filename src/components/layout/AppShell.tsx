@@ -56,7 +56,7 @@ function ProfileChip() {
     : convoys.length > 0 && companies.length === 0 ? 'Collecteur de fonds' : associations.length > 0 && companies.length === 0 ? 'Espace association' : 'Espace entreprise');
   return (
     <div className="relative" ref={ref}>
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}
+      <button type="button" data-tour="profile" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}
         className="flex items-center gap-2.5 rounded-full border border-border bg-surface py-1 pl-1 pr-2.5 shadow-sm transition hover:bg-surface-2 sm:pr-3">
         <Avatar name={name} photoPath={profile?.photo_path} fallbackUrl={profile?.avatar_url} size="sm" />
         <span className="hidden min-w-0 text-left leading-tight sm:block">
@@ -230,7 +230,7 @@ function Shell() {
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           <TourButton />
           <span data-tour="search" className="inline-flex"><GlobalSearch pages={searchPages} placeholder="Rechercher partout…" /></span>
-          <button type="button" onClick={() => setDark((d) => !d)} className="rounded-lg p-2 text-muted hover:bg-surface-2 hover:text-ink"
+          <button type="button" data-tour="theme" onClick={() => setDark((d) => !d)} className="rounded-lg p-2 text-muted hover:bg-surface-2 hover:text-ink"
             aria-label={dark ? 'Passer au thème clair' : 'Passer au thème sombre'} title={dark ? 'Thème clair' : 'Thème sombre'}>
             {dark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
           </button>

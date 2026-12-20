@@ -40,7 +40,7 @@ export function TaxOverview({ companyId, employees }: { companyId: string; emplo
         {o.exemption && <Alert tone="success" title={`Exonération : semaine ${o.exemption.rang} sur ${o.exemption.sur}`}>
           Réduction de {Math.round(o.exemption.exoIS * f * 10) / 10} % sur l’impôt et de {Math.round(o.exemption.exoCot * f * 10) / 10} % sur les cotisations
           cette semaine{o.exemption.degressif ? ' (dégressive)' : ''}, jusqu’à la {formatPeriod(o.exemption.fin).toLowerCase()}.</Alert>}
-        <Card title="Comment votre entreprise est imposée" icon={<Calculator />}>
+        <Card tour="how-taxed" title="Comment votre entreprise est imposée" icon={<Calculator />}>
           <ol className="list-decimal space-y-1 pl-5 text-sm">
             <li><strong>Bénéfice net</strong> = chiffre d’affaires − charges − salaires versés. C’est lui qui est imposé, pas le chiffre d’affaires.</li>
             <li><strong>Impôt</strong> : barème progressif ci-dessous appliqué au bénéfice net (chaque taux ne porte que sur la part comprise dans sa tranche).</li>
@@ -73,7 +73,7 @@ function Simulator({ companyId, period, employees }: { companyId: string; period
     return () => window.clearTimeout(t);
   }, [ca, charges, companyId, period]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Card title="Simuler mon imposition" description="Avec vos salaires habituels et les règles en vigueur ; rien n’est enregistré." icon={<Calculator />}>
+    <Card tour="simulator" title="Simuler mon imposition" description="Avec vos salaires habituels et les règles en vigueur ; rien n’est enregistré." icon={<Calculator />}>
       <div className="grid gap-3 sm:grid-cols-2">
         <TextField label="Chiffre d’affaires de la semaine (€)" inputMode="text" hint="Négatif possible en cas de perte." value={ca} onChange={(e) => setCa(e.target.value)} />
         <TextField label="Charges (€)" inputMode="numeric" value={charges} onChange={(e) => setCharges(e.target.value)} />

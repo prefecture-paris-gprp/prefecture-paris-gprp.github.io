@@ -47,7 +47,7 @@ export function FinancesTab({ data, canEdit, reload }: { data: CompanyData; canE
         </p>
       </Card>
 
-      <Card title="Charges de l’entreprise" actions={canEdit && <Button size="sm" onClick={() => setAdd(true)}><Plus /> Ajouter une charge</Button>}>
+      <Card title="Charges de l’entreprise" actions={canEdit && <Button size="sm" data-tour="add-charge" onClick={() => setAdd(true)}><Plus /> Ajouter une charge</Button>}>
         <DataTable rows={shown} rowKey={(c) => c.id} empty="Aucune charge enregistrée"
           toolbar={<div className="flex flex-wrap items-center gap-2">
             <select aria-label="Semaine" className="field-input w-auto" value={period} onChange={(e) => setPeriod(e.target.value)}>
@@ -66,7 +66,7 @@ export function FinancesTab({ data, canEdit, reload }: { data: CompanyData; canE
           ]} />
       </Card>
 
-      <Card title="Solde du compte" actions={canEdit && <Button size="sm" variant="secondary" onClick={() => setBalance(true)}>Mettre à jour le solde</Button>}>
+      <Card tour="balance" title="Solde du compte" actions={canEdit && <Button size="sm" variant="secondary" onClick={() => setBalance(true)}>Mettre à jour le solde</Button>}>
         {data.balances.length === 0 ? <p className="text-sm text-muted">Aucun solde renseigné.</p> : (
           <ul className="divide-y divide-border text-sm">{data.balances.map((b) => (
             <li key={b.id} className="flex flex-wrap justify-between gap-2 py-2">
