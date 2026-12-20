@@ -17,12 +17,12 @@ select tests.login((select fisc from u88));
 insert into k88(c, v, p) select public.company_create('Collecte SA', 'Garage', '500000000000000188', 'Jean COLLECTE', 'aucune', null, 't'),
   public.company_create('Fonds Sûrs', 'Convoyage de fonds', '500000000000000189', 'Marc FONDS', 'aucune', null, 't'), private.period_of(now());
 select public.convoy_designate((select v from k88), true, 'Contrat');
-update k88 set s1 = public.company_due_create((select c from k88), 'redevance', 'Redevance terrasse', 5000, current_date, null, 'Terrasse');
-update k88 set s2 = public.company_due_create((select c from k88), 'frais', 'Frais lointains', 800, current_date + 30, null, 'Plus tard');
+update k88 set s1 = public.company_due_create((select c from k88), 'redevance', 'Redevance terrasse', 5000, (now() at time zone 'Europe/Paris')::date, null, 'Terrasse');
+update k88 set s2 = public.company_due_create((select c from k88), 'frais', 'Frais lointains', 800, (now() at time zone 'Europe/Paris')::date + 30, null, 'Plus tard');
 update k88 set s3 = public.company_due_create((select c from k88), 'rappel', 'Rappel 2025', 12000, null, null, 'Rappel');
 update k88 set s4 = public.company_due_create((select c from k88), 'frais', 'Frais de dossier', 300, null, null, 'Dossier');
 select public.payment_plan_create((select c from k88), null, (select s3 from k88),
-  jsonb_build_array(jsonb_build_object('date', current_date, 'amount', 6000), jsonb_build_object('date', current_date + 20, 'amount', 6000)), 'Accord');
+  jsonb_build_array(jsonb_build_object('date', (now() at time zone 'Europe/Paris')::date, 'amount', 6000), jsonb_build_object('date', (now() at time zone 'Europe/Paris')::date + 20, 'amount', 6000)), 'Accord');
 select tests.ok(jsonb_array_length(public.company_amounts_to_settle((select c from k88))) = 3, 'à régler sous 7 jours : somme, échéance, frais (pas la somme lointaine)');
 select tests.logout();
 
@@ -48,7 +48,7 @@ select public.payment_record((select c from k88), null, (select s4 from k88), 30
 select tests.ok((select amount = (select x from k88) + 11000 and jsonb_array_length(allocations) = 3 from tests.ord88((select c from k88))), 'somme réglée au guichet retirée de la collecte');
 -- Échéancier accordé sur la redevance : retirée de la collecte
 select public.payment_plan_create((select c from k88), null, (select s1 from k88),
-  jsonb_build_array(jsonb_build_object('date', current_date, 'amount', 2500), jsonb_build_object('date', current_date + 8, 'amount', 2500)), 'Étalement');
+  jsonb_build_array(jsonb_build_object('date', (now() at time zone 'Europe/Paris')::date, 'amount', 2500), jsonb_build_object('date', (now() at time zone 'Europe/Paris')::date + 8, 'amount', 2500)), 'Étalement');
 select tests.ok((select id = (select o from k88) and amount = (select x from k88) + 6000 and jsonb_array_length(allocations) = 2 from tests.ord88((select c from k88))),
   'échéancier accordé : montant de la collecte ajusté');
 select tests.logout();

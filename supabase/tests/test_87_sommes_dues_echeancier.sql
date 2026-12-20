@@ -28,10 +28,10 @@ select tests.throws($$select public.company_due_create((select c from k87), 'inc
 select tests.throws($$select public.company_due_create((select c from k87), 'redevance', 'Redevance', 0, null, null, 'x')$$, 'montant nul refusé', '22023');
 select tests.throws($$select public.company_due_create((select c from k87), 'redevance', 'Redevance', 1000, null, null, ' ')$$, 'motif obligatoire', '22023');
 select tests.throws($$select public.company_due_create((select c from k87), 'redevance', 'R', 1000, null, null, 'x')$$, 'libellé trop court refusé', '22023');
-select tests.throws($$select public.company_due_create((select c from k87), 'redevance', 'Redevance', 1000, current_date - 2, null, 'x')$$, 'échéance passée refusée', '22023');
-update k87 set s = public.company_due_create((select c from k87), 'redevance', 'Redevance d’occupation', 12000, current_date + 7, null, 'Terrasse du mois');
+select tests.throws($$select public.company_due_create((select c from k87), 'redevance', 'Redevance', 1000, (now() at time zone 'Europe/Paris')::date - 2, null, 'x')$$, 'échéance passée refusée', '22023');
+update k87 set s = public.company_due_create((select c from k87), 'redevance', 'Redevance d’occupation', 12000, (now() at time zone 'Europe/Paris')::date + 7, null, 'Terrasse du mois');
 select tests.ok((select kind = 'redevance' and label = 'Redevance d’occupation' and amount = 12000 and status = 'due'
-  and due_at = private.paris_end_of_day(current_date + 7) from tests.pen87((select s from k87))), 'somme due enregistrée avec libellé et échéance');
+  and due_at = private.paris_end_of_day((now() at time zone 'Europe/Paris')::date + 7) from tests.pen87((select s from k87))), 'somme due enregistrée avec libellé et échéance');
 select tests.ok(tests.outbox87('penalty-' || (select s from k87)) like 'Somme due : Redevance d’occupation —%à régler avant le%',
   'entreprise prévenue sur Discord');
 update k87 set s2 = public.company_due_create((select c from k87), 'frais', null, 500, null, null, 'Frais de dossier');
@@ -40,35 +40,35 @@ select tests.ok((public.company_tax_overview((select c from k87)) ->> 'amountDue
 
 -- ── Échéancier sur une somme due ─────────────────────────────────────────────
 select tests.throws($$select public.payment_plan_create((select c from k87), null, (select s from k87),
-  jsonb_build_array(jsonb_build_object('date', current_date + 1, 'amount', 12000)), 'x')$$, 'au moins deux échéances', '22023');
+  jsonb_build_array(jsonb_build_object('date', (now() at time zone 'Europe/Paris')::date + 1, 'amount', 12000)), 'x')$$, 'au moins deux échéances', '22023');
 select tests.throws($$select public.payment_plan_create((select c from k87), null, (select s from k87),
-  jsonb_build_array(jsonb_build_object('date', current_date + 1, 'amount', 5000), jsonb_build_object('date', current_date + 8, 'amount', 5000)), 'x')$$,
+  jsonb_build_array(jsonb_build_object('date', (now() at time zone 'Europe/Paris')::date + 1, 'amount', 5000), jsonb_build_object('date', (now() at time zone 'Europe/Paris')::date + 8, 'amount', 5000)), 'x')$$,
   'total différent du reste refusé', '22023');
 select tests.throws($$select public.payment_plan_create((select c from k87), null, (select s from k87),
-  jsonb_build_array(jsonb_build_object('date', current_date + 8, 'amount', 6000), jsonb_build_object('date', current_date + 1, 'amount', 6000)), 'x')$$,
+  jsonb_build_array(jsonb_build_object('date', (now() at time zone 'Europe/Paris')::date + 8, 'amount', 6000), jsonb_build_object('date', (now() at time zone 'Europe/Paris')::date + 1, 'amount', 6000)), 'x')$$,
   'dates dans le désordre refusées', '22023');
 select tests.throws($$select public.payment_plan_create((select c from k87), null, (select s from k87),
-  jsonb_build_array(jsonb_build_object('date', current_date - 3, 'amount', 6000), jsonb_build_object('date', current_date + 1, 'amount', 6000)), 'x')$$,
+  jsonb_build_array(jsonb_build_object('date', (now() at time zone 'Europe/Paris')::date - 3, 'amount', 6000), jsonb_build_object('date', (now() at time zone 'Europe/Paris')::date + 1, 'amount', 6000)), 'x')$$,
   'première échéance passée refusée', '22023');
 select tests.throws($$select public.payment_plan_create((select c from k87), null, (select s from k87),
-  jsonb_build_array(jsonb_build_object('date', current_date + 1, 'amount', 6000), jsonb_build_object('date', current_date + 8, 'amount', 6000)), '')$$,
+  jsonb_build_array(jsonb_build_object('date', (now() at time zone 'Europe/Paris')::date + 1, 'amount', 6000), jsonb_build_object('date', (now() at time zone 'Europe/Paris')::date + 8, 'amount', 6000)), '')$$,
   'motif obligatoire', '22023');
 select tests.throws($$select public.payment_plan_create((select c2 from k87), null, (select s from k87),
-  jsonb_build_array(jsonb_build_object('date', current_date + 1, 'amount', 6000), jsonb_build_object('date', current_date + 8, 'amount', 6000)), 'x')$$,
+  jsonb_build_array(jsonb_build_object('date', (now() at time zone 'Europe/Paris')::date + 1, 'amount', 6000), jsonb_build_object('date', (now() at time zone 'Europe/Paris')::date + 8, 'amount', 6000)), 'x')$$,
   'somme d''une autre entreprise refusée', 'P0002');
 -- Un premier versement avant l'échéancier : seul le reste est étalé
 select public.payment_record((select c from k87), null, (select s from k87), 3000, 'virement', null, 'k87-1');
 select tests.throws($$select public.payment_plan_create((select c from k87), null, (select s from k87),
-  jsonb_build_array(jsonb_build_object('date', current_date + 1, 'amount', 6000), jsonb_build_object('date', current_date + 8, 'amount', 6000)), 'x')$$,
+  jsonb_build_array(jsonb_build_object('date', (now() at time zone 'Europe/Paris')::date + 1, 'amount', 6000), jsonb_build_object('date', (now() at time zone 'Europe/Paris')::date + 8, 'amount', 6000)), 'x')$$,
   'le reste à payer tient compte des paiements', '22023');
 update k87 set pl = public.payment_plan_create((select c from k87), null, (select s from k87),
-  jsonb_build_array(jsonb_build_object('date', current_date, 'amount', 3000), jsonb_build_object('date', current_date + 7, 'amount', 3000),
-    jsonb_build_object('date', current_date + 14, 'amount', 3000)), 'Difficultés de trésorerie');
+  jsonb_build_array(jsonb_build_object('date', (now() at time zone 'Europe/Paris')::date, 'amount', 3000), jsonb_build_object('date', (now() at time zone 'Europe/Paris')::date + 7, 'amount', 3000),
+    jsonb_build_object('date', (now() at time zone 'Europe/Paris')::date + 14, 'amount', 3000)), 'Difficultés de trésorerie');
 select tests.ok((select total = 9000 and paid_before = 3000 from public.company_payment_plans where id = (select pl from k87)), 'échéancier du reste (9 000 €)');
 select tests.ok((select count(*) = 3 from public.company_payment_plan_items where plan_id = (select pl from k87)), 'trois échéances');
 select tests.ok(tests.outbox87('plan-' || (select pl from k87)) like '%3 versements%', 'échéancier annoncé');
 select tests.throws($$select public.payment_plan_create((select c from k87), null, (select s from k87),
-  jsonb_build_array(jsonb_build_object('date', current_date + 1, 'amount', 4500), jsonb_build_object('date', current_date + 8, 'amount', 4500)), 'x')$$,
+  jsonb_build_array(jsonb_build_object('date', (now() at time zone 'Europe/Paris')::date + 1, 'amount', 4500), jsonb_build_object('date', (now() at time zone 'Europe/Paris')::date + 8, 'amount', 4500)), 'x')$$,
   'un seul échéancier en cours', '23505');
 select tests.ok((select tests.plan87((select c from k87), (select pl from k87)) ->> 'state') = 'en_cours', 'échéancier en cours');
 select tests.ok((select tests.plan87((select c from k87), (select pl from k87)) -> 'next' ->> 'rank') = '1', 'prochaine échéance : la première');
@@ -97,8 +97,8 @@ select public.declaration_review((select d from k87), true);
 update k87 set a = (select id from tests.assess87((select d from k87)));
 select tests.ok((select amount > 0 from tests.assess87((select d from k87))), 'bulletin émis');
 update k87 set pl2 = public.payment_plan_create((select c from k87), (select a from k87), null,
-  jsonb_build_array(jsonb_build_object('date', current_date + 1, 'amount', (select amount from tests.assess87((select d from k87))) / 2),
-    jsonb_build_object('date', current_date + 8, 'amount', (select amount - amount / 2 from tests.assess87((select d from k87))))), 'Accord');
+  jsonb_build_array(jsonb_build_object('date', (now() at time zone 'Europe/Paris')::date + 1, 'amount', (select amount from tests.assess87((select d from k87))) / 2),
+    jsonb_build_object('date', (now() at time zone 'Europe/Paris')::date + 8, 'amount', (select amount - amount / 2 from tests.assess87((select d from k87))))), 'Accord');
 select tests.ok((select count(*) = 1 from public.company_payment_plans where assessment_id = (select a from k87) and cancelled_at is null), 'échéancier sur bulletin');
 select tests.logout();
 -- L'entreprise voit son échéancier, pas une autre
@@ -118,7 +118,7 @@ select public.payment_plan_cancel((select pl2 from k87), 'Accord rompu');
 select tests.ok((select tests.plan87((select c from k87), (select pl2 from k87)) ->> 'state') = 'annule', 'échéancier annulé');
 select tests.throws($$select public.payment_plan_cancel((select pl2 from k87), 'encore')$$, 'pas deux fois', 'P0002');
 select public.payment_plan_create((select c from k87), (select a from k87), null,
-  jsonb_build_array(jsonb_build_object('date', current_date + 2, 'amount', (select amount from tests.assess87((select d from k87))) - 1),
-    jsonb_build_object('date', current_date + 9, 'amount', 1)), 'Nouvel accord');
+  jsonb_build_array(jsonb_build_object('date', (now() at time zone 'Europe/Paris')::date + 2, 'amount', (select amount from tests.assess87((select d from k87))) - 1),
+    jsonb_build_object('date', (now() at time zone 'Europe/Paris')::date + 9, 'amount', 1)), 'Nouvel accord');
 select tests.ok(true, 'nouvel échéancier après annulation');
 select tests.logout();
