@@ -171,3 +171,66 @@ function summaryText(d: Declaration, cmp: Comparaison, week: { debut: string; fi
     `- Hors comparaison : retraits ${e(cmp.totaux.retrait)}, impôts payés ${e(cmp.totaux.impots)}.`,
   ].join('\n');
 }
+
+/** Déclaration remplie à partir du relevé bancaire collé (calcul local, rien n'est envoyé) :
+ *  opérations de la semaine déclarée classées en chiffre d'affaires, charges et salaires. */
+export function ReleveFillModal({ companyId, week, onClose, onApply }: {
+  companyId: string; week: { debut: string; fin: string }; onClose: () => void; onApply: (v: ReleveApply) => void;
+}) {
+  const [text, setText] = useState('');
+  const [classes, setClasses] = useState<Record<string, Classe>>(() => loadClasses(companyId));
+  const parsed = useMemo(() => parseReleve(text), [text]);
+  const cmp = useMemo(() => compare(parsed.lignes, week, classes, []), [parsed, week, classes]);
+  const setClasse = (g: string, c: Classe) => setClasses((cur) => { const next = { ...cur, [g]: c }; saveClasses(companyId, next); return next; });
+  const has = parsed.lignes.length > 0;
+  const t = cmp.totaux;
+  return (
+    <Modal open size="lg" title="Remplir avec le relevé bancaire" onClose={onClose} footer={<>
+      <Button variant="secondary" onClick={onClose}>Annuler</Button>
+      <Button disabled={!has || cmp.dansPeriode.length === 0} onClick={() => onApply(applyValues(cmp, week.debut, week.fin, 'declaration'))}><FilePenLine /> Remplir la déclaration</Button>
+    </>}>
+      <div className="space-y-4">
+        <Alert tone="info">Collez votre relevé : seules les opérations du {frDay(week.debut)} au {frDay(week.fin)} (semaine déclarée) sont retenues.
+          Vérifiez le classement puis « Remplir la déclaration » ; vous pourrez encore tout corriger avant le dépôt.</Alert>
+        <TextArea label="Relevé bancaire" rows={has ? 4 : 9} value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} autoFocus
+          placeholder={'Collez ici les lignes du relevé, copiées depuis Excel, Google Sheets ou le tableau de la banque.\nColonnes reconnues : Date, Sens, Catégorie, Libellé, Contrepartie, Montant (ou Débit / Crédit), Pris en compte.'}
+          hint="Le calcul se fait sur votre appareil : le relevé n’est ni envoyé ni enregistré." />
+        {text.trim() && !has && <Alert tone="warning">Aucune ligne lisible : il faut au moins une colonne de date et une colonne de montant.</Alert>}
+        {has && <>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+            <span>{parsed.lignes.length} ligne{parsed.lignes.length > 1 ? 's' : ''} lue{parsed.lignes.length > 1 ? 's' : ''}</span>
+            <span className="font-medium text-ink">{cmp.dansPeriode.length} dans la semaine</span>
+            {cmp.horsPeriode.length > 0 && <span>{cmp.horsPeriode.length} hors semaine (ignorée{cmp.horsPeriode.length > 1 ? 's' : ''})</span>}
+            {cmp.nonPrises.length > 0 && <span>{cmp.nonPrises.length} non prise{cmp.nonPrises.length > 1 ? 's' : ''} en compte</span>}
+          </div>
+          {cmp.dansPeriode.length === 0 && <Alert tone="warning">Aucune opération du relevé ne tombe dans la semaine déclarée. Vérifiez la semaine choisie dans le formulaire.</Alert>}
+          {cmp.dansPeriode.length > 0 && (
+            <div className="grid grid-cols-3 gap-2 text-center text-sm">
+              {([['Chiffre d’affaires', t.ca], ['Charges', Math.max(0, t.charges)], ['Salaires', t.salaires]] as const).map(([l, v]) => (
+                <div key={l} className="rounded-lg border border-border p-2"><div className="text-xs text-muted">{l}</div><div className="tabular font-semibold">{formatEuro(Math.round(v))}</div></div>))}
+            </div>)}
+          <section>
+            <h3 className="mb-1 text-sm font-semibold">Classement des opérations</h3>
+            <p className="mb-2 text-xs text-muted">Classement automatique ; corrigez si besoin (le choix est retenu pour votre entreprise).</p>
+            <div className="space-y-2">{cmp.groupes.map((g) => (
+              <div key={g.groupe} className="flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+                <span className="w-full min-w-0 break-words sm:w-auto sm:flex-1">{g.groupe} <span className="text-muted">({g.nombre})</span></span>
+                <span className="tabular flex-1 font-medium sm:flex-none">{formatEuro(g.total)}</span>
+                <select aria-label={`Classement : ${g.groupe}`} className="field-input w-auto py-1 text-sm" value={classes[g.groupe] ?? g.classe}
+                  onChange={(e) => setClasse(g.groupe, e.target.value as Classe)}>
+                  {CLASSES.map((c) => <option key={c.value} value={c.value} title={c.help}>{c.label}</option>)}
+                </select>
+              </div>))}</div>
+          </section>
+          {cmp.salaries.length > 0 && (
+            <section>
+              <h3 className="mb-1 text-sm font-semibold">Salariés payés dans la semaine</h3>
+              <ul className="divide-y divide-border text-sm">{cmp.salaries.filter((s) => s.verse > 0).map((s) => (
+                <li key={s.nom} className="flex justify-between py-1"><span>{s.nom}</span><span className="tabular">{formatEuro(Math.round(s.verse))}</span></li>))}</ul>
+            </section>)}
+          <p className="text-xs text-muted">Hors déclaration : retraits {formatEuro(t.retrait)} · impôts payés {formatEuro(t.impots)}. Classez les retraits en « Charges » s’ils correspondent à des achats.</p>
+        </>}
+      </div>
+    </Modal>
+  );
+}
