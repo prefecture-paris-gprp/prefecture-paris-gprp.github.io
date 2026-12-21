@@ -8,7 +8,7 @@ import { Alert } from '@/components/ui/Feedback';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
-import { formatDateTime, formatPeriod } from '@/lib/format';
+import { formatDateTime, formatDeclPeriod, formatPeriod } from '@/lib/format';
 import type { CompanyEmployee, Declaration, DeclarationPreview } from '@/types/db';
 import { CalculationBreakdown } from './DeclarationDetail';
 import type { ReleveApply } from './releve';
@@ -21,8 +21,8 @@ const toInt = (s: string) => (s.trim() === '' ? NaN : Number(s.replace(/[\s\u202
 
 /** Formulaire de déclaration hebdomadaire. Le calcul affiché provient du
  *  serveur (declaration_preview) — exactement la fonction utilisée au dépôt. */
-export function DeclarationForm({ companyId, employees, rectifies, initial, declarantDefault, declaredPeriods = [], waivedPeriods = [], onClose, onDone }: {
-  companyId: string; employees: CompanyEmployee[]; rectifies?: Declaration; initial?: ReleveApply; declarantDefault: string; declaredPeriods?: string[]; waivedPeriods?: string[];
+export function DeclarationForm({ companyId, weekStart = 1, employees, rectifies, initial, declarantDefault, declaredPeriods = [], waivedPeriods = [], onClose, onDone }: {
+  companyId: string; weekStart?: number; employees: CompanyEmployee[]; rectifies?: Declaration; initial?: ReleveApply; declarantDefault: string; declaredPeriods?: string[]; waivedPeriods?: string[];
   onClose: () => void; onDone: () => Promise<void>;
 }) {
   const toast = useToast();
@@ -109,7 +109,7 @@ export function DeclarationForm({ companyId, employees, rectifies, initial, decl
   }, [companyId, period, payload, errors.length, justified]);
 
   return (
-    <Modal open title={rectifies ? `Déclaration rectificative — ${formatPeriod(rectifies.period)}` : 'Déclaration hebdomadaire'} onClose={() => !busy && onClose()}
+    <Modal open title={rectifies ? `Déclaration rectificative — ${formatDeclPeriod(rectifies)}` : 'Déclaration hebdomadaire'} onClose={() => !busy && onClose()}
       footer={<>
         <Button variant="secondary" onClick={onClose} disabled={busy}>Annuler</Button>
         <Button loading={busy} disabled={errors.length > 0 || !preview} onClick={async () => {
@@ -132,13 +132,13 @@ export function DeclarationForm({ companyId, employees, rectifies, initial, decl
       </>}>
       {info.data && !rectifies && (
         <Alert tone={info.data.open ? 'info' : 'warning'}>
-          Période ouverte : <strong>{formatPeriod(info.data.period)}</strong>, à déposer avant le {formatDateTime(info.data.deadline)} (heure de Paris).
+          Période ouverte : <strong>{formatPeriod(info.data.period, weekStart)}</strong>, à déposer avant le {formatDateTime(info.data.deadline)} (heure de Paris).
           {' '}Après l’échéance, la majoration de retard configurée s’applique automatiquement.
         </Alert>)}
-      {rectifies ? <TextField label="Semaine" value={formatPeriod(period)} disabled /> : (
+      {rectifies ? <TextField label="Semaine" value={rectifies ? formatDeclPeriod(rectifies) : formatPeriod(period, weekStart)} disabled /> : (
         <SelectField label="Semaine déclarée" required value={period} onChange={(e) => setPeriod(e.target.value)}
           hint="Une semaine va du lundi au dimanche ; elle se déclare à partir du lundi suivant.">
-          {choices.map((c) => <option key={c.p} value={c.p} disabled={c.disabled}>{formatPeriod(c.p)} — {c.note}</option>)}
+          {choices.map((c) => <option key={c.p} value={c.p} disabled={c.disabled}>{formatPeriod(c.p, weekStart)} — {c.note}</option>)}
         </SelectField>)}
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={noActivity} onChange={(e) => setNoActivity(e.target.checked)} /> Aucune activité sur la période</label>
       {!noActivity && (<>

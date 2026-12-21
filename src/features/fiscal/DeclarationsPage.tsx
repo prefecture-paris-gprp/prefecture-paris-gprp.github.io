@@ -12,7 +12,7 @@ import { Badge } from '@/components/ui/Feedback';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog, Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
-import { formatDateTime, formatEuro, formatPeriod } from '@/lib/format';
+import { formatDateTime, formatDeclPeriod, formatEuro } from '@/lib/format';
 import type { Company, Declaration } from '@/types/db';
 import { DECL_STATUS } from '@/features/companies/api';
 import { DeclarationSummary } from './DeclarationDetail';
@@ -68,7 +68,7 @@ export function DeclarationsPage() {
             </>}
             columns={[
               { key: 'c', header: 'Entreprise', value: (d) => d.company?.name, render: (d) => <Link className="text-primary underline" onClick={(e) => e.stopPropagation()} to={`/entreprise/${d.company_id}`}>{d.company?.name}</Link> },
-              { key: 'p', header: 'Période', value: (d) => d.period, render: (d) => formatPeriod(d.period) },
+              { key: 'p', header: 'Période', value: (d) => d.period, render: (d) => formatDeclPeriod(d) },
               { key: 's', header: 'Statut', value: (d) => d.status, render: (d) => <span className="flex flex-wrap gap-1"><Badge tone={DECL_STATUS[d.status].tone}>{DECL_STATUS[d.status].label}</Badge>{d.late && <Badge tone="danger">Retard</Badge>}{d.rectificative && <Badge tone="warning">Rectif.</Badge>}</span> },
               { key: 'al', header: 'Contrôle', value: (d) => Math.max(0, ...d.alerts.filter((a) => !a.resolved_at).map((a) => a.level)), render: (d) => <AlertsBadge alerts={d.alerts} /> },
               { key: 't', header: 'Total', value: (d) => d.total, render: (d) => formatEuro(d.total), className: 'text-right' },
@@ -77,7 +77,7 @@ export function DeclarationsPage() {
         ); }}</AsyncView>
       </Card>
       {open && (
-        <Modal open size="lg" title={`${open.ref} — ${formatPeriod(open.period)}`} onClose={close} footer={<>
+        <Modal open size="lg" title={`${open.ref} — ${formatDeclPeriod(open)}`} onClose={close} footer={<>
           {canReview && open.status === 'submitted' && <>
             <Button variant="danger" onClick={() => setReview({ d: open, accept: false })}>Rejeter</Button>
             <Button onClick={() => setReview({ d: open, accept: true })}>Valider et émettre le bulletin</Button></>}

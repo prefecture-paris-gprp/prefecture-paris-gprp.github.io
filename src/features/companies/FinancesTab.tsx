@@ -37,7 +37,7 @@ export function FinancesTab({ data, canEdit, reload }: { data: CompanyData; canE
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Solde du compte" icon={<Landmark />} value={lastBalance ? formatEuro(lastBalance.balance) : '—'}
           hint={lastBalance ? `au ${formatDateTime(lastBalance.created_at)}` : 'Non renseigné'} />
-        <StatCard label={lastPeriod ? `Charges ${formatPeriod(lastPeriod)}` : 'Charges'} icon={<Receipt />} value={formatEuro(totalLast)} hint="Semaine la plus récente" />
+        <StatCard label={lastPeriod ? `Charges ${formatPeriod(lastPeriod, data.company?.week_start)}` : 'Charges'} icon={<Receipt />} value={formatEuro(totalLast)} hint="Semaine la plus récente" />
         <StatCard label="Charges enregistrées" value={String(active.length)} hint={`${data.charges.length - active.length} annulée(s)`} />
       </div>
       <Card title="Comment l’impôt est calculé">
@@ -51,13 +51,13 @@ export function FinancesTab({ data, canEdit, reload }: { data: CompanyData; canE
         <DataTable rows={shown} rowKey={(c) => c.id} empty="Aucune charge enregistrée"
           toolbar={<div className="flex flex-wrap items-center gap-2">
             <select aria-label="Semaine" className="field-input w-auto" value={period} onChange={(e) => setPeriod(e.target.value)}>
-              <option value="">Toutes les semaines</option>{periods.map((p) => <option key={p} value={p}>{formatPeriod(p)}</option>)}
+              <option value="">Toutes les semaines</option>{periods.map((p) => <option key={p} value={p}>{formatPeriod(p, data.company?.week_start)}</option>)}
             </select>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={showCancelled} onChange={(e) => setShowCancelled(e.target.checked)} /> Annulées</label>
             {period && <span className="text-sm font-medium">Total : {formatEuro(active.filter((c) => c.period === period).reduce((s, c) => s + c.amount, 0))}</span>}
           </div>}
           columns={[
-            { key: 'd', header: 'Date', value: (c) => c.spent_on, render: (c) => <>{formatDate(c.spent_on)}<span className="block text-xs text-muted">{formatPeriod(c.period)}</span></> },
+            { key: 'd', header: 'Date', value: (c) => c.spent_on, render: (c) => <>{formatDate(c.spent_on)}<span className="block text-xs text-muted">{formatPeriod(c.period, data.company?.week_start)}</span></> },
             { key: 'c', header: 'Catégorie', value: (c) => CHARGE_CATEGORIES[c.category], render: (c) => <Badge>{CHARGE_CATEGORIES[c.category] ?? c.category}</Badge> },
             { key: 'l', header: 'Libellé', value: (c) => c.label, render: (c) => <span className={c.cancelled_at ? 'line-through text-muted' : ''}>{c.label}{c.cancelled_at && <span className="block text-xs no-underline">Annulée : {c.cancel_reason}</span>}</span> },
             { key: 'a', header: 'Montant', value: (c) => c.amount, render: (c) => formatEuro(c.amount), className: 'text-right' },

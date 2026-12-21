@@ -47,6 +47,8 @@ export interface Company {
   exemption_mode: 'auto' | 'accordee' | 'aucune'; activity_start_period: string | null; active: boolean; created_at: string;
   siren?: string | null; siret?: string | null;
   convoyeur?: boolean; convoyeur_id?: string | null;
+  /** Jour de début de la semaine déclarée (1 = lundi … 7 = dimanche). */
+  week_start?: number;
 }
 
 export interface CompanyLeader {
@@ -68,6 +70,7 @@ export interface Tranche { de: number; a: number | null; base: number; taux: num
 
 export interface Declaration {
   id: string; ref: string; company_id: string; period: string; version: number; supersedes_id: string | null;
+  period_start?: string | null; period_end?: string | null;
   status: 'submitted' | 'validated' | 'rejected' | 'superseded'; rectificative: boolean; late: boolean; no_activity: boolean;
   account_balance?: number | null;
   ca: number; charges: number; masse: number; nb_salaries: number; resultat: number; impot_brut: number; impot: number;
