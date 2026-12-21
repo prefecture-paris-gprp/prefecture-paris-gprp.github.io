@@ -128,6 +128,12 @@ select cron.schedule('budget-docs', '* * * * *', $$
     headers := jsonb_build_object('Authorization', 'Bearer ' ||
       (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')))
 $$);
+-- Créée automatiquement par la migration 0117 si les tâches ci-dessus existent déjà :
+select cron.schedule('declaration-ai', '*/2 * * * *', $$
+  select net.http_post(url := 'https://<ref>.supabase.co/functions/v1/declaration-ai',
+    headers := jsonb_build_object('Authorization', 'Bearer ' ||
+      (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')), timeout_milliseconds := 120000)
+$$);
 select cron.schedule('fiscal-tick', '*/15 * * * *', $$ select public.fiscal_tick() $$);
 select cron.schedule('watchlist-expire', '7 * * * *', $$ select public.watchlist_expire() $$);
 ```
