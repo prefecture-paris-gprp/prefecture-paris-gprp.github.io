@@ -5,8 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { TextArea } from '@/components/ui/Field';
 import { Alert, Badge } from '@/components/ui/Feedback';
 import { useToast } from '@/components/ui/Toast';
-import { formatEuro } from '@/lib/format';
-import { periodMonday } from '@/lib/period';
+import { formatEuro, periodDays } from '@/lib/format';
 import type { Declaration } from '@/types/db';
 import { applyValues, CLASSES, compare, parseReleve, type Classe, type Comparaison, type ReleveApply } from './releve';
 
@@ -18,9 +17,11 @@ function saveClasses(company: string, v: Record<string, Classe>) {
   try { localStorage.setItem(storeKey(company), JSON.stringify(v)); } catch { /* stockage indisponible */ }
 }
 
-function weekOf(period: string) {
-  const a = periodMonday(period); const b = new Date(a); b.setUTCDate(a.getUTCDate() + 6);
-  return { debut: a.toISOString().slice(0, 10), fin: b.toISOString().slice(0, 10) };
+/** Jours couverts par la déclaration (figés à son dépôt ; semaine de l'entreprise). */
+function weekOf(d: Pick<Declaration, 'period' | 'period_start' | 'period_end'>) {
+  if (d.period_start && d.period_end) return { debut: d.period_start, fin: d.period_end };
+  const w = periodDays(d.period)!;
+  return { debut: w.start, fin: w.end };
 }
 const frDay = (iso: string) => iso.split('-').reverse().join('/');
 
@@ -30,7 +31,7 @@ export function ReleveCompareModal({ d, onClose, onApply }: { d: Declaration; on
   const [text, setText] = useState('');
   const [onlyWeek, setOnlyWeek] = useState(true);
   const [classes, setClasses] = useState<Record<string, Classe>>(() => loadClasses(d.company_id));
-  const week = useMemo(() => weekOf(d.period), [d.period]);
+  const week = useMemo(() => weekOf(d), [d]);
   const parsed = useMemo(() => parseReleve(text), [text]);
   const cmp = useMemo(() => compare(parsed.lignes, onlyWeek ? week : null, classes, d.salaries), [parsed, onlyWeek, week, classes, d.salaries]);
   const setClasse = (g: string, c: Classe) => setClasses((cur) => { const next = { ...cur, [g]: c }; saveClasses(d.company_id, next); return next; });

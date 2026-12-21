@@ -22,7 +22,7 @@ interface Overview {
 
 /** Ce que l'entreprise doit savoir sur son imposition, calculé par le serveur
  *  avec exactement les règles appliquées au dépôt. */
-export function TaxOverview({ companyId, employees }: { companyId: string; employees: CompanyEmployee[] }) {
+export function TaxOverview({ companyId, employees, weekStart = 1 }: { companyId: string; employees: CompanyEmployee[]; weekStart?: number }) {
   const q = useQuery(async () => unwrap(await supabase.rpc('company_tax_overview', { p_company: companyId })) as Overview, [companyId]);
   return <AsyncView state={q}>{(o) => {
     if (!o?.rules) return <Alert tone="warning">Situation fiscale indisponible : aucune règle fiscale en vigueur ou migration manquante.</Alert>;
@@ -31,13 +31,13 @@ export function TaxOverview({ companyId, employees }: { companyId: string; emplo
     return (
       <div className="space-y-6">
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard label="Période à déclarer" value={<span className="text-xl">{formatPeriod(o.period)}</span>} icon={<CalendarClock />}
+          <StatCard label="Période à déclarer" value={<span className="text-xl">{formatPeriod(o.period, weekStart)}</span>} icon={<CalendarClock />}
             hint={o.waived ? 'Semaine dispensée' : o.declared ? 'Déclaration déposée' : `Avant le ${formatDateTime(o.deadline)}`} />
           <StatCard label="Montant restant dû" value={formatEuro(o.amountDue)} icon={<Landmark />} hint="À régler au plus tard le dimanche 23h59 de la semaine d’émission" />
           <StatCard label="Salariés actifs" value={o.activeEmployees} icon={<Users />} />
           <StatCard label="Masse salariale habituelle" value={formatEuro(o.weeklyPayroll)} icon={<Percent />} hint="par semaine" />
         </div>
-        {!o.declared && <Alert tone="warning" title="Déclaration à déposer">La déclaration de la {formatPeriod(o.period).toLowerCase()} doit être déposée avant
+        {!o.declared && <Alert tone="warning" title="Déclaration à déposer">La déclaration de la {formatPeriod(o.period, weekStart).toLowerCase()} doit être déposée avant
           le {formatDateTime(o.deadline)} ({deadlineLabel(o.rules.delaiJours)}). Après cette échéance, une majoration de {o.rules.majoration} % s’applique automatiquement.</Alert>}
         {o.exemption && <Alert tone="success" title={`Exonération : semaine ${o.exemption.rang} sur ${o.exemption.sur}`}>
           Réduction de {Math.round(o.exemption.exoIS * f * 10) / 10} % sur l’impôt et de {Math.round(o.exemption.exoCot * f * 10) / 10} % sur les cotisations

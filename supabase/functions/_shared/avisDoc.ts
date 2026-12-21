@@ -12,6 +12,7 @@ export interface AvisSnapshot {
   declaration?: {
     period?: string; declarant_name?: string; submitted_at?: string; ca?: number; charges?: number; masse?: number; resultat?: number;
     impot_brut?: number; impot?: number; cotisations_brutes?: number; cotisations?: number; maj_pct?: number | string; majoration?: number; credit?: number;
+    period_start?: string | null; period_end?: string | null;
     total?: number; taux_is?: number | string | null; taux_cot?: number | string | null; rectificative?: boolean; version?: number;
     detail?: { is?: AvisTranche[]; cot?: AvisTranche[]; cotBase?: string; salaries?: { nom: string; salaire: number; cotisation: number }[];
       autres?: { id: string; nom: string; assiette?: string; calcul?: string; taux?: number | null; base?: number | null; brut: number; montant: number }[] };
@@ -52,7 +53,8 @@ export function avisSvg(a: AvisDoc): string {
     `Émis le ${longDate(a.issued_at)}`, M);
   let y = y0 + 44;
   const half = inner / 2;
-  const f1 = field(M, y, 'Entreprise', a.snapshot.company?.name ?? '—', half - 20), f2 = field(M + half, y, 'Période', d.period ? weekLabel(d.period) : '—', half - 20);
+  const f1 = field(M, y, 'Entreprise', a.snapshot.company?.name ?? '—', half - 20), f2 = field(M + half, y, 'Période', d.period ? (d.period_start && d.period_end
+    ? `Semaine ${Number(d.period.slice(6))} · ${longDate(d.period_start)} – ${longDate(d.period_end)}` : weekLabel(d.period)) : '—', half - 20);
   els.push(...f1.els, ...f2.els); y += Math.max(f1.h, f2.h) + 14;
   const f3 = field(M, y, 'Déclarant', d.declarant_name ?? '—', half - 20),
     f4 = field(M + half, y, d.rectificative ? 'Déclaration rectificative du' : 'Déposée le', longDate(d.submitted_at ?? null), half - 20);

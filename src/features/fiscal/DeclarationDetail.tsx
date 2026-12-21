@@ -7,7 +7,7 @@ import { Alert, Badge } from '@/components/ui/Feedback';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
-import { formatDateTime, formatEuro, formatPeriod } from '@/lib/format';
+import { formatDateTime, formatDeclPeriod, formatEuro } from '@/lib/format';
 import type { AutreLigne, AutresDetail, ChargesCap, Declaration, DeclarationPreview, Tranche } from '@/types/db';
 import { DECL_STATUS } from '@/features/companies/api';
 import { ReleveCompareModal } from './ReleveCompare';
@@ -139,7 +139,7 @@ export function DeclarationSummary({ d, onChanged, onApplyReleve }: { d: Declara
         {d.no_activity && <Badge>Sans activité</Badge>}
       </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        <dt className="text-muted">Période</dt><dd>{formatPeriod(d.period)}</dd>
+        <dt className="text-muted">Période</dt><dd>{formatDeclPeriod(d)}</dd>
         <dt className="text-muted">Déclarant</dt><dd>{d.declarant_name}</dd>
         <dt className="text-muted">Déposée le</dt><dd>{formatDateTime(d.submitted_at)} (échéance {formatDateTime(d.deadline)})</dd>
         {d.account_balance != null && <><dt className="text-muted">Solde du compte</dt><dd>{formatEuro(d.account_balance)}</dd></>}
