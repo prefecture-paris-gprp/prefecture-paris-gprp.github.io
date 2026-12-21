@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ClipboardPaste } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { unwrap, useQuery } from '@/lib/useQuery';
 import { Button } from '@/components/ui/Button';
@@ -8,10 +9,11 @@ import { Alert } from '@/components/ui/Feedback';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
-import { formatDateTime, formatDeclPeriod, formatPeriod } from '@/lib/format';
+import { formatDateTime, formatDeclPeriod, formatPeriod, periodDays } from '@/lib/format';
+import { ReleveFillModal } from './ReleveCompare';
 import type { CompanyEmployee, Declaration, DeclarationPreview } from '@/types/db';
 import { CalculationBreakdown } from './DeclarationDetail';
-import type { ReleveApply } from './releve';
+import { nameKey, type ReleveApply } from './releve';
 
 interface Line { nom: string; salaire: string; employee_id?: string }
 const JUSTIF_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
@@ -42,6 +44,12 @@ export function DeclarationForm({ companyId, weekStart = 1, employees, rectifies
   const [preview, setPreview] = useState<DeclarationPreview | null>(null);
   const [previewErr, setPreviewErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [releve, setReleve] = useState(false);
+  const week = useMemo(() => {
+    if (rectifies?.period_start && rectifies.period_end) return { debut: rectifies.period_start, fin: rectifies.period_end };
+    const w = periodDays(period, weekStart);
+    return w ? { debut: w.start, fin: w.end } : null;
+  }, [rectifies, period, weekStart]);
   const [files, setFiles] = useState<File[]>([]);
   const justified = files.length > 0;
 
@@ -140,6 +148,16 @@ export function DeclarationForm({ companyId, weekStart = 1, employees, rectifies
           hint="Une semaine va du lundi au dimanche ; elle se déclare à partir du lundi suivant.">
           {choices.map((c) => <option key={c.p} value={c.p} disabled={c.disabled}>{formatPeriod(c.p, weekStart)} — {c.note}</option>)}
         </SelectField>)}
+      {week && <div className="flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-primary/50 bg-primary-soft/40 p-3 text-sm">
+        <span className="flex-1">Gagnez du temps : collez votre relevé bancaire, le chiffre d’affaires, les charges et les salaires de la semaine sont remplis automatiquement.</span>
+        <Button size="sm" variant="secondary" onClick={() => setReleve(true)}><ClipboardPaste /> Remplir avec le relevé</Button>
+      </div>}
+      {releve && week && <ReleveFillModal companyId={companyId} week={week} onClose={() => setReleve(false)} onApply={(v) => {
+        setNoActivity(false); setCa(String(v.ca)); setCharges(String(v.charges)); setChargesTouched(true);
+        setLines(v.salaries.map((s) => ({ nom: s.nom, salaire: String(s.salaire), employee_id: employees.find((e) => nameKey(e.full_name) === nameKey(s.nom))?.id })));
+        setNote((n) => (n.trim() ? n : v.note)); setReleve(false);
+        toast('success', 'Déclaration remplie d’après le relevé : vérifiez avant de déposer');
+      }} />}
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={noActivity} onChange={(e) => setNoActivity(e.target.checked)} /> Aucune activité sur la période</label>
       {!noActivity && (<>
         <div className="grid gap-3 sm:grid-cols-2">
