@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, Info, OctagonAlert, RefreshCw } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info, OctagonAlert, RefreshCw, Sparkles } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { useAuth } from '@/auth/AuthProvider';
@@ -44,16 +44,18 @@ export function AlertsPanel({ declarationId, onChange }: { declarationId: string
     .then(({ data }) => setList((data ?? []) as DeclarationAlert[]));
   useEffect(() => { void load(); }, [declarationId]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!list) return <Spinner label="Contrôle…" />;
-  if (list.length === 0) return <p className="flex items-center gap-1.5 rounded-lg bg-green-50 p-2 text-sm text-green-800"><CheckCircle2 className="h-4 w-4" /> Aucune incohérence détectée.</p>;
+  const ia = <AiReviewCard declarationId={declarationId} onDone={() => { void load(); onChange?.(); }} />;
+  if (list.length === 0) return <div className="space-y-2"><p className="flex items-center gap-1.5 rounded-lg bg-green-50 p-2 text-sm text-green-800"><CheckCircle2 className="h-4 w-4" /> Aucune incohérence détectée par les contrôles.</p>{ia}</div>;
   return (
     <div className="space-y-2" data-testid="declaration-alerts">
       <p className="field-label">Contrôle automatique</p>
       {list.map((a) => {
         const L = LEVELS[a.level];
+        const fromIa = a.code.startsWith('ia_');
         return (
           <div key={a.id} className={`rounded-lg border p-2 text-sm ${a.resolved_at ? 'border-border bg-surface-2 text-muted' : L.cls}`}>
-            <div className="flex items-start gap-2"><L.Icon className="mt-0.5 h-4 w-4 shrink-0" />
-              <div className="min-w-0 flex-1"><b>{L.label}</b> — {a.message}
+            <div className="flex items-start gap-2">{fromIa ? <Sparkles className="mt-0.5 h-4 w-4 shrink-0" aria-label="Analyse IA" /> : <L.Icon className="mt-0.5 h-4 w-4 shrink-0" />}
+              <div className="min-w-0 flex-1"><b>{L.label}</b> — {fromIa ? a.message.replace(/^IA — /, '') : a.message}{fromIa && <span className="ml-1 rounded bg-white/60 px-1 text-[10px] font-semibold uppercase">IA</span>}
                 {a.resolved_at && <p className="mt-1 text-xs">Classée par {a.resolved_by_name} le {formatDateTime(a.resolved_at)} : « {a.resolution_note} »</p>}</div>
               {!a.resolved_at && can({ all: ['finance.declarations'] }) && resolving !== a.id && <Button size="sm" variant="secondary" onClick={() => { setResolving(a.id); setNote(''); }}>Classer</Button>}
             </div>
@@ -64,7 +66,92 @@ export function AlertsPanel({ declarationId, onChange }: { declarationId: string
               }}>Confirmer</Button></div>}
           </div>);
       })}
+      {ia}
     </div>
+  );
+}
+
+export interface AiReview { declaration_id: string; status: 'pending' | 'running' | 'done' | 'error'; resume: string | null; risque: number | null;
+  anomalies: { titre: string; explication: string; niveau: number }[]; error: string | null; model: string | null; analysed_at: string | null; requested_by_name: string | null; attempts: number }
+
+const RISQUES = ['Rien à signaler', 'Risque faible', 'Risque moyen', 'Risque élevé'] as const;
+const RISQUE_CLS = ['bg-green-50 text-green-800 border-green-200', 'bg-sky-50 text-sky-800 border-sky-200', 'bg-amber-50 text-amber-900 border-amber-300', 'bg-red-50 text-red-800 border-red-300'] as const;
+
+/** Lance l'analyse IA d'une déclaration tout de suite (agents des déclarations). */
+export async function runDeclarationAi(declarationId: string): Promise<void> {
+  const { data, error } = await supabase.functions.invoke('declaration-ai', { body: { declaration: declarationId } });
+  if (error) {
+    const ctx = (error as { context?: Response }).context;
+    const msg = ctx && typeof ctx.json === 'function' ? await ctx.json().then((j: { error?: string }) => j.error).catch(() => null) : null;
+    throw new Error(msg ?? error.message);
+  }
+  if ((data as { error?: string } | null)?.error) throw new Error((data as { error: string }).error);
+}
+
+/** Résumé de l'analyse IA (Gemini) d'une déclaration, avec relance manuelle. */
+export function AiReviewCard({ declarationId, onDone }: { declarationId: string; onDone?: () => void }) {
+  const { can } = useAuth();
+  const toast = useToast();
+  const [r, setR] = useState<AiReview | null | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const load = () => supabase.from('declaration_ai_reviews').select('*').eq('declaration_id', declarationId).maybeSingle()
+    .then(({ data }) => setR((data ?? null) as AiReview | null));
+  useEffect(() => { void load(); }, [declarationId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Analyse en attente : on revient voir toutes les 15 secondes.
+  useEffect(() => {
+    if (!r || (r.status !== 'pending' && r.status !== 'running')) return;
+    const t = setInterval(() => { void load().then(() => onDone?.()); }, 15000);
+    return () => clearInterval(t);
+  }, [r?.status]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (r === undefined) return null;
+  const canRun = can({ all: ['finance.declarations'] });
+  const run = async () => {
+    setBusy(true);
+    try { await runDeclarationAi(declarationId); toast('success', 'Analyse IA terminée'); }
+    catch (e) { toast('danger', errorMessage(e)); }
+    finally { setBusy(false); await load(); onDone?.(); }
+  };
+  const risque = r?.status === 'done' ? Math.min(3, Math.max(0, r.risque ?? 0)) : null;
+  return (
+    <div className={`rounded-lg border p-2 text-sm ${risque !== null ? RISQUE_CLS[risque] : 'border-border bg-surface-2'}`} data-testid="declaration-ai">
+      <div className="flex flex-wrap items-center gap-2">
+        <Sparkles className="h-4 w-4 shrink-0" />
+        <b className="flex-1">Analyse IA{risque !== null ? ` — ${RISQUES[risque]}` : ''}</b>
+        {canRun && <Button size="sm" variant="secondary" loading={busy} onClick={run}>{r ? 'Relancer l’analyse' : 'Analyser avec l’IA'}</Button>}
+      </div>
+      {!r && <p className="mt-1 text-xs text-muted">Pas encore analysée par l’IA.</p>}
+      {r && (r.status === 'pending' || r.status === 'running') && <p className="mt-1 flex items-center gap-1.5 text-xs text-muted"><Spinner label="Analyse en cours (quelques minutes au plus)…" /></p>}
+      {r?.status === 'error' && <p className="mt-1 text-xs text-red-700">Échec de l’analyse{r.attempts < 3 ? ' (nouvel essai automatique)' : ''} : {r.error}</p>}
+      {r?.status === 'done' && <>
+        {r.resume && <p className="mt-1">{r.resume}</p>}
+        {r.anomalies.length === 0 && <p className="mt-1 text-xs">Aucune anomalie relevée par l’IA.</p>}
+        <p className="mt-1 text-xs opacity-80">Analysée le {formatDateTime(r.analysed_at ?? '')}{r.requested_by_name ? ` à la demande de ${r.requested_by_name}` : ''}. Les anomalies relevées figurent dans les alertes ci-dessus (marquées IA) ; l’IA peut se tromper : vérifiez avant de sanctionner.</p>
+      </>}
+    </div>
+  );
+}
+
+/** Réglage : analyse IA automatique de chaque déclaration déposée. */
+function AiSettingsCard({ edit }: { edit: boolean }) {
+  const toast = useToast();
+  const q = useQuery(async () => unwrap(await supabase.rpc('declaration_ai_settings')) as { actif: boolean; enAttente: number; erreurs: number }, []);
+  const [busy, setBusy] = useState(false);
+  return (
+    <Card title="Analyse par l’IA (Gemini)">
+      <AsyncView state={q}>{(v) => (
+        <div className="space-y-2 text-sm">
+          <p className="text-muted">En plus des contrôles ci-dessous, chaque déclaration déposée est relue par l’IA, qui compare avec l’historique de l’entreprise, ses registres et les entreprises du même secteur. Les anomalies trouvées s’ajoutent aux alertes (marquées IA) et préviennent les agents au même seuil.</p>
+          <label className="flex items-center gap-2 font-medium">
+            <input type="checkbox" disabled={!edit || busy} checked={v.actif} onChange={async (e) => {
+              setBusy(true);
+              try { unwrap(await supabase.rpc('declaration_ai_settings_save', { p_actif: e.target.checked })); await q.reload(); toast('success', e.target.checked ? 'Analyse IA activée' : 'Analyse IA désactivée'); }
+              catch (err) { toast('danger', errorMessage(err)); } finally { setBusy(false); }
+            }} />
+            Analyser automatiquement chaque déclaration déposée
+          </label>
+          <p className="text-xs text-muted">{v.enAttente} en attente d’analyse{v.erreurs ? ` · ${v.erreurs} en échec` : ''}. Un agent peut aussi lancer ou relancer l’analyse depuis une déclaration.</p>
+        </div>)}</AsyncView>
+    </Card>
   );
 }
 
@@ -134,6 +221,7 @@ export function DeclarationAlertsPage() {
               </SelectField>
             </fieldset>
           </Card>
+          <AiSettingsCard edit={edit} />
           <Card title="Contrôles" padded={false}>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
