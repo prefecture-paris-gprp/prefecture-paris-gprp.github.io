@@ -188,6 +188,7 @@ export interface WatchEntry {
   id: string; ref: string; last_name: string; first_name: string | null; birth_date: string | null; discord_id: string | null; aliases: string[]; level: string;
   reason: string; instructions: string | null; status: 'a_valider' | 'actif' | 'leve' | 'expire' | 'rejete'; valid_until: string | null;
   created_by: string | null; created_by_name: string | null; created_at: string; close_reason: string | null;
+  validated_at?: string | null; photo_path?: string | null; details?: Record<string, string | boolean>;
 }
 export interface LookupResult {
   appointments: { expected_visitor_id: string; appointment_id: string; expected_at: string; host_name: string | null; service_name: string | null;
