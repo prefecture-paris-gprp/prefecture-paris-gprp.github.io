@@ -162,3 +162,19 @@ select tests.ok((select count(*) from public.visits_registry) = 0 and (select co
   'un agent hors Sécurité ne voit ni registre, ni fiches, ni objets');
 select tests.throws($$select public.security_lookup('Carter', null, null, null)$$, 'ni le contrôle d''entrée', '42501');
 select tests.logout();
+
+-- Fiche de signalement : photo et signalement détaillé
+create function tests.watch115(p uuid) returns public.watchlist_entries language sql security definer set search_path = '' as $$ select * from public.watchlist_entries where id = p $$;
+grant execute on function tests.watch115(uuid) to authenticated;
+create temp table k115(id uuid); grant all on k115 to authenticated;
+select tests.login((select chef from u));
+insert into k115 select public.watchlist_save(null, jsonb_build_object('last_name', 'Fiche', 'first_name', 'Test', 'level', 'actif', 'reason', 'Vol à l''étalage',
+  'instructions', 'Ne pas intervenir seul', 'photo_path', '0b6e1c9e-8a7f-4a52-9c1e-2f3d4c5b6a71.jpg',
+  'details', jsonb_build_object('taille', '1m80', 'signes', 'Tatouage main droite', 'arme', true, 'fuite', false, 'inconnu', 'x', 'cheveux', '  ')));
+select tests.ok((select photo_path = '0b6e1c9e-8a7f-4a52-9c1e-2f3d4c5b6a71.jpg' and details = '{"taille": "1m80", "signes": "Tatouage main droite", "arme": true}'::jsonb
+  from tests.watch115((select id from k115))), 'photo et signalement détaillé enregistrés (champs inconnus et vides ignorés)');
+select tests.throws($$select public.watchlist_save(null, '{"last_name":"X","level":"actif","reason":"r","photo_path":"../autre.jpg"}')$$, 'chemin de photo refusé', '22023');
+select tests.throws($$select public.watchlist_save(null, jsonb_build_object('last_name', 'X', 'level', 'actif', 'reason', 'r', 'details', jsonb_build_object('taille', repeat('x', 200))))$$, 'champ trop long refusé', '22023');
+select public.watchlist_save((select id from k115), jsonb_build_object('last_name', 'Fiche', 'level', 'actif', 'reason', 'Vol', 'details', '{}'::jsonb), 'Photo retirée');
+select tests.ok((select photo_path is null and details = '{}'::jsonb from tests.watch115((select id from k115))), 'photo et détails modifiables');
+select tests.logout();
