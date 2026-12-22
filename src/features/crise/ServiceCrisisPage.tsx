@@ -12,13 +12,14 @@ import { SelectField, TextArea, TextField } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
-import { MOB, SITUATION, loadDispositif, type Mission, subscribeDispositif, type CrisisService, type FicheDetail, type MobStatus, type MyDispositif, type Situation } from './api';
+import { MOB, SITUATION, loadDispositif, typeLabel, type Mission, subscribeDispositif, type CrisisService, type FicheDetail, type MobStatus, type MyDispositif, type Situation } from './api';
+import { OperationTab } from './operation/OperationTab';
 import {
   ActiveBanner, Communications, DispositifFiche, DocList, FicheSummary, Info, JournalList, LevelBadge, MessageModal, MissionCard, Prose, RapportList, SituationGrid, StatusBadge, Tabs, TypeBadge,
 } from './components';
 
 const CarteTab = lazy(() => import('./map/CarteTab'));
-type Tab = 'situation' | 'carte' | 'missions' | 'mobilisation' | 'rapports' | 'communication' | 'documents' | 'journal';
+type Tab = 'operation' | 'situation' | 'carte' | 'missions' | 'mobilisation' | 'rapports' | 'communication' | 'documents' | 'journal';
 
 /** Onglet ORSEC / NOVI d'un service engagé. */
 export function ServiceCrisisPage() {
@@ -50,9 +51,10 @@ export function ServiceCrisisPage() {
         { id: 'mobilisation', label: 'Mobilisation' }, { id: 'rapports', label: 'Comptes rendus' },
         { id: 'communication', label: 'Communication', count: unanswered, alert: true }, { id: 'documents', label: 'Documents', count: data.docs.length }, { id: 'journal', label: 'Historique' },
       ];
+      if (d.type === 'OPERATION') tabs.splice(1, 0, { id: 'operation', label: 'Opération' });
       return (
         <>
-          <PageHeader eyebrow={`${s.account_name} · ${d.type}`} title={d.name}
+          <PageHeader eyebrow={`${s.account_name} · ${typeLabel(d.type)}`} title={d.name}
             subtitle={<Link className="underline" to={`/crise/service/${account}`}>← Dispositifs du service</Link>} />
           <ActiveBanner d={d}>
             <p>Votre service est engagé dans ce dispositif. Consultez les consignes et vos missions, puis tenez la Préfecture informée.</p>
@@ -79,6 +81,8 @@ export function ServiceCrisisPage() {
               </Card>
               {d.status === 'cloture' && d.bilan && <Card title="Bilan final" icon={<ClipboardList />}><Prose text={d.bilan} /></Card>}
             </div>)}
+          {tab === 'operation' && d.type === 'OPERATION' && <OperationTab d={d} account={account} manage={false} canAct={live && member}
+            services={data.services.map((x) => ({ account_id: x.account_id, account_name: x.account_name }))} />}
           {tab === 'carte' && <Suspense fallback={<p className="text-sm text-muted">Chargement de la carte…</p>}><CarteTab d={d} editable={false} /></Suspense>}
           {tab === 'missions' && (
             <Card title="Missions du service" icon={<ClipboardList />}>

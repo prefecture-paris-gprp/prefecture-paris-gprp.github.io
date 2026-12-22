@@ -15,7 +15,7 @@ import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { formatDateTime } from '@/lib/format';
 import {
-  DOC_CAT, MOB, groupAccounts, PRIORITY, PRIORITY_ORDER, isLate, type Priority, loadDispositif, repName, subscribeDispositif, type CrisisDoc, type CrisisMessage, type CrisisService, type DispositifData, type Fiche,
+  DOC_CAT, MOB, typeLabel, groupAccounts, PRIORITY, PRIORITY_ORDER, isLate, type Priority, loadDispositif, repName, subscribeDispositif, type CrisisDoc, type CrisisMessage, type CrisisService, type DispositifData, type Fiche,
   type FicheOverview, type Mission,
 } from './api';
 import {
@@ -23,8 +23,10 @@ import {
   isoToLocal, localToIso,
 } from './components';
 import { DispositifModal } from './DispositifForm';
+import { OperationTab } from './operation/OperationTab';
+import { bilanText, type OpBilan } from './operation/model';
 
-type Tab = 'situation' | 'carte' | 'services' | 'consignes' | 'communication' | 'rapports' | 'documents' | 'journal';
+type Tab = 'operation' | 'situation' | 'carte' | 'services' | 'consignes' | 'communication' | 'rapports' | 'documents' | 'journal';
 const CarteTab = lazy(() => import('./map/CarteTab'));
 
 /** Pilotage d'un dispositif par la Préfecture. */
@@ -80,9 +82,10 @@ function Content({ data, manage, tab, setTab, reload }: { data: Loaded; manage: 
     { id: 'consignes', label: 'Fiche et consignes' }, { id: 'communication', label: 'Communication', count: pending.length, alert: true },
     { id: 'rapports', label: 'Comptes rendus', count: rapports.length }, { id: 'documents', label: 'Documents', count: docs.length }, { id: 'journal', label: 'Journal' },
   ];
+  if (d.type === 'OPERATION') tabs.splice(1, 0, { id: 'operation', label: 'Opération' });
   return (
     <>
-      <PageHeader eyebrow={`${d.type} · ${d.ref}`} title={d.name} subtitle={<Link className="underline" to="/crise">← Gestion des crises</Link>}
+      <PageHeader eyebrow={`${typeLabel(d.type)} · ${d.ref}`} title={d.name} subtitle={<Link className="underline" to="/crise">← Gestion des crises</Link>}
         actions={manage && <>
           {open && <Button variant="secondary" onClick={() => setEdit(true)}><Pencil /> Modifier</Button>}
           {d.status === 'preparation' && <Button variant="danger" onClick={() => setActivate(true)}><Siren /> ACTIVER LE DISPOSITIF</Button>}
@@ -105,6 +108,8 @@ function Content({ data, manage, tab, setTab, reload }: { data: Loaded; manage: 
         Clôturé le {formatDateTime(d.closed_at)} : {d.close_reason}. Les informations restent consultables.</Alert></div>}
       <Card className="mb-6"><SituationGrid d={d} /></Card>
       <Tabs<Tab> tabs={tabs} value={tab} onChange={setTab} />
+      {tab === 'operation' && d.type === 'OPERATION' && <OperationTab d={d} account={null} manage={manage && open} canAct={manage && live}
+        services={services.map((s) => ({ account_id: s.account_id, account_name: s.account_name }))} />}
       {tab === 'situation' && <SituationTab data={data} onOpen={setDetail} />}
       {tab === 'carte' && <Suspense fallback={<p className="text-sm text-muted">Chargement de la carte…</p>}><CarteTab d={d} editable={manage && open} /></Suspense>}
       {tab === 'services' && <ServicesTab data={data} manage={manage && open} reload={reloadNow} />}
@@ -141,7 +146,7 @@ function Content({ data, manage, tab, setTab, reload }: { data: Loaded; manage: 
       {msg && <MessageModal dispositifId={d.id} kind={msg} accountId={msgTo} accounts={services.map((s) => ({ id: s.account_id, name: s.account_name }))}
         onClose={() => setMsg(null)} onDone={reloadNow} />}
       {activate && <ActivateModal data={data} onClose={() => setActivate(false)} onDone={reloadNow} />}
-      {close && <CloseModal id={d.id} onClose={() => setClose(false)} onDone={reloadNow} />}
+      {close && <CloseModal id={d.id} operation={d.type === 'OPERATION'} onClose={() => setClose(false)} onDone={reloadNow} />}
       <ConfirmDialog open={reactivate} title="Réactiver le dispositif" tone="danger" reason="required" confirmLabel="Réactiver"
         message="Le dispositif redevient actif ; les services engagés sont de nouveau prévenus. L’opération est tracée au journal."
         onClose={() => setReactivate(false)} onConfirm={async (reason) => {
@@ -415,9 +420,16 @@ function ActivateModal({ data, onClose, onDone }: { data: Loaded; onClose: () =>
   );
 }
 
-function CloseModal({ id, onClose, onDone }: { id: string; onClose: () => void; onDone: () => void }) {
+function CloseModal({ id, operation, onClose, onDone }: { id: string; operation?: boolean; onClose: () => void; onDone: () => void }) {
   const toast = useToast();
   const [f, setF] = useState({ reason: '', at: isoToLocal(new Date().toISOString()), authority: '', observations: '', bilan: '' });
+  // Opération : bilan chiffré proposé à partir des résultats saisis.
+  useEffect(() => {
+    if (!operation) return;
+    void supabase.rpc('crise_op_bilan', { p_dispositif: id }).then(({ data }) => {
+      if (data) setF((x) => (x.bilan ? x : { ...x, bilan: bilanText(data as OpBilan) }));
+    });
+  }, [id, operation]);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   return (

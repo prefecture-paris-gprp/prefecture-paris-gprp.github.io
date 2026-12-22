@@ -183,7 +183,7 @@ function ModeleEditor({ m, copy, onClose, onSaved }: { m?: Modele; copy?: boolea
           <TextField label="Sous-catégorie" value={f.subcategory ?? ''} onChange={set('subcategory')} maxLength={80} />
           <SelectField label="Famille de risque" value={f.famille} onChange={set('famille')}>
             {(Object.keys(FAMILLES) as Famille[]).map((k) => <option key={k} value={k}>{FAMILLES[k].label}</option>)}</SelectField>
-          <SelectField label="Type" value={f.type} onChange={set('type')}><option value="ORSEC">ORSEC</option><option value="NOVI">NOVI</option></SelectField>
+          <SelectField label="Type" value={f.type} onChange={set('type')}><option value="ORSEC">ORSEC</option><option value="NOVI">NOVI</option><option value="OPERATION">OPÉRATION (place nette, contrôles…)</option></SelectField>
           <SelectField label="Gravité par défaut" value={f.gravity} onChange={set('gravity')}>
             {(Object.keys(GRAVITY) as Gravity[]).map((k) => <option key={k} value={k}>{GRAVITY[k].label}</option>)}</SelectField>
           <SelectField label="Priorité par défaut" value={f.priority} onChange={set('priority')}>
