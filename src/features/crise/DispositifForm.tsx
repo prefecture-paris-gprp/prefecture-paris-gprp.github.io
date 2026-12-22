@@ -135,7 +135,7 @@ export function DispositifModal({ d, modele, accounts = [], onClose, onSaved }: 
         <Section title="Informations générales">
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2"><TextField label="Nom du dispositif" required value={f.name} onChange={set('name')} maxLength={120} /></div>
-            <SelectField label="Type de dispositif" required value={f.type} onChange={set('type')}><option value="ORSEC">ORSEC</option><option value="NOVI">NOVI</option></SelectField>
+            <SelectField label="Type de dispositif" required value={f.type} onChange={set('type')}><option value="ORSEC">ORSEC</option><option value="NOVI">NOVI</option><option value="OPERATION">OPÉRATION (place nette, contrôles…)</option></SelectField>
             <TextField label="Numéro de référence" value={f.ref} onChange={set('ref')} maxLength={40} hint={d ? undefined : 'Laissez vide pour une référence automatique.'} />
             <SelectField label="Catégorie" value={f.category} onChange={set('category')} disabled={lockedFamily}>
               <option value="">—</option>{(Object.keys(CATEGORIES) as Category[]).map((k) => <option key={k} value={k}>{CATEGORIES[k]}</option>)}

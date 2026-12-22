@@ -28,7 +28,7 @@ export function StatusBadge({ status }: { status: CrisisStatus }) {
   return <Badge tone={STATUS[status].tone}>{STATUS[status].label}</Badge>;
 }
 export function TypeBadge({ type }: { type: string }) {
-  return <span className={`inline-flex rounded-md px-1.5 py-0.5 text-xs font-bold tracking-wider text-white ${type === 'NOVI' ? 'bg-violet-700' : 'bg-blue-800'}`}>{type}</span>;
+  return <span className={`inline-flex rounded-md px-1.5 py-0.5 text-xs font-bold tracking-wider text-white ${type === 'NOVI' ? 'bg-violet-700' : type === 'OPERATION' ? 'bg-red-700' : 'bg-blue-800'}`}>{type === 'OPERATION' ? 'OPÉRATION' : type}</span>;
 }
 
 export function GravityBadge({ g }: { g: Gravity | null | undefined }) {

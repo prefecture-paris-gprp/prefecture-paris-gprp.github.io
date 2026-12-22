@@ -1,7 +1,9 @@
 import type { Attachment } from '@/components/ui/Attachments';
 import { supabase } from '@/lib/supabase';
 
-export type CrisisType = 'ORSEC' | 'NOVI';
+export type CrisisType = 'ORSEC' | 'NOVI' | 'OPERATION';
+/** Libellé affiché du type (OPERATION → OPÉRATION). */
+export const typeLabel = (t: string) => (t === 'OPERATION' ? 'OPÉRATION' : t);
 export type CrisisStatus = 'preparation' | 'actif' | 'cloture';
 export type CrisisLevel = 'veille' | 'pre_alerte' | 'activation' | 'renforcee' | 'levee';
 export type MissionStatus = 'non_prise' | 'prise' | 'en_cours' | 'terminee' | 'bloquee' | 'intervention';
