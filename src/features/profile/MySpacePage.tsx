@@ -20,6 +20,7 @@ import { statusBadge } from '@/features/admin/AccountsPage';
 import { checkImageFile, squareThumbnail } from './image';
 import { HrRecords } from '@/features/rh/HrRecords';
 import { JbProfileBadge } from '@/features/jean-binocle/Badge';
+import { BetaBadge } from '@/components/ui/BetaBadge';
 
 function PhotoCard() {
   const { session, userId, profile, refresh } = useAuth();
@@ -103,7 +104,9 @@ export function MySpacePage() {
             <p className="break-words text-xl font-semibold">{name}</p>
             <p className="text-sm text-muted">{[gradeName, serviceName].filter(Boolean).join(' · ') || 'Grade et service non attribués'}</p>
           </div>
-          {profile && <span className="flex flex-wrap items-center gap-2 pb-2 sm:ml-auto"><JbProfileBadge /><Badge tone={statusBadge(profile).tone}>{statusBadge(profile).label}</Badge></span>}
+          {profile && <span className="flex flex-wrap items-center gap-2 pb-2 sm:ml-auto"><JbProfileBadge />{profile.beta_tester_at && (
+            <span title="Bêta-testeur du site" className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-br from-violet-100 to-fuchsia-100 px-2.5 py-1 text-xs font-bold text-violet-800 shadow-sm dark:from-violet-900/60 dark:to-fuchsia-900/60 dark:text-violet-100">
+              <BetaBadge size="xs" />Bêta-testeur</span>)}<Badge tone={statusBadge(profile).tone}>{statusBadge(profile).label}</Badge></span>}
         </div>
       </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
