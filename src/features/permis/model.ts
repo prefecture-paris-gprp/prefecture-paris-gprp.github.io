@@ -5,7 +5,7 @@ export type DureeUnite = 'heures' | 'jours' | 'semaines' | 'mois';
 
 export interface Retention {
   id: string; ref: string; holder_name: string; holder_birth: string | null; holder_phone: string | null; permit_number: string | null;
-  vehicle: string | null; retained_at: string; place: string | null; service: string | null; officer: string | null;
+  vehicle: string | null; locker: string | null; photo_path: string | null; retained_at: string; place: string | null; service: string | null; officer: string | null;
   infraction: Infraction; facts: string; status: 'en_attente' | 'traitee'; decision: 'annulee' | 'suspension' | null;
   suspension_amount: number | null; suspension_unit: DureeUnite | null; suspension_start: string | null; suspension_end: string | null;
   decision_reasons: string | null; decided_at: string | null; decided_by_name: string | null;

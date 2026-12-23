@@ -3,6 +3,7 @@
 -- Une rétention est saisie « en attente ». Son traitement la passe « traitée »
 -- avec une décision : annulation de la rétention (restitution du permis) ou
 -- suspension pour une durée donnée. Motifs obligatoires, tout est tracé.
+-- Photo du permis (stockage privé) et nom du casier où il est rangé.
 -- =============================================================================
 
 insert into public.permissions(code, category, label, description, sensitive) values
@@ -22,6 +23,8 @@ create table public.permis_retentions (
   holder_phone text check (holder_phone is null or length(holder_phone) <= 40),
   permit_number text check (permit_number is null or length(permit_number) <= 40),
   vehicle text check (vehicle is null or length(vehicle) <= 120),
+  locker text check (locker is null or length(locker) <= 60),
+  photo_path text check (photo_path is null or photo_path ~ '^[0-9a-f-]{36}\.jpg$'),
   retained_at timestamptz not null default now(),
   place text check (place is null or length(place) <= 200),
   service text check (service is null or length(service) <= 120),
@@ -55,6 +58,17 @@ alter table public.permis_retentions enable row level security;
 create policy permis_retentions_read on public.permis_retentions for select to authenticated
   using (private.has_any_perm(array['permis.read', 'permis.write', 'permis.decide']));
 
+-- Photos des permis : privées, lues par les habilités, déposées par la saisie.
+insert into storage.buckets(id, name, public, file_size_limit, allowed_mime_types)
+values ('permis-photos', 'permis-photos', false, 3145728, array['image/jpeg'])
+on conflict (id) do update set public = false, file_size_limit = 3145728, allowed_mime_types = array['image/jpeg'];
+drop policy if exists permis_photos_read on storage.objects;
+create policy permis_photos_read on storage.objects for select to authenticated
+  using (bucket_id = 'permis-photos' and private.has_any_perm(array['permis.read', 'permis.write', 'permis.decide']));
+drop policy if exists permis_photos_insert on storage.objects;
+create policy permis_photos_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'permis-photos' and private.has_perm('permis.write') and name ~ '^[0-9a-f-]{36}\.jpg$');
+
 create or replace function private.permis_txt(p text, p_max int) returns text language sql immutable as $$
   select left(nullif(trim(coalesce(p, '')), ''), p_max)
 $$;
@@ -62,7 +76,7 @@ $$;
 -- Saisie (p_id null) ou correction tant que la rétention est en attente.
 create or replace function public.permis_retention_save(p_id uuid, p jsonb)
 returns uuid language plpgsql security definer set search_path = '' as $$
-declare r public.permis_retentions; v_id uuid; v_name text; v_facts text; v_inf text; v_at timestamptz; v_birth date;
+declare r public.permis_retentions; v_id uuid; v_name text; v_facts text; v_inf text; v_at timestamptz; v_birth date; v_photo text;
 begin
   perform private.require_perm('permis.write');
   v_name := private.permis_txt(p ->> 'holder_name', 120);
@@ -77,13 +91,15 @@ begin
     v_at := coalesce(nullif(p ->> 'retained_at', '')::timestamptz, now());
     v_birth := nullif(p ->> 'holder_birth', '')::date;
   exception when others then raise exception 'Date invalide' using errcode = '22023'; end;
+  v_photo := nullif(p ->> 'photo_path', '');
+  if v_photo is not null and v_photo !~ '^[0-9a-f-]{36}\.jpg$' then raise exception 'Photo invalide' using errcode = '22023'; end if;
   if v_at > now() + interval '1 hour' then raise exception 'La date de rétention ne peut pas être dans le futur' using errcode = '22023'; end if;
 
   if p_id is null then
-    insert into public.permis_retentions(ref, holder_name, holder_birth, holder_phone, permit_number, vehicle, retained_at, place, service, officer,
+    insert into public.permis_retentions(ref, holder_name, holder_birth, holder_phone, permit_number, vehicle, locker, photo_path, retained_at, place, service, officer,
       infraction, facts, created_by, created_by_name)
     values (private.new_ref('PC'), v_name, v_birth, private.permis_txt(p ->> 'holder_phone', 40), private.permis_txt(p ->> 'permit_number', 40),
-      private.permis_txt(p ->> 'vehicle', 120), v_at, private.permis_txt(p ->> 'place', 200), private.permis_txt(p ->> 'service', 120),
+      private.permis_txt(p ->> 'vehicle', 120), private.permis_txt(p ->> 'locker', 60), v_photo, v_at, private.permis_txt(p ->> 'place', 200), private.permis_txt(p ->> 'service', 120),
       private.permis_txt(p ->> 'officer', 120), v_inf, v_facts, auth.uid(), private.actor_name())
     returning id into v_id;
     perform private.audit('permis_retention_create', 'permis_retentions', v_id::text, null, jsonb_build_object('titulaire', v_name, 'infraction', v_inf), 'permis');
@@ -92,7 +108,8 @@ begin
     if r.id is null then raise exception 'Rétention introuvable' using errcode = 'P0002'; end if;
     if r.status <> 'en_attente' then raise exception 'Une rétention traitée ne peut plus être modifiée' using errcode = '22023'; end if;
     update public.permis_retentions set holder_name = v_name, holder_birth = v_birth, holder_phone = private.permis_txt(p ->> 'holder_phone', 40),
-      permit_number = private.permis_txt(p ->> 'permit_number', 40), vehicle = private.permis_txt(p ->> 'vehicle', 120), retained_at = v_at,
+      permit_number = private.permis_txt(p ->> 'permit_number', 40), vehicle = private.permis_txt(p ->> 'vehicle', 120),
+      locker = private.permis_txt(p ->> 'locker', 60), photo_path = v_photo, retained_at = v_at,
       place = private.permis_txt(p ->> 'place', 200), service = private.permis_txt(p ->> 'service', 120), officer = private.permis_txt(p ->> 'officer', 120),
       infraction = v_inf, facts = v_facts, updated_at = now()
     where id = p_id;

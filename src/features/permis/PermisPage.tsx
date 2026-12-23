@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CarFront, Pencil, Plus } from 'lucide-react';
+import { Camera, CarFront, Pencil, Plus, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { useAuth } from '@/auth/AuthProvider';
@@ -22,6 +22,43 @@ const FILTRES: { v: Filtre; label: string; keep: (e: Etat) => boolean }[] = [
   { v: 'traitees', label: 'Traitées', keep: (e) => e !== 'en_attente' },
   { v: 'toutes', label: 'Toutes', keep: () => true },
 ];
+
+const PHOTO_BUCKET = 'permis-photos';
+
+/** Photo du permis : réduite (1400 px max) en JPEG, envoyée dans le stockage privé. */
+async function uploadPermisPhoto(file: File): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const k = Math.min(1, 1400 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * k); canvas.height = Math.round(bitmap.height * k);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Traitement d’image indisponible dans ce navigateur.');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close?.();
+  const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/jpeg', 0.85));
+  if (!blob) throw new Error('Conversion de l’image impossible.');
+  const path = `${crypto.randomUUID()}.jpg`;
+  const { error } = await supabase.storage.from(PHOTO_BUCKET).upload(path, blob, { contentType: 'image/jpeg' });
+  if (error) throw error;
+  return path;
+}
+
+function usePhotoUrl(path: string | null): string | null {
+  const q = useQuery(async () => {
+    if (!path) return null;
+    const { data } = await supabase.storage.from(PHOTO_BUCKET).createSignedUrl(path, 600);
+    return data?.signedUrl ?? null;
+  }, [path]);
+  return q.data ?? null;
+}
+
+function PermisPhoto({ path, className = '' }: { path: string | null; className?: string }) {
+  const url = usePhotoUrl(path);
+  if (!path) return null;
+  return url ? <a href={url} target="_blank" rel="noreferrer" title="Ouvrir la photo en grand"><img src={url} alt="Photo du permis" className={`rounded-lg border border-border object-contain ${className}`} /></a>
+    : <div className={`animate-pulse rounded-lg bg-surface-2 ${className}`} />;
+}
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const toLocalInput = (iso: string | Date) => { const d = new Date(iso); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
@@ -53,7 +90,7 @@ export function PermisPage() {
         <DataTable rows={all.filter((r) => FILTRES.find((f) => f.v === filtre)!.keep(etat(r)))} rowKey={(r) => r.id} onRowClick={(r) => setOpen(r.id)}
           searchPlaceholder="Rechercher un nom, une référence, un n° de permis…"
           empty={filtre === 'en_attente' ? 'Aucune rétention en attente' : 'Aucune rétention'} columns={[
-          { key: 'h', header: 'Titulaire', value: (r) => r.holder_name, render: (r) => <span><strong>{r.holder_name}</strong>{r.permit_number && <><br /><span className="text-xs text-muted">Permis {r.permit_number}</span></>}</span> },
+          { key: 'h', header: 'Titulaire', value: (r) => `${r.holder_name} ${r.locker ?? ''}`, render: (r) => <span><strong>{r.holder_name}</strong>{(r.permit_number || r.locker) && <><br /><span className="text-xs text-muted">{[r.permit_number && `Permis ${r.permit_number}`, r.locker && `Casier ${r.locker}`].filter(Boolean).join(' · ')}</span></>}</span> },
           { key: 's', header: 'Statut', value: (r) => ETATS[etat(r)].label, render: (r) => {
             const e = etat(r);
             return <span><Badge tone={ETATS[e].tone} wrap>{ETATS[e].label}</Badge>
@@ -76,11 +113,18 @@ function RetentionForm({ initial, onClose, onSaved }: { initial: Retention | nul
   const [busy, setBusy] = useState(false);
   const [f, setF] = useState({
     holder_name: initial?.holder_name ?? '', holder_birth: initial?.holder_birth ? isoToFr(initial.holder_birth) : '', holder_phone: initial?.holder_phone ?? '',
-    permit_number: initial?.permit_number ?? '', vehicle: initial?.vehicle ?? '', retained_at: toLocalInput(initial?.retained_at ?? new Date()),
+    permit_number: initial?.permit_number ?? '', vehicle: initial?.vehicle ?? '', locker: initial?.locker ?? '', photo_path: initial?.photo_path ?? '', retained_at: toLocalInput(initial?.retained_at ?? new Date()),
     place: initial?.place ?? '', service: initial?.service ?? '', officer: initial?.officer ?? '', infraction: (initial?.infraction ?? 'alcool') as Infraction, facts: initial?.facts ?? '',
   });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const birthOk = !f.holder_birth || frToIso(f.holder_birth) !== null;
+  const [uploading, setUploading] = useState(false);
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    setUploading(true);
+    try { const path = await uploadPermisPhoto(file); setF((x) => ({ ...x, photo_path: path })); }
+    catch (e) { toast('danger', errorMessage(e)); } finally { setUploading(false); }
+  };
   const save = async () => {
     setBusy(true);
     try {
@@ -92,13 +136,26 @@ function RetentionForm({ initial, onClose, onSaved }: { initial: Retention | nul
   return (
     <Modal open size="lg" title={initial ? `Modifier la rétention ${initial.ref}` : 'Saisir une rétention de permis'} onClose={onClose} footer={<>
       <Button variant="secondary" onClick={onClose}>Annuler</Button>
-      <Button loading={busy} disabled={f.holder_name.trim().length < 2 || f.facts.trim().length < 3 || !birthOk} onClick={() => void save()}>Enregistrer</Button></>}>
+      <Button loading={busy} disabled={uploading || f.holder_name.trim().length < 2 || f.facts.trim().length < 3 || !birthOk} onClick={() => void save()}>Enregistrer</Button></>}>
       <div className="grid gap-3 sm:grid-cols-2">
         <TextField label="Nom et prénom du titulaire" required value={f.holder_name} onChange={set('holder_name')} maxLength={120} />
         <TextField label="Date de naissance" placeholder="JJ/MM/AAAA" inputMode="numeric" value={f.holder_birth} error={birthOk ? undefined : 'Date invalide'}
           onChange={(e) => setF({ ...f, holder_birth: maskDate(e.target.value) })} />
         <TextField label="N° de permis" value={f.permit_number} onChange={set('permit_number')} maxLength={40} />
         <TextField label="Téléphone" value={f.holder_phone} onChange={set('holder_phone')} maxLength={40} />
+        <TextField label="Casier (nom attribué)" placeholder="Ex. : Casier B-12" value={f.locker} onChange={set('locker')} maxLength={60}
+          hint="Le casier où le permis retenu est rangé." />
+        <div>
+          <span className="mb-1 block text-sm font-medium">Photo du permis</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm font-medium hover:bg-surface-2 ${uploading ? 'pointer-events-none opacity-60' : ''}`}>
+              <Camera className="h-4 w-4" aria-hidden />{uploading ? 'Envoi…' : f.photo_path ? 'Changer la photo' : 'Ajouter une photo'}
+              <input type="file" accept="image/*" className="sr-only" aria-label="Photo du permis" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
+            </label>
+            {f.photo_path && <Button size="sm" variant="secondary" onClick={() => setF({ ...f, photo_path: '' })}><Trash2 /> Retirer</Button>}
+          </div>
+          {f.photo_path && <PermisPhoto path={f.photo_path} className="mt-2 max-h-40 w-full" />}
+        </div>
         <TextField label="Date et heure de la rétention" type="datetime-local" required value={f.retained_at} onChange={set('retained_at')} />
         <TextField label="Lieu" value={f.place} onChange={set('place')} maxLength={200} />
         <TextField label="Service ayant procédé à la rétention" placeholder="Police nationale, Gendarmerie…" value={f.service} onChange={set('service')} maxLength={120} />
@@ -142,6 +199,7 @@ function RetentionDetail({ r, history, canWrite, canDecide, onClose, onEdit, onC
             </Alert>)}
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
             {row('Titulaire', <strong>{r.holder_name}</strong>)}
+            {row('Casier', r.locker && <strong>{r.locker}</strong>)}
             {row('Né(e) le', r.holder_birth && formatDate(r.holder_birth))}
             {row('N° de permis', r.permit_number)}
             {row('Téléphone', r.holder_phone)}
@@ -152,6 +210,7 @@ function RetentionDetail({ r, history, canWrite, canDecide, onClose, onEdit, onC
             {row('Véhicule', r.vehicle)}
             {row('Infraction', INFRACTIONS[r.infraction])}
           </dl>
+          {r.photo_path && <div><p className="mb-1 font-medium">Photo du permis</p><PermisPhoto path={r.photo_path} className="max-h-72 w-full" /></div>}
           <div><p className="font-medium">Faits constatés</p><p className="whitespace-pre-wrap">{r.facts}</p></div>
           <p className="text-xs text-muted">Saisie par {r.created_by_name ?? '—'} le {formatDateTime(r.created_at)}</p>
           {history.length > 0 && <div><p className="mb-1 font-medium">Antécédents du titulaire</p>
