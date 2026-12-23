@@ -59,6 +59,7 @@ import { AvailabilityPage } from '@/features/calendar/AvailabilityPage';
 import { RegistryPage } from '@/features/security/RegistryPage';
 import { WatchlistPage } from '@/features/security/WatchlistPage';
 import { IncidentsPage } from '@/features/security/IncidentsPage';
+import { PermisPage } from '@/features/permis/PermisPage';
 import { VisitorPage } from '@/features/security/VisitorPage';
 import { MessagingPage } from '@/features/messaging/MessagingPage';
 import { DocumentsPage } from '@/features/documents/DocumentsPage';
@@ -196,6 +197,9 @@ export function AppRoutes() {
           </Route>
           <Route element={<RequirePermission check={{ any: ['security.visitors', 'security.items'] }} />}>
             <Route path="securite/incidents" element={<IncidentsPage />} />
+          </Route>
+          <Route element={<RequirePermission check={{ any: ['permis.read', 'permis.write', 'permis.decide'] }} />}>
+            <Route path="permis" element={<PermisPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['paie.hours', 'paie.read', 'paie.validate', 'paie.pay'] }} />}>
             <Route path="paie" element={<PayrollPage />} />

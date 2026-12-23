@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import {
+import { CarFront,
   Eye, Map as MapIcon, Headset, Images, Mail,
   Activity, AlertOctagon, RadioTower, Globe, IdCard, Inbox, Award, Siren, Banknote, BarChart3, Briefcase, ClipboardCheck, ClipboardList, FileCheck2, HardDriveDownload, SearchCheck, Trophy, BookOpen, Megaphone, PenLine, Database, Landmark, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FilePlus2, FileSpreadsheet, FileText, FileUp, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users, Truck, HandHeart, FileStack } from 'lucide-react';
 import type { PermissionCheck } from '@/auth/permissions';
@@ -39,6 +39,7 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/rendez-vous-citoyens', label: 'Demandes des citoyens', icon: Inbox, check: { any: ['citizens.requests', 'calendar.read', 'calendar.write'] } },
     { to: '/espace-citoyen', label: 'Espace citoyen', icon: Globe, check: { any: ['citizens.publish'] } },
     { to: '/identites-citoyens', label: 'Identités des citoyens', icon: IdCard, check: { any: ['citizens.identities'] } },
+    { to: '/permis', label: 'Permis de conduire', icon: CarFront, check: { any: ['permis.read', 'permis.write', 'permis.decide'] } },
     { to: '/organigramme', label: 'Organigramme', icon: Network, approvedOnly: true, agentOnly: true },
     { to: '/reglement', label: 'Règlement intérieur', icon: BookOpen, approvedOnly: true, agentOnly: true },
   ] },
