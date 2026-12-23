@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Camera, CarFront, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Camera, CarFront, Eye, EyeOff, KeyRound, Pencil, Plus, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { useAuth } from '@/auth/AuthProvider';
@@ -79,6 +79,7 @@ export function PermisPage() {
     <>
       <PageHeader eyebrow="Préfecture" title="Permis de conduire" subtitle="Rétentions de permis, décisions d’annulation ou de suspension."
         actions={canWrite && <Button onClick={() => setEdit('new')}><Plus /> Saisir une rétention</Button>} />
+      <CasierCode canEdit={canDecide} />
       <div className="mb-4 flex flex-wrap gap-2" role="tablist">
         {FILTRES.map((f) => (
           <button key={f.v} type="button" role="tab" aria-selected={filtre === f.v} onClick={() => setFiltre(f.v)}
@@ -274,5 +275,38 @@ function DecisionModal({ r, onClose, onDone }: { r: Retention; onClose: () => vo
       <TextArea label="Motifs de la décision" required rows={4} value={reasons} onChange={(e) => setReasons(e.target.value)} maxLength={4000}
         hint={decision === 'annulee' ? 'Ex. : vice de procédure, dépistage négatif…' : 'Ex. : alcoolémie délictuelle, récidive…'} />
     </Modal>
+  );
+}
+
+/** Code du casier des permis retenus : visible des seuls comptes habilités, modifiable par ceux qui traitent. */
+function CasierCode({ canEdit }: { canEdit: boolean }) {
+  const toast = useToast();
+  const q = useQuery(async () => unwrap(await supabase.rpc('permis_casier_code')) as string | null, []);
+  const [shown, setShown] = useState(false);
+  const [edit, setEdit] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (q.loading || q.error) return null;
+  const code = q.data;
+  if (!code && !canEdit) return null;
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 shadow-sm">
+      <KeyRound className="h-5 w-5 text-primary" aria-hidden />
+      <span className="text-sm font-medium">Code du casier</span>
+      {code ? <>
+        <span className="rounded-lg bg-surface-2 px-3 py-1 font-mono text-lg font-bold tracking-[0.3em]" data-testid="casier-code">{shown ? code : '•'.repeat(code.length)}</span>
+        <Button size="sm" variant="secondary" onClick={() => setShown((s) => !s)}>{shown ? <><EyeOff /> Masquer</> : <><Eye /> Afficher</>}</Button>
+      </> : <span className="text-sm text-muted">Non renseigné</span>}
+      {canEdit && <Button size="sm" variant="secondary" onClick={() => setEdit(code ?? '')}><Pencil /> {code ? 'Changer' : 'Renseigner'}</Button>}
+      {edit !== null && <Modal open title="Code du casier" onClose={() => setEdit(null)} footer={<>
+        <Button variant="secondary" onClick={() => setEdit(null)}>Annuler</Button>
+        <Button loading={busy} onClick={async () => {
+          setBusy(true);
+          try { unwrap(await supabase.rpc('permis_casier_code_save', { p_code: edit })); toast('success', 'Code du casier enregistré'); setEdit(null); await q.reload(); }
+          catch (e) { toast('danger', errorMessage(e)); } finally { setBusy(false); }
+        }}>Enregistrer</Button></>}>
+        <TextField label="Code" value={edit} onChange={(e) => setEdit(e.target.value)} maxLength={40} autoComplete="off"
+          hint="Visible uniquement par les comptes qui ont un droit « Permis de conduire »." />
+      </Modal>}
+    </div>
   );
 }
