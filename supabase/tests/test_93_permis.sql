@@ -50,3 +50,19 @@ select tests.ok((select count(*) from public.permis_retentions) = 2, 'la saisie 
 delete from public.permis_retentions;
 select tests.ok((select count(*) from public.permis_retentions) = 2, 'aucune suppression possible');
 select tests.logout();
+
+-- Code du casier
+select tests.login((select autre from u93));
+select tests.throws($$select public.permis_casier_code()$$, 'code du casier caché sans accès', '42501');
+select tests.logout();
+select tests.login((select saisie from u93));
+select tests.ok(public.permis_casier_code() is null, 'aucun code par défaut');
+select tests.throws($$select public.permis_casier_code_save('1234')$$, 'seuls les décideurs changent le code', '42501');
+select tests.logout();
+select tests.login((select dec from u93));
+select public.permis_casier_code_save(' 1234 ');
+select tests.ok(public.permis_casier_code() = '1234', 'code enregistré');
+select tests.logout();
+select tests.login((select saisie from u93));
+select tests.ok(public.permis_casier_code() = '1234', 'code visible par la saisie');
+select tests.logout();
