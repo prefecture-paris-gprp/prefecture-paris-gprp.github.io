@@ -16,6 +16,7 @@ export interface Profile {
   created_at: string;
   first_name?: string | null; last_name?: string | null; access_kind?: 'prefecture' | 'entreprise' | 'service' | 'citoyen' | null;
   company_name?: string | null; request_note?: string | null; requested_at?: string | null;
+  beta_tester_at?: string | null; beta_tester_by_name?: string | null;
 }
 
 export interface Service { id: string; code: string; name: string; description: string | null; active: boolean; sort_order: number; removed_at?: string | null }
