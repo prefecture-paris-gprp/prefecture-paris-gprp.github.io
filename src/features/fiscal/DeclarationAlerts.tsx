@@ -131,23 +131,41 @@ export function AiReviewCard({ declarationId, onDone }: { declarationId: string;
   );
 }
 
+type Sensibilite = 'basse' | 'normale' | 'haute';
+const SENSIBILITES: { v: Sensibilite; label: string; help: string }[] = [
+  { v: 'basse', label: 'Basse (recommandée)', help: 'Alerte seulement pour une anomalie grave d’une déclaration que l’IA juge à risque.' },
+  { v: 'normale', label: 'Normale', help: 'Alerte aussi pour les points « à vérifier ».' },
+  { v: 'haute', label: 'Haute', help: 'Toutes les remarques de l’IA deviennent des alertes (beaucoup de bruit).' },
+];
+
 /** Réglage : analyse IA automatique de chaque déclaration déposée. */
 function AiSettingsCard({ edit }: { edit: boolean }) {
   const toast = useToast();
-  const q = useQuery(async () => unwrap(await supabase.rpc('declaration_ai_settings')) as { actif: boolean; enAttente: number; erreurs: number }, []);
+  const q = useQuery(async () => unwrap(await supabase.rpc('declaration_ai_settings')) as { actif: boolean; sensibilite: Sensibilite; enAttente: number; erreurs: number }, []);
   const [busy, setBusy] = useState(false);
   return (
     <Card title="Analyse par l’IA (Gemini)">
       <AsyncView state={q}>{(v) => (
         <div className="space-y-2 text-sm">
-          <p className="text-muted">En plus des contrôles ci-dessous, chaque déclaration déposée est relue par l’IA, qui compare avec l’historique de l’entreprise, ses registres et les entreprises du même secteur. Les anomalies trouvées s’ajoutent aux alertes (marquées IA) et préviennent les agents au même seuil.</p>
+          <p className="text-muted">En plus des contrôles ci-dessous, chaque déclaration déposée est relue par l’IA, qui compare avec l’historique de l’entreprise, ses registres et les entreprises du même secteur. Les anomalies retenues selon la sensibilité s’ajoutent aux alertes (marquées IA).</p>
           <label className="flex items-center gap-2 font-medium">
             <input type="checkbox" disabled={!edit || busy} checked={v.actif} onChange={async (e) => {
               setBusy(true);
-              try { unwrap(await supabase.rpc('declaration_ai_settings_save', { p_actif: e.target.checked })); await q.reload(); toast('success', e.target.checked ? 'Analyse IA activée' : 'Analyse IA désactivée'); }
+              try { unwrap(await supabase.rpc('declaration_ai_settings_save', { p_actif: e.target.checked, p_sensibilite: v.sensibilite })); await q.reload(); toast('success', e.target.checked ? 'Analyse IA activée' : 'Analyse IA désactivée'); }
               catch (err) { toast('danger', errorMessage(err)); } finally { setBusy(false); }
             }} />
             Analyser automatiquement chaque déclaration déposée
+          </label>
+          <label className="block">
+            <span className="font-medium">Sensibilité des alertes</span>
+            <select className="field-input mt-1 w-auto" aria-label="Sensibilité des alertes IA" disabled={!edit || busy} value={v.sensibilite} onChange={async (e) => {
+              setBusy(true);
+              try { unwrap(await supabase.rpc('declaration_ai_settings_save', { p_actif: v.actif, p_sensibilite: e.target.value })); await q.reload(); toast('success', 'Sensibilité enregistrée'); }
+              catch (err) { toast('danger', errorMessage(err)); } finally { setBusy(false); }
+            }}>
+              {SENSIBILITES.map((s) => <option key={s.v} value={s.v}>{s.label}</option>)}
+            </select>
+            <span className="mt-1 block text-xs text-muted">{SENSIBILITES.find((s) => s.v === v.sensibilite)?.help} Les autres remarques restent lisibles dans l’analyse IA de chaque déclaration. Les notifications ne partent que pour une anomalie grave.</span>
           </label>
           <p className="text-xs text-muted">{v.enAttente} en attente d’analyse{v.erreurs ? ` · ${v.erreurs} en échec` : ''}. Un agent peut aussi lancer ou relancer l’analyse depuis une déclaration.</p>
         </div>)}</AsyncView>

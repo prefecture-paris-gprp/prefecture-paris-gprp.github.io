@@ -3,7 +3,8 @@ import { normalizeAnalyse, SYSTEM_PROMPT, userPrompt } from './declarationAi';
 
 describe('analyse IA des déclarations', () => {
   it('consignes et contexte', () => {
-    expect(SYSTEM_PROMPT).toContain('Niveau : 1 = information');
+    expect(SYSTEM_PROMPT).toContain('Dans le doute, ne signale rien');
+    expect(SYSTEM_PROMPT).toContain('120 000 €');
     expect(userPrompt({ declaration: { ca: 1000 } })).toContain('"ca":1000');
   });
   it('résultat nettoyé, borné et trié', () => {

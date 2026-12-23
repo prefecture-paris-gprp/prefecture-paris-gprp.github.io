@@ -14,6 +14,9 @@ select tests.login((select fisc from u90));
 insert into k90(c, p, c2) select public.company_create('Analyse SA', 'Garage', '500000000000000290', 'Jean ANALYSE', 'aucune', null, 't'), private.period_of(now()),
   public.company_create('Voisin SARL', 'garage', null, null, 'aucune', null, 't');
 select tests.ok((public.declaration_ai_settings() ->> 'actif')::boolean, 'analyse IA activée par défaut');
+select tests.ok(public.declaration_ai_settings() ->> 'sensibilite' = 'basse', 'sensibilité basse par défaut');
+select tests.throws($$select public.declaration_ai_settings_save(true, 'extreme')$$, 'sensibilité inconnue refusée', '22023');
+select public.declaration_ai_settings_save(true, 'haute');
 select tests.logout();
 
 select tests.login((select boss from u90));
@@ -62,3 +65,21 @@ select tests.login((select boss from u90));
 update k90 set d2 = public.declaration_submit((select c from k90), private.period_add((select p from k90), -2), 100000, 0, '[]', 'Jean ANALYSE', null, false, null, null);
 select tests.logout();
 select tests.ok(tests.rev90((select d2 from k90)) is null or (tests.rev90((select d2 from k90))).declaration_id is null, 'désactivée : pas de mise en file');
+
+-- Sensibilité
+select tests.login((select fisc from u90));
+select public.declaration_ai_settings_save(true, 'basse');
+select tests.ok(public.declaration_ai_settings() ->> 'sensibilite' = 'basse' and (public.declaration_ai_settings() ->> 'actif')::boolean, 'sensibilité basse enregistrée');
+select public.declaration_ai_settings_save(false);
+select tests.ok(public.declaration_ai_settings() ->> 'sensibilite' = 'basse', 'la sensibilité est conservée si on ne la précise pas');
+select public.declaration_ai_settings_save(true, 'basse');
+select tests.logout();
+select tests.ok(tests.result90((select d1 from k90), '{"resume":"r","risque":3,"anomalies":[{"titre":"Fraude nette","explication":"x","niveau":3},{"titre":"A vérifier","explication":"x","niveau":2},{"titre":"Info","explication":"x","niveau":1}]}', null) = 1
+  and tests.ia90((select d1 from k90)) = 1, 'basse : seule l''anomalie grave devient une alerte');
+select tests.ok(jsonb_array_length((tests.rev90((select d1 from k90))).anomalies) = 3, 'basse : toutes les remarques restent dans la fiche d''analyse');
+select tests.ok(tests.result90((select d1 from k90), '{"resume":"r","risque":1,"anomalies":[{"titre":"Grave isolée","explication":"x","niveau":3}]}', null) = 0
+  and tests.ia90((select d1 from k90)) = 0, 'basse : rien si l''IA juge le risque faible');
+select tests.login((select fisc from u90));
+select public.declaration_ai_settings_save(true, 'normale');
+select tests.logout();
+select tests.ok(tests.result90((select d1 from k90), '{"resume":"r","risque":1,"anomalies":[{"titre":"A vérifier","explication":"x","niveau":2},{"titre":"Info","explication":"x","niveau":1}]}', null) = 1, 'normale : à partir de « à vérifier »');
