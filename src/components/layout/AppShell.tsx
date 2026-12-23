@@ -13,7 +13,6 @@ import { TourProvider } from '@/features/tutorial/TourProvider';
 import { GlobalSearch, type SearchPage } from '@/components/search/GlobalSearch';
 import { useNotifications } from '@/features/notifications/useNotifications';
 import { Avatar } from '@/components/ui/Avatar';
-import { BetaBadge } from '@/components/ui/BetaBadge';
 
 function useTheme() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
@@ -61,7 +60,7 @@ function ProfileChip() {
         className="flex items-center gap-2.5 rounded-full border border-border bg-surface py-1 pl-1 pr-2.5 shadow-sm transition hover:bg-surface-2 sm:pr-3">
         <Avatar name={name} photoPath={profile?.photo_path} fallbackUrl={profile?.avatar_url} size="sm" />
         <span className="hidden min-w-0 text-left leading-tight sm:block">
-          <span className="flex max-w-[220px] items-center gap-1.5"><span className="truncate text-sm font-semibold">{name}</span>{profile?.beta_tester_at && <BetaBadge size="xs" />}</span>
+          <span className="block max-w-[180px] truncate text-sm font-semibold">{name}</span>
           <span className="block max-w-[180px] truncate text-xs text-muted">{subtitle}</span>
         </span>
         <ChevronDown className="h-4 w-4 text-muted" aria-hidden />
@@ -73,7 +72,6 @@ function ProfileChip() {
             <div className="min-w-0 leading-tight">
               <p className="truncate text-sm font-semibold">{name}</p>
               <p className="truncate text-xs text-muted">{subtitle}</p>
-              {profile?.beta_tester_at && <p className="mt-1 flex items-center gap-1 text-xs font-medium text-violet-700 dark:text-violet-300"><BetaBadge size="xs" /> Bêta-testeur</p>}
             </div>
           </div>
           <div className="p-1.5">
