@@ -1,7 +1,9 @@
 // Opérations (dispositifs de type « OPERATION ») : cibles, résultats et bilan.
 export type OpKind = 'interpellation' | 'garde_a_vue' | 'controle_identite' | 'controle_vehicule' | 'controle_commerce' | 'perquisition'
   | 'saisie_stupefiants' | 'saisie_armes' | 'saisie_numeraire' | 'saisie_vehicule' | 'saisie_autre' | 'verbalisation' | 'fermeture_administrative'
-  | 'controle_fiscal' | 'redressement' | 'autre';
+  | 'controle_fiscal' | 'redressement' | 'autre'
+  | 'personne_controlee' | 'personne_recherchee' | 'depistage' | 'depistage_positif' | 'retention_permis' | 'immobilisation_vehicule'
+  | 'mise_fourriere' | 'refus_obtemperer' | 'delit_routier' | 'marchandise_saisie';
 export type CibleKind = 'personne' | 'commerce' | 'lieu';
 export type CibleStatus = 'a_traiter' | 'en_cours' | 'traitee' | 'interpellee' | 'fermee' | 'rien' | 'absente';
 
@@ -15,8 +17,13 @@ export interface OpBilan { totaux: Partial<Record<OpKind, number>>; resultats: n
 export const OP_KINDS: { kind: OpKind; label: string; unit: string; group: 'Personnes' | 'Contrôles' | 'Saisies' | 'Mesures' }[] = [
   { kind: 'interpellation', label: 'Interpellations', unit: 'personne(s)', group: 'Personnes' },
   { kind: 'garde_a_vue', label: 'Gardes à vue', unit: 'personne(s)', group: 'Personnes' },
+  { kind: 'personne_recherchee', label: 'Personnes recherchées découvertes', unit: 'personne(s)', group: 'Personnes' },
+  { kind: 'refus_obtemperer', label: 'Refus d’obtempérer', unit: 'fait(s)', group: 'Personnes' },
+  { kind: 'personne_controlee', label: 'Personnes contrôlées', unit: 'personne(s)', group: 'Contrôles' },
   { kind: 'controle_identite', label: 'Contrôles d’identité', unit: 'contrôle(s)', group: 'Contrôles' },
-  { kind: 'controle_vehicule', label: 'Contrôles de véhicules', unit: 'véhicule(s)', group: 'Contrôles' },
+  { kind: 'controle_vehicule', label: 'Véhicules contrôlés', unit: 'véhicule(s)', group: 'Contrôles' },
+  { kind: 'depistage', label: 'Dépistages (alcool / stupéfiants)', unit: 'dépistage(s)', group: 'Contrôles' },
+  { kind: 'depistage_positif', label: 'Dépistages positifs', unit: 'conducteur(s)', group: 'Contrôles' },
   { kind: 'controle_commerce', label: 'Contrôles de commerces', unit: 'commerce(s)', group: 'Contrôles' },
   { kind: 'perquisition', label: 'Perquisitions', unit: 'perquisition(s)', group: 'Contrôles' },
   { kind: 'controle_fiscal', label: 'Contrôles fiscaux', unit: 'contrôle(s)', group: 'Contrôles' },
@@ -24,9 +31,14 @@ export const OP_KINDS: { kind: OpKind; label: string; unit: string; group: 'Pers
   { kind: 'saisie_armes', label: 'Armes saisies', unit: 'arme(s)', group: 'Saisies' },
   { kind: 'saisie_numeraire', label: 'Numéraire saisi', unit: '€', group: 'Saisies' },
   { kind: 'saisie_vehicule', label: 'Véhicules saisis', unit: 'véhicule(s)', group: 'Saisies' },
+  { kind: 'marchandise_saisie', label: 'Marchandises saisies', unit: 'objet(s)', group: 'Saisies' },
   { kind: 'saisie_autre', label: 'Autres saisies', unit: 'objet(s)', group: 'Saisies' },
   { kind: 'redressement', label: 'Redressements / avoirs saisis', unit: '€', group: 'Saisies' },
   { kind: 'verbalisation', label: 'Verbalisations', unit: 'PV', group: 'Mesures' },
+  { kind: 'delit_routier', label: 'Délits routiers', unit: 'délit(s)', group: 'Mesures' },
+  { kind: 'retention_permis', label: 'Permis retenus', unit: 'permis', group: 'Mesures' },
+  { kind: 'immobilisation_vehicule', label: 'Véhicules immobilisés', unit: 'véhicule(s)', group: 'Mesures' },
+  { kind: 'mise_fourriere', label: 'Mises en fourrière', unit: 'véhicule(s)', group: 'Mesures' },
   { kind: 'fermeture_administrative', label: 'Fermetures administratives', unit: 'commerce(s)', group: 'Mesures' },
   { kind: 'autre', label: 'Autres résultats', unit: '', group: 'Mesures' },
 ];

@@ -58,3 +58,12 @@ select tests.ok((select count(*) from public.crise_journal where dispositif_id =
 delete from public.crise_op_faits where id = (select f1 from k91);
 select tests.ok((select count(*) from public.crise_op_faits where id = (select f1 from k91)) = 1, 'un résultat ne se supprime pas');
 select tests.logout();
+
+-- OAD : modèles et résultats propres aux contrôles
+select tests.ok((select count(*) from public.crise_modeles where code like 'OAD-%' and type = 'OPERATION' and subcategory = 'Opération anti-délinquance (OAD)') = 7, 'sept modèles OAD fournis (flux, péages, routiers…)');
+select tests.login((select agentpn from u91));
+select public.crise_op_fait_add((select d from k91), (select pn from k91), '{"kind":"depistage","quantity":40}');
+select public.crise_op_fait_add((select d from k91), (select pn from k91), '{"kind":"retention_permis","quantity":2}');
+select tests.ok(((public.crise_op_bilan((select d from k91))) -> 'totaux' ->> 'depistage')::numeric = 40, 'résultats OAD comptés au bilan');
+select tests.throws($$select public.crise_op_fait_add((select d from k91), (select pn from k91), '{"kind":"inconnu"}')$$, 'type de résultat inconnu refusé', '22023');
+select tests.logout();

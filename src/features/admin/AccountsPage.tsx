@@ -1,3 +1,4 @@
+import { BetaBadge } from '@/components/ui/BetaBadge';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
@@ -61,7 +62,7 @@ export function AccountsPage() {
   const serviceName = (id: string | null) => refs.data?.services.find((s) => s.id === id)?.name ?? '—';
   const columns: Column<Row>[] = [
     { key: 'name', header: 'Nom RP / Discord', value: (p) => `${p.rp_name ?? ''} ${p.discord_username ?? ''}`,
-      render: (p) => <div><div className="font-medium">{p.rp_name ?? <span className="text-muted">Non renseigné</span>}</div><div className="text-xs text-muted">{p.discord_username}</div></div> },
+      render: (p) => <div><div className="flex flex-wrap items-center gap-1.5 font-medium">{p.rp_name ?? <span className="text-muted">Non renseigné</span>}{p.beta_tester_at && <BetaBadge size="xs" />}</div><div className="text-xs text-muted">{p.discord_username}</div></div> },
     { key: 'kind', header: 'Demande', value: (p) => `${p.access_kind ?? ''} ${p.links.map((l) => l.name).join(' ')}`, render: (p) => <div>
       {p.access_kind === 'entreprise'
         ? <><Badge tone="info">Entreprise</Badge><div className="text-xs text-muted">{p.company_name}</div></>

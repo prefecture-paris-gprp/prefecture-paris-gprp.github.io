@@ -16,6 +16,7 @@ import type { AccessEvent, AccountStatus, PermissionRow, Profile } from '@/types
 import { STATUS_LABEL, statusBadge } from './AccountsPage';
 import { useReferentials } from './useReferentials';
 import { ResetAccessDialog } from './ResetAccessDialog';
+import { BetaBadge } from '@/components/ui/BetaBadge';
 
 type Action = { status: AccountStatus; title: string; label: string; tone: 'primary' | 'danger'; reason: 'required' | 'optional' };
 const ACTIONS: Record<AccountStatus, Action[]> = {
@@ -107,6 +108,7 @@ export function AccountDetailPage() {
               <dt className="text-muted">Identifiant Discord</dt><dd className="font-mono">{profile.discord_id ?? '—'}</dd>
               <dt className="text-muted">Demande</dt><dd>{formatDateTime(profile.created_at)}</dd>
               <dt className="text-muted">Approbation</dt><dd>{formatDateTime(profile.approved_at)}</dd>
+              <dt className="text-muted">Badges</dt><dd><BetaToggle profile={profile} onChanged={q.reload} /></dd>
             </dl>
             {isSelf && <p className="mt-3 text-xs text-muted">Vous ne pouvez pas modifier le statut de votre propre compte.</p>}
           </Card>
@@ -198,6 +200,28 @@ function PermissionChecklist({ userId, catalogue, granted, inherited, disabled, 
           ))}
         </fieldset>
       ))}
+    </div>
+  );
+}
+
+/** Badge bêta-testeur : accordé ou retiré par un administrateur des comptes. */
+function BetaToggle({ profile, onChanged }: { profile: Profile; onChanged: () => Promise<void> | void }) {
+  const { can } = useAuth();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const on = !!profile.beta_tester_at;
+  const set = async (v: boolean) => {
+    setBusy(true);
+    try {
+      unwrap(await supabase.rpc('admin_set_beta_tester', { p_user: profile.id, p_on: v, p_reason: null }));
+      toast('success', v ? 'Badge bêta-testeur accordé' : 'Badge bêta-testeur retiré'); await onChanged();
+    } catch (e) { toast('danger', errorMessage(e)); } finally { setBusy(false); }
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {on ? <span className="inline-flex items-center gap-1.5 font-medium"><BetaBadge size="md" /> Bêta-testeur</span> : <span className="text-muted">Aucun</span>}
+      {on && <span className="text-xs text-muted">depuis le {formatDateTime(profile.beta_tester_at)}{profile.beta_tester_by_name ? ` (${profile.beta_tester_by_name})` : ''}</span>}
+      {can({ all: ['admin.users'] }) && <Button size="sm" variant="secondary" loading={busy} onClick={() => void set(!on)}>{on ? 'Retirer le badge' : 'Accorder le badge bêta-testeur'}</Button>}
     </div>
   );
 }
