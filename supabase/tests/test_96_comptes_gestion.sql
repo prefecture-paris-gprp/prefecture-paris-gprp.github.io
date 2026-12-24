@@ -22,7 +22,7 @@ select tests.ok((select status = 'approved' from public.profiles where id = (sel
 select tests.login((select mgr from k96));
 select tests.ok((select count(*) from public.my_permissions()) = (select count(*) from public.permissions), 'toutes les permissions du site');
 select tests.ok(private.has_perm('radiations.manage') and private.has_perm('permis.decide'), 'permissions effectives');
-select tests.ok(public.site_manager_me(), 'reconnu comme compte de gestion');
+select tests.ok(public.site_manager_me() ->> 'mode' = 'admin', 'reconnu comme compte de gestion, mode administrateur');
 select tests.ok(private.is_prefecture_staff(auth.uid()), 'accès aux pages du personnel pour lui-même');
 select tests.throws($$select public.site_manager_add('300000000000000296', 'Gestion Deux')$$, 'un compte de gestion n''ajoute pas d''autre compte de gestion', '42501');
 select tests.ok((select count(*) from public.site_managers_list()) = 1 and not (select can_edit from public.site_managers_list() limit 1), 'liste visible, sans modification');
@@ -33,6 +33,20 @@ select tests.ok(not private.is_prefecture_staff((select mgr from k96)), 'hors RP
 select tests.ok((select count(*) from public.profiles where id = (select mgr from k96)) = 0, 'hors RP : absent de l''annuaire');
 select tests.logout();
 select tests.ok(not exists (select 1 from private.holders_of('permis.decide') h where h = (select mgr from k96)), 'hors RP : pas destinataire des notifications de travail');
+
+-- Bascule en mode RP puis retour
+select tests.login((select mgr from k96));
+select public.site_manager_set_mode('rp');
+select tests.ok((select count(*) from public.my_permissions()) = 0, 'mode RP : seulement les droits RP (aucun ici)');
+select tests.logout();
+select tests.login((select agent from u96));
+select tests.ok(private.is_prefecture_staff((select mgr from k96)), 'mode RP : visible comme personnel par les autres');
+select tests.throws($$select public.site_manager_set_mode('admin')$$, 'seul un compte de gestion bascule', '42501');
+select tests.logout();
+select tests.login((select mgr from k96));
+select public.site_manager_set_mode('admin');
+select tests.ok((select count(*) from public.my_permissions()) = (select count(*) from public.permissions), 'retour en mode administrateur : toutes les permissions');
+select tests.logout();
 
 select tests.login((select owner from u96));
 select public.site_manager_revoke((select g from k96), 'Fin de mission');

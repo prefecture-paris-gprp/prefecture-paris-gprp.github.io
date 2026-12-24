@@ -15,7 +15,7 @@ import { formatDateTime } from '@/lib/format';
 
 interface Manager {
   id: string; discord_id: string; name: string; note: string | null; granted_by_name: string | null; created_at: string;
-  profile_id: string | null; profile_status: string | null; discord_username: string | null; can_edit: boolean;
+  profile_id: string | null; profile_status: string | null; discord_username: string | null; mode: 'admin' | 'rp'; can_edit: boolean;
 }
 
 /** Comptes de gestion : toutes les permissions, hors RP, ajoutés par ID Discord. */
@@ -34,6 +34,7 @@ export function SiteManagersPage() {
       <Alert tone="info" title="Comment ça marche">
         Un compte de gestion a <strong>toutes les permissions</strong>, y compris celles ajoutées plus tard. Il n’a ni grade ni service, n’apparaît pas dans l’annuaire du personnel
         ni dans les listes de destinataires, et ne reçoit pas les notifications de travail. Ajoutez l’ID Discord : à sa connexion, le compte est approuvé automatiquement.
+        Une personne qui joue aussi en RP bascule elle-même entre « mode administrateur » et « mode RP » depuis le menu de son profil.
         {!canEdit && <><br /><strong>Seuls les administrateurs (hors comptes de gestion) peuvent ajouter ou retirer un compte de gestion.</strong></>}
       </Alert>
       <Card padded className="mt-4"><AsyncView state={q}>{(rows) => rows.length === 0 ? <p className="text-sm text-muted">Aucun compte de gestion.</p> : (
@@ -43,6 +44,7 @@ export function SiteManagersPage() {
               <p><strong>{m.name}</strong> <span className="font-mono text-xs text-muted">{m.discord_id}</span></p>
               <p className="text-xs text-muted">{m.note ? `${m.note} · ` : ''}ajouté par {m.granted_by_name ?? '—'} le {formatDateTime(m.created_at)}</p>
             </div>
+            <Badge tone={m.mode === 'admin' ? 'info' : 'neutral'}>{m.mode === 'admin' ? 'Mode administrateur' : 'Mode RP'}</Badge>
             {m.profile_id ? <Link to={`/admin/comptes/${m.profile_id}`}><Badge tone={m.profile_status === 'approved' ? 'success' : 'warning'}>{m.profile_status === 'approved' ? `Connecté · ${m.discord_username ?? ''}` : 'Compte en attente'}</Badge></Link>
               : <Badge tone="neutral">Pas encore connecté</Badge>}
             {m.can_edit && <Button size="sm" variant="secondary" onClick={() => setRevoke(m)}>Retirer</Button>}
