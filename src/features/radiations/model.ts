@@ -29,7 +29,7 @@ export const STATUS: Record<RadStatus, { label: string; tone: 'warning' | 'info'
 };
 
 export const radiationMe = async () => unwrap(await supabase.rpc('radiation_me')) as RadMe;
-export const canRequest = (me: RadMe) => me.accounts.some((a) => a.level === 'demander');
+export const canRequest = (me: RadMe) => me.prefecture === 'manage' || me.accounts.some((a) => a.level === 'demander');
 export const canTalk = (me: RadMe) => me.prefecture === 'manage' || canRequest(me);
 
 export const BUCKET = 'radiations';
