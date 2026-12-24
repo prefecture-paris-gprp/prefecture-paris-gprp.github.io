@@ -187,7 +187,33 @@ function AccessModal({ me, services, onClose }: { me: RadMe; services: Map<strin
           }}>Ajouter</Button>
         </div>
         <p className="text-xs text-muted">La personne se connecte au site avec Discord et demande un accès « service public » : son compte est alors approuvé automatiquement.</p>
+        <p className="text-xs text-muted">Les personnes qui ont le rôle Discord du service sur le serveur ont aussi accès (« Demander ») : leurs rôles sont relus à chaque connexion.</p>
+        {me.prefecture === 'manage' && <GuildConfig />}
       </div>
     </Modal>
+  );
+}
+
+function GuildConfig() {
+  const toast = useToast();
+  const q = useQuery(async () => unwrap(await supabase.rpc('discord_roles_config')) as { guild_id: string | null; profils: number; derniere_lecture: string | null }, []);
+  const [v, setV] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const value = v ?? q.data?.guild_id ?? '';
+  return (
+    <div className="space-y-2 rounded-lg border border-border p-3">
+      <p className="font-medium">Rôles Discord</p>
+      <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
+        <TextField label="ID du serveur Discord" inputMode="numeric" value={value} onChange={(e) => setV(e.target.value.replace(/\D/g, ''))}
+          hint="Clic droit sur le serveur → Copier l’identifiant du serveur (mode développeur)." />
+        <Button loading={busy} disabled={v === null || (!!value && !/^\d{5,25}$/.test(value))} onClick={async () => {
+          setBusy(true);
+          try { unwrap(await supabase.rpc('discord_roles_config_save', { p_guild: value })); toast('success', 'Serveur enregistré'); setV(null); await q.reload(); }
+          catch (e) { toast('danger', errorMessage(e)); } finally { setBusy(false); }
+        }}>Enregistrer</Button>
+      </div>
+      {q.data && <p className="text-xs text-muted">{q.data.profils} compte(s) avec des rôles lus{q.data.derniere_lecture ? `, dernière lecture le ${formatDateTime(q.data.derniere_lecture)}` : ''}.
+        Les rôles sont lus à la connexion : chacun doit se reconnecter une fois après l’enregistrement du serveur.</p>}
+    </div>
   );
 }

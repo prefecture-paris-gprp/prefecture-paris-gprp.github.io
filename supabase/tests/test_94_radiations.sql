@@ -3,7 +3,7 @@ create temp table u94 as select tests.create_user('Pref Rad', '10000000000000019
   tests.create_user('Membre Police', '700000000000000294') as member, tests.create_user('Chef EMS', '700000000000000394') as ems,
   tests.create_user('Ajout Voir', '700000000000000494') as viewer, tests.create_user('Ajout Demander', '700000000000000594') as asker,
   tests.create_user('Curieux', '500000000000000194') as other;
-grant select on u94 to authenticated;
+grant select on u94 to authenticated, service_role;
 select tests.approve((select pref from u94), array['radiations.manage']);
 insert into public.budget_accounts(code, name, kind) values ('police-rad94', 'Police Rad', 'service'), ('ems-rad94', 'EMS Rad', 'service');
 insert into public.budget_account_members(account_id, discord_id, name, role)
@@ -96,4 +96,24 @@ select tests.logout();
 select tests.login((select chief from u94));
 update k94 set r2 = public.radiation_create((select pn from k94), '{"target_name":"A B","target_discord_id":"123456","type":"totale","reasons":"abc","direct":true,"all_characters":true}');
 select tests.ok((select status = 'en_attente' and not all_characters from public.radiation_requests where id = (select r2 from k94)), 'un service ne peut pas valider directement');
+select tests.logout();
+
+-- Rôles Discord lus à la connexion
+update public.budget_accounts set discord_role_id = '880000000000000094' where code = 'ems-rad94';
+select tests.login((select other from u94));
+select tests.throws($$select public.discord_roles_store((select other from u94), '500000000000000194', array['880000000000000094'])$$, 'enregistrement des rôles réservé au serveur', '42501');
+select tests.throws($$select public.discord_roles_config_save('123456')$$, 'configuration réservée', '42501');
+select tests.logout();
+set local role service_role;
+select tests.throws($$select public.discord_roles_store((select other from u94), '999999999999', array['880000000000000094'])$$, 'compte Discord différent refusé', '42501');
+select public.discord_roles_store((select other from u94), '500000000000000194', array['880000000000000094', 'abc']);
+reset role;
+select tests.ok((select discord_roles = array['880000000000000094'] from public.profiles where id = (select other from u94)), 'rôles enregistrés (valeurs invalides écartées)');
+select tests.login((select other from u94));
+select tests.ok((public.radiation_me() -> 'accounts' -> 0 ->> 'name') = 'EMS Rad' and (public.radiation_me() -> 'accounts' -> 0 ->> 'level') = 'demander', 'rôle Discord du service : accès « demander »');
+select tests.ok((select count(*) from public.radiation_requests) > 0, 'rôle Discord du service : lecture du registre');
+select tests.logout();
+select tests.login((select pref from u94));
+select public.discord_roles_config_save('123456789012');
+select tests.ok((public.discord_roles_config() ->> 'guild_id') = '123456789012', 'serveur Discord configuré');
 select tests.logout();

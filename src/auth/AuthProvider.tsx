@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useRef, createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { getViewAs, setViewAs, supabase, supabaseConfigured, type ViewAs } from '@/lib/supabase';
 import type { MyAssociation, MyCompany, Profile } from '@/types/db';
@@ -51,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [permissions, setPermissions] = useState<ReadonlySet<string>>(new Set());
   const [radiationAccess, setRadiationAccess] = useState(false);
+  const lastProviderToken = useRef<string | null>(null);
   const [companies, setCompanies] = useState<MyCompany[]>([]);
   const [associations, setAssociations] = useState<MyAssociation[]>([]);
   const [budgetAccounts, setBudgetAccounts] = useState<MyBudgetAccount[]>([]);
@@ -112,6 +113,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(s);
       // Différé : éviter un appel Supabase à l'intérieur du callback d'auth.
       setTimeout(() => void load(s), 0);
+      // Juste après la connexion Discord : lecture des rôles sur le serveur (jeton Discord
+      // disponible seulement à ce moment), puis rechargement des droits.
+      const pt = s?.provider_token;
+      if (pt && pt !== lastProviderToken.current) {
+        lastProviderToken.current = pt;
+        setTimeout(() => {
+          void supabase.functions.invoke('discord-roles', { body: { provider_token: pt } })
+            .then(({ data }) => { if ((data as { roles?: number } | null)?.roles !== undefined) void load(s); })
+            .catch(() => { /* rôles Discord non lus : sans effet sur la connexion */ });
+        }, 0);
+      }
     });
     return () => sub.subscription.unsubscribe();
   }, [load]);
@@ -138,7 +150,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     signIn: async (returnTo?: string) => {
       try { if (returnTo) sessionStorage.setItem(RETURN_KEY, returnTo); else sessionStorage.removeItem(RETURN_KEY); } catch { /* stockage indisponible */ }
       const redirectTo = `${window.location.origin}${import.meta.env.BASE_URL}`;
-      const { error: e } = await supabase.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo, scopes: 'identify' } });
+      const { error: e } = await supabase.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo, scopes: 'identify guilds.members.read' } });
       if (e) setError(e.message);
     },
     signOut: async () => { setViewAs(null); await supabase.auth.signOut(); },
