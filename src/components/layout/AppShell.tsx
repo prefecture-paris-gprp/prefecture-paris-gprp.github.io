@@ -95,7 +95,7 @@ export function AppShell() {
 }
 
 function Shell() {
-  const { profile, can, companies, associations, budgetAccounts, convoys, isStaff } = useAuth();
+  const { profile, can, companies, associations, budgetAccounts, convoys, isStaff, radiationAccess } = useAuth();
   const { unread } = useNotifications(50);
   const [open, setOpen] = useState(false);
   const [dark, setDark] = useTheme();
@@ -107,7 +107,7 @@ function Shell() {
   const approved = profile?.status === 'approved';
 
   const groups = NAVIGATION.map((g) => ({
-    ...g, items: g.items.filter((i) => !(i.agentOnly && !isStaff) && !(i.partnerOnly && isStaff && companies.length === 0 && associations.length === 0 && budgetAccounts.length === 0) && (i.check ? can(i.check) : i.approvedOnly ? approved && isStaff : true)),
+    ...g, items: g.items.filter((i) => i.radiations ? radiationAccess : !(i.agentOnly && !isStaff) && !(i.partnerOnly && isStaff && companies.length === 0 && associations.length === 0 && budgetAccounts.length === 0) && (i.check ? can(i.check) : i.approvedOnly ? approved && isStaff : true)),
   })).filter((g) => g.items.length > 0);
 
   const searchPages: SearchPage[] = [

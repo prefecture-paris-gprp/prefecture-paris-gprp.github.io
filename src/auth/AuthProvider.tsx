@@ -31,6 +31,8 @@ interface AuthState {
   budgetAccounts: MyBudgetAccount[];
   /** Convoyeurs de fonds dont le compte est collecteur. */
   convoys: MyConvoy[];
+  /** Accès au registre des radiations (Préfecture, services publics, personnel ajouté). */
+  radiationAccess: boolean;
   /** Libellés du grade et du service du compte (affichage). */
   gradeName: string | null;
   serviceName: string | null;
@@ -48,6 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [permissions, setPermissions] = useState<ReadonlySet<string>>(new Set());
+  const [radiationAccess, setRadiationAccess] = useState(false);
   const [companies, setCompanies] = useState<MyCompany[]>([]);
   const [associations, setAssociations] = useState<MyAssociation[]>([]);
   const [budgetAccounts, setBudgetAccounts] = useState<MyBudgetAccount[]>([]);
@@ -61,16 +64,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const load = useCallback(async (s: Session | null) => {
     if (!s) {
-      setProfile(null); setPermissions(new Set()); setCompanies([]); setAssociations([]); setBudgetAccounts([]); setConvoys([]); setLoading(false);
+      setProfile(null); setPermissions(new Set()); setRadiationAccess(false); setCompanies([]); setAssociations([]); setBudgetAccounts([]); setConvoys([]); setLoading(false);
       return;
     }
-    const [p, perms, comps, budgets, cvs, assocs] = await Promise.all([
+    const [p, perms, comps, budgets, cvs, assocs, rad] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', getViewAs()?.id ?? s.user.id).maybeSingle(),
       supabase.rpc('my_permissions'),
       supabase.rpc('my_companies'),
       supabase.rpc('my_budget_accounts'),
       supabase.rpc('my_convoys'),
       supabase.rpc('my_associations'),
+      supabase.rpc('radiation_me'),
     ]);
     if (p.error) setError(p.error.message);
     else setError(null);
@@ -88,6 +92,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setBudgetAccounts((budgets.error ? null : (budgets.data as MyBudgetAccount[] | null)) ?? []);
     setConvoys((cvs.error ? null : (cvs.data as MyConvoy[] | null)) ?? []);
     setAssociations((assocs.error ? null : (assocs.data as MyAssociation[] | null)) ?? []);
+    const rd = (rad.error ? null : rad.data) as { prefecture: string | null; accounts: unknown[] } | null;
+    setRadiationAccess(!!rd && (!!rd.prefecture || (rd.accounts?.length ?? 0) > 0));
     const prof = p.data as Profile | null;
     if (prof?.status === 'approved' && (prof.grade_id || prof.service_id)) {
       const [g, sv] = await Promise.all([
@@ -126,7 +132,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthState>(() => ({
     loading, session, userId, viewAs, profile,
     isStaff: profile?.status === 'approved' && (!!profile.grade_id || !!profile.service_id || permissions.size > 0
-      || ((profile.access_kind ?? 'prefecture') === 'prefecture' && companies.length === 0 && associations.length === 0 && budgetAccounts.length === 0 && convoys.length === 0)), permissions, companies, associations, budgetAccounts, convoys, error, gradeName: labels.grade, serviceName: labels.service,
+      || ((profile.access_kind ?? 'prefecture') === 'prefecture' && companies.length === 0 && associations.length === 0 && budgetAccounts.length === 0 && convoys.length === 0)), permissions, companies, associations, budgetAccounts, convoys, radiationAccess, error, gradeName: labels.grade, serviceName: labels.service,
     can: (check) => profile?.status === 'approved' && satisfies(permissions, check),
     refresh: () => load(session),
     signIn: async (returnTo?: string) => {
@@ -148,7 +154,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await supabase.rpc('view_as_stop');
       window.location.assign(`${import.meta.env.BASE_URL}admin/apercu`);
     },
-  }), [loading, session, userId, viewAs, profile, permissions, companies, associations, budgetAccounts, convoys, error, labels, load]);
+  }), [loading, session, userId, viewAs, profile, permissions, companies, associations, budgetAccounts, convoys, radiationAccess, error, labels, load]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
