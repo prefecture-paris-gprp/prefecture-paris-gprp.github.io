@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useRef, createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { getViewAs, setViewAs, supabase, supabaseConfigured, type ViewAs } from '@/lib/supabase';
 import type { MyAssociation, MyCompany, Profile } from '@/types/db';
@@ -33,6 +33,8 @@ interface AuthState {
   convoys: MyConvoy[];
   /** Accès au registre des radiations (Préfecture, services publics, personnel ajouté). */
   radiationAccess: boolean;
+  /** Rôle Discord autorisé à déclarer un permis déposé dans la boîte aux lettres. */
+  permisDepot: boolean;
   /** Libellés du grade et du service du compte (affichage). */
   gradeName: string | null;
   serviceName: string | null;
@@ -51,6 +53,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [permissions, setPermissions] = useState<ReadonlySet<string>>(new Set());
   const [radiationAccess, setRadiationAccess] = useState(false);
+  const [permisDepot, setPermisDepot] = useState(false);
+  const lastProviderToken = useRef<string | null>(null);
   const [companies, setCompanies] = useState<MyCompany[]>([]);
   const [associations, setAssociations] = useState<MyAssociation[]>([]);
   const [budgetAccounts, setBudgetAccounts] = useState<MyBudgetAccount[]>([]);
@@ -64,10 +68,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const load = useCallback(async (s: Session | null) => {
     if (!s) {
-      setProfile(null); setPermissions(new Set()); setRadiationAccess(false); setCompanies([]); setAssociations([]); setBudgetAccounts([]); setConvoys([]); setLoading(false);
+      setProfile(null); setPermissions(new Set()); setRadiationAccess(false); setPermisDepot(false); setCompanies([]); setAssociations([]); setBudgetAccounts([]); setConvoys([]); setLoading(false);
       return;
     }
-    const [p, perms, comps, budgets, cvs, assocs, rad] = await Promise.all([
+    const [p, perms, comps, budgets, cvs, assocs, rad, depot] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', getViewAs()?.id ?? s.user.id).maybeSingle(),
       supabase.rpc('my_permissions'),
       supabase.rpc('my_companies'),
@@ -75,6 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       supabase.rpc('my_convoys'),
       supabase.rpc('my_associations'),
       supabase.rpc('radiation_me'),
+      supabase.rpc('permis_depot_me'),
     ]);
     if (p.error) setError(p.error.message);
     else setError(null);
@@ -94,6 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAssociations((assocs.error ? null : (assocs.data as MyAssociation[] | null)) ?? []);
     const rd = (rad.error ? null : rad.data) as { prefecture: string | null; accounts: unknown[] } | null;
     setRadiationAccess(!!rd && (!!rd.prefecture || (rd.accounts?.length ?? 0) > 0));
+    setPermisDepot(!depot.error && depot.data === true);
     const prof = p.data as Profile | null;
     if (prof?.status === 'approved' && (prof.grade_id || prof.service_id)) {
       const [g, sv] = await Promise.all([
@@ -112,6 +118,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(s);
       // Différé : éviter un appel Supabase à l'intérieur du callback d'auth.
       setTimeout(() => void load(s), 0);
+      // Juste après la connexion Discord : lecture des rôles sur le serveur (jeton Discord
+      // disponible seulement à ce moment), puis rechargement des droits.
+      const pt = s?.provider_token;
+      if (pt && pt !== lastProviderToken.current) {
+        lastProviderToken.current = pt;
+        setTimeout(() => {
+          void supabase.functions.invoke('discord-roles', { body: { provider_token: pt } })
+            .then(({ data }) => { if ((data as { roles?: number } | null)?.roles !== undefined) void load(s); })
+            .catch(() => { /* rôles Discord non lus : sans effet sur la connexion */ });
+        }, 0);
+      }
     });
     return () => sub.subscription.unsubscribe();
   }, [load]);
@@ -132,13 +149,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthState>(() => ({
     loading, session, userId, viewAs, profile,
     isStaff: profile?.status === 'approved' && (!!profile.grade_id || !!profile.service_id || permissions.size > 0
-      || ((profile.access_kind ?? 'prefecture') === 'prefecture' && companies.length === 0 && associations.length === 0 && budgetAccounts.length === 0 && convoys.length === 0)), permissions, companies, associations, budgetAccounts, convoys, radiationAccess, error, gradeName: labels.grade, serviceName: labels.service,
+      || ((profile.access_kind ?? 'prefecture') === 'prefecture' && companies.length === 0 && associations.length === 0 && budgetAccounts.length === 0 && convoys.length === 0)), permissions, companies, associations, budgetAccounts, convoys, radiationAccess, permisDepot, error, gradeName: labels.grade, serviceName: labels.service,
     can: (check) => profile?.status === 'approved' && satisfies(permissions, check),
     refresh: () => load(session),
     signIn: async (returnTo?: string) => {
       try { if (returnTo) sessionStorage.setItem(RETURN_KEY, returnTo); else sessionStorage.removeItem(RETURN_KEY); } catch { /* stockage indisponible */ }
       const redirectTo = `${window.location.origin}${import.meta.env.BASE_URL}`;
-      const { error: e } = await supabase.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo, scopes: 'identify' } });
+      const { error: e } = await supabase.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo, scopes: 'identify guilds.members.read' } });
       if (e) setError(e.message);
     },
     signOut: async () => { setViewAs(null); await supabase.auth.signOut(); },
@@ -154,7 +171,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await supabase.rpc('view_as_stop');
       window.location.assign(`${import.meta.env.BASE_URL}admin/apercu`);
     },
-  }), [loading, session, userId, viewAs, profile, permissions, companies, associations, budgetAccounts, convoys, radiationAccess, error, labels, load]);
+  }), [loading, session, userId, viewAs, profile, permissions, companies, associations, budgetAccounts, convoys, radiationAccess, permisDepot, error, labels, load]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

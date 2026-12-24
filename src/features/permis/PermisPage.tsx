@@ -13,10 +13,11 @@ import { DataTable } from '@/components/ui/DataTable';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { formatDate, formatDateTime } from '@/lib/format';
-import { ETATS, INFRACTIONS, UNITES, dureeText, etat, suspensionEnd, type DureeUnite, type Etat, type Infraction, type Retention } from './model';
+import { DEPOT_MOTIFS, ETATS, INFRACTIONS, UNITES, dansLaBoite, dureeText, etat, suspensionEnd, type DureeUnite, type Etat, type Infraction, type Retention } from './model';
 
-type Filtre = 'en_attente' | 'traitees' | 'suspendus' | 'toutes';
-const FILTRES: { v: Filtre; label: string; keep: (e: Etat) => boolean }[] = [
+type Filtre = 'boite' | 'en_attente' | 'traitees' | 'suspendus' | 'toutes';
+const FILTRES: { v: Filtre; label: string; keep: (e: Etat, r: Retention) => boolean }[] = [
+  { v: 'boite', label: 'Dans la boîte aux lettres', keep: (_e, r) => dansLaBoite(r) },
   { v: 'en_attente', label: 'En attente', keep: (e) => e === 'en_attente' },
   { v: 'suspendus', label: 'Suspensions en cours', keep: (e) => e === 'suspendu' },
   { v: 'traitees', label: 'Traitées', keep: (e) => e !== 'en_attente' },
@@ -26,7 +27,7 @@ const FILTRES: { v: Filtre; label: string; keep: (e: Etat) => boolean }[] = [
 const PHOTO_BUCKET = 'permis-photos';
 
 /** Photo du permis : réduite (1400 px max) en JPEG, envoyée dans le stockage privé. */
-async function uploadPermisPhoto(file: File): Promise<string> {
+export async function uploadPermisPhoto(file: File): Promise<string> {
   const bitmap = await createImageBitmap(file);
   const k = Math.min(1, 1400 / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement('canvas');
@@ -53,7 +54,7 @@ function usePhotoUrl(path: string | null): string | null {
   return q.data ?? null;
 }
 
-function PermisPhoto({ path, className = '' }: { path: string | null; className?: string }) {
+export function PermisPhoto({ path, className = '' }: { path: string | null; className?: string }) {
   const url = usePhotoUrl(path);
   if (!path) return null;
   return url ? <a href={url} target="_blank" rel="noreferrer" title="Ouvrir la photo en grand"><img src={url} alt="Photo du permis" className={`rounded-lg border border-border object-contain ${className}`} /></a>
@@ -72,7 +73,7 @@ export function PermisPage() {
   const [open, setOpen] = useState<string | null>(null);
   const q = useQuery(async () => unwrap(await supabase.from('permis_retentions').select('*').order('retained_at', { ascending: false }).limit(2000)) as Retention[], []);
   const rows = useMemo(() => q.data ?? [], [q.data]);
-  const counts = useMemo(() => Object.fromEntries(FILTRES.map((f) => [f.v, rows.filter((r) => f.keep(etat(r))).length])) as Record<Filtre, number>, [rows]);
+  const counts = useMemo(() => Object.fromEntries(FILTRES.map((f) => [f.v, rows.filter((r) => f.keep(etat(r), r)).length])) as Record<Filtre, number>, [rows]);
   const current = rows.find((r) => r.id === open) ?? null;
 
   return (
@@ -80,6 +81,7 @@ export function PermisPage() {
       <PageHeader eyebrow="Préfecture" title="Permis de conduire" subtitle="Rétentions de permis, décisions d’annulation ou de suspension."
         actions={canWrite && <Button onClick={() => setEdit('new')}><Plus /> Saisir une rétention</Button>} />
       <CasierCode canEdit={canDecide} />
+      {canDecide && <DepotConfig />}
       <div className="mb-4 flex flex-wrap gap-2" role="tablist">
         {FILTRES.map((f) => (
           <button key={f.v} type="button" role="tab" aria-selected={filtre === f.v} onClick={() => setFiltre(f.v)}
@@ -88,10 +90,10 @@ export function PermisPage() {
           </button>))}
       </div>
       <Card padded><AsyncView state={q}>{(all) => (
-        <DataTable rows={all.filter((r) => FILTRES.find((f) => f.v === filtre)!.keep(etat(r)))} rowKey={(r) => r.id} onRowClick={(r) => setOpen(r.id)}
+        <DataTable rows={all.filter((r) => FILTRES.find((f) => f.v === filtre)!.keep(etat(r), r))} rowKey={(r) => r.id} onRowClick={(r) => setOpen(r.id)}
           searchPlaceholder="Rechercher un nom, une référence, un n° de permis…"
-          empty={filtre === 'en_attente' ? 'Aucune rétention en attente' : 'Aucune rétention'} columns={[
-          { key: 'h', header: 'Titulaire', value: (r) => `${r.holder_name} ${r.locker ?? ''}`, render: (r) => <span><strong>{r.holder_name}</strong>{(r.permit_number || r.locker) && <><br /><span className="text-xs text-muted">{[r.permit_number && `Permis ${r.permit_number}`, r.locker && `Casier ${r.locker}`].filter(Boolean).join(' · ')}</span></>}</span> },
+          empty={filtre === 'boite' ? 'Aucun permis dans la boîte aux lettres' : filtre === 'en_attente' ? 'Aucune rétention en attente' : 'Aucune rétention'} columns={[
+          { key: 'h', header: 'Titulaire', value: (r) => `${r.holder_name} ${r.locker ?? ''}`, render: (r) => <span><strong>{r.holder_name}</strong>{r.origin === 'boite' && <> <Badge tone={dansLaBoite(r) ? 'warning' : 'neutral'}>Boîte · {DEPOT_MOTIFS[r.depot_motif ?? 'retention']}</Badge></>}{(r.permit_number || r.locker) && <><br /><span className="text-xs text-muted">{[r.permit_number && `Permis ${r.permit_number}`, r.locker && `Casier ${r.locker}`].filter(Boolean).join(' · ')}</span></>}</span> },
           { key: 's', header: 'Statut', value: (r) => ETATS[etat(r)].label, render: (r) => {
             const e = etat(r);
             return <span><Badge tone={ETATS[e].tone} wrap>{ETATS[e].label}</Badge>
@@ -178,6 +180,7 @@ function RetentionDetail({ r, history, canWrite, canDecide, onClose, onEdit, onC
   const toast = useToast();
   const [deciding, setDeciding] = useState(false);
   const [lifting, setLifting] = useState(false);
+  const [receiving, setReceiving] = useState(false);
   const e = etat(r);
   const row = (label: string, v: React.ReactNode) => v ? <><dt className="text-muted">{label}</dt><dd>{v}</dd></> : null;
   return (
@@ -185,14 +188,21 @@ function RetentionDetail({ r, history, canWrite, canDecide, onClose, onEdit, onC
       <Modal open size="lg" title={`Rétention ${r.ref}`} onClose={onClose} footer={<>
         {canWrite && r.status === 'en_attente' && <Button variant="secondary" onClick={onEdit}><Pencil /> Modifier</Button>}
         {canDecide && e === 'suspendu' && <Button variant="secondary" onClick={() => setLifting(true)}>Lever la suspension</Button>}
-        {canDecide && r.status === 'en_attente' && <Button onClick={() => setDeciding(true)}>Traiter la rétention</Button>}
+        {(canWrite || canDecide) && dansLaBoite(r) && <Button variant="secondary" onClick={() => setReceiving(true)}>Récupéré dans la boîte</Button>}
+        {canDecide && r.status === 'en_attente' && <Button onClick={() => setDeciding(true)}>{r.depot_motif === 'trouve' ? 'Traiter le dépôt' : 'Traiter la rétention'}</Button>}
         <Button variant="secondary" onClick={onClose}>Fermer</Button></>}>
         <div className="space-y-4 text-sm">
           <div className="flex flex-wrap items-center gap-2"><Badge tone={ETATS[e].tone}>{ETATS[e].label}</Badge>
+            {r.origin === 'boite' && <Badge tone={dansLaBoite(r) ? 'warning' : 'neutral'}>Boîte aux lettres · {DEPOT_MOTIFS[r.depot_motif ?? 'retention']}</Badge>}
             {history.length > 0 && <Badge tone="warning">{history.length} autre{history.length > 1 ? 's' : ''} rétention{history.length > 1 ? 's' : ''} pour ce titulaire</Badge>}</div>
+          {r.origin === 'boite' && (
+            <Alert tone={dansLaBoite(r) ? 'warning' : 'info'} title={dansLaBoite(r) ? 'Déposé dans la boîte aux lettres — à récupérer' : 'Déposé dans la boîte aux lettres — récupéré'}>
+              {DEPOT_MOTIFS[r.depot_motif ?? 'retention']}, déclaré par {r.created_by_name ?? '—'} le {formatDateTime(r.created_at)}.
+              {r.received_at && <><br />Récupéré par {r.received_by_name ?? '—'} le {formatDateTime(r.received_at)}{r.locker ? ` — casier ${r.locker}` : ''}.</>}
+            </Alert>)}
           {r.status === 'traitee' && (
             <Alert tone={r.decision === 'annulee' ? 'success' : e === 'suspendu' ? 'danger' : 'info'}
-              title={r.decision === 'annulee' ? 'Rétention annulée : permis restitué' : `Suspension de ${dureeText(r.suspension_amount ?? 0, r.suspension_unit ?? 'jours')}`}>
+              title={r.decision === 'annulee' ? (r.depot_motif === 'trouve' ? 'Permis trouvé : restitué' : 'Rétention annulée : permis restitué') : `Suspension de ${dureeText(r.suspension_amount ?? 0, r.suspension_unit ?? 'jours')}`}>
               {r.decision === 'suspension' && <>Du {formatDateTime(r.suspension_start)} au {formatDateTime(r.suspension_end)}.<br /></>}
               <strong>Motifs :</strong> {r.decision_reasons}<br />
               <span className="text-xs">Décision de {r.decided_by_name ?? '—'} le {formatDateTime(r.decided_at)}</span>
@@ -219,6 +229,7 @@ function RetentionDetail({ r, history, canWrite, canDecide, onClose, onEdit, onC
               <li key={h.id}><button type="button" className="underline" onClick={() => onOpen(h.id)}>{h.ref}</button> · {formatDate(h.retained_at)} · {INFRACTIONS[h.infraction]} · {ETATS[etat(h)].label}</li>))}</ul></div>}
         </div>
       </Modal>
+      {receiving && <ReceiveModal r={r} onClose={() => setReceiving(false)} onDone={async () => { setReceiving(false); await onChanged(); }} />}
       {deciding && <DecisionModal r={r} onClose={() => setDeciding(false)} onDone={async () => { setDeciding(false); await onChanged(); }} />}
       {lifting && <ConfirmDialog open title="Lever la suspension" reason="required" message={`Le permis de ${r.holder_name} redevient valide immédiatement.`}
         onClose={() => setLifting(false)} onConfirm={async (reason) => {
@@ -231,7 +242,7 @@ function RetentionDetail({ r, history, canWrite, canDecide, onClose, onEdit, onC
 function DecisionModal({ r, onClose, onDone }: { r: Retention; onClose: () => void; onDone: () => Promise<void> }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const [decision, setDecision] = useState<'annulee' | 'suspension'>('suspension');
+  const [decision, setDecision] = useState<'annulee' | 'suspension'>(r.depot_motif === 'trouve' ? 'annulee' : 'suspension');
   const [amount, setAmount] = useState('1');
   const [unit, setUnit] = useState<DureeUnite>('mois');
   const [start, setStart] = useState(toLocalInput(r.retained_at));
@@ -257,7 +268,7 @@ function DecisionModal({ r, onClose, onDone }: { r: Retention; onClose: () => vo
       <p className="mb-3 text-sm"><strong>{r.holder_name}</strong> · {INFRACTIONS[r.infraction]} · {formatDateTime(r.retained_at)}</p>
       <fieldset className="mb-3 grid gap-2 sm:grid-cols-2">
         <legend className="mb-1 text-sm font-medium">Décision</legend>
-        {([['annulee', 'Annuler la rétention', 'Le permis est restitué.'], ['suspension', 'Suspendre le permis', 'Pour une durée à préciser.']] as const).map(([v, l, h]) => (
+        {([['annulee', r.depot_motif === 'trouve' ? 'Restituer le permis' : 'Annuler la rétention', 'Le permis est restitué.'], ['suspension', 'Suspendre le permis', 'Pour une durée à préciser.']] as const).map(([v, l, h]) => (
           <label key={v} className={`flex cursor-pointer gap-2 rounded-lg border p-3 text-sm ${decision === v ? 'border-primary bg-primary-soft/40' : 'border-border'}`}>
             <input type="radio" name="decision" checked={decision === v} onChange={() => setDecision(v)} />
             <span><span className="font-medium">{l}</span><br /><span className="text-xs text-muted">{h}</span></span>
@@ -306,6 +317,60 @@ function CasierCode({ canEdit }: { canEdit: boolean }) {
         }}>Enregistrer</Button></>}>
         <TextField label="Code" value={edit} onChange={(e) => setEdit(e.target.value)} maxLength={40} autoComplete="off"
           hint="Visible uniquement par les comptes qui ont un droit « Permis de conduire »." />
+      </Modal>}
+    </div>
+  );
+}
+
+function ReceiveModal({ r, onClose, onDone }: { r: Retention; onClose: () => void; onDone: () => Promise<void> }) {
+  const toast = useToast();
+  const [locker, setLocker] = useState(r.locker ?? '');
+  const [busy, setBusy] = useState(false);
+  return (
+    <Modal open title="Permis récupéré dans la boîte aux lettres" onClose={onClose} footer={<>
+      <Button variant="secondary" onClick={onClose}>Annuler</Button>
+      <Button loading={busy} onClick={async () => {
+        setBusy(true);
+        try { unwrap(await supabase.rpc('permis_depot_receive', { p_id: r.id, p_locker: locker })); toast('success', 'Permis marqué récupéré'); await onDone(); }
+        catch (e) { toast('danger', errorMessage(e)); } finally { setBusy(false); }
+      }}>Confirmer</Button></>}>
+      <p className="mb-3 text-sm"><strong>{r.holder_name}</strong> · {DEPOT_MOTIFS[r.depot_motif ?? 'retention']} · déclaré par {r.created_by_name ?? '—'}</p>
+      <TextField label="Casier attribué" value={locker} onChange={(e) => setLocker(e.target.value)} maxLength={60} placeholder="Ex. : Casier B3" />
+    </Modal>
+  );
+}
+
+/** Dépôt dans la boîte aux lettres : serveur Discord et rôles autorisés à déclarer. */
+function DepotConfig() {
+  const toast = useToast();
+  const q = useQuery(async () => unwrap(await supabase.rpc('permis_depot_config')) as { guild_id: string | null; role_ids: string[] }, []);
+  const [f, setF] = useState<{ guild: string; roles: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (q.loading || q.error || !q.data) return null;
+  const d = q.data;
+  const set = !!d.guild_id && d.role_ids.length > 0;
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 shadow-sm">
+      <CarFront className="h-5 w-5 text-primary" aria-hidden />
+      <span className="text-sm font-medium">Dépôt dans la boîte aux lettres</span>
+      <span className="text-sm text-muted">{set ? `${d.role_ids.length} rôle${d.role_ids.length > 1 ? 's' : ''} Discord autorisé${d.role_ids.length > 1 ? 's' : ''}` : 'Rôles Discord non configurés'}</span>
+      <Button size="sm" variant="secondary" onClick={() => setF({ guild: d.guild_id ?? '', roles: d.role_ids.join('\n') })}><Pencil /> Configurer</Button>
+      {f && <Modal open title="Dépôt de permis : rôles autorisés" onClose={() => setF(null)} footer={<>
+        <Button variant="secondary" onClick={() => setF(null)}>Annuler</Button>
+        <Button loading={busy} onClick={async () => {
+          setBusy(true);
+          try {
+            unwrap(await supabase.rpc('permis_depot_config_save', { p_guild: f.guild, p_roles: f.roles.split(/[\s,;]+/).filter(Boolean) }));
+            toast('success', 'Configuration enregistrée'); setF(null); await q.reload();
+          } catch (e) { toast('danger', errorMessage(e)); } finally { setBusy(false); }
+        }}>Enregistrer</Button></>}>
+        <div className="space-y-3 text-sm">
+          <p className="text-muted">Les personnes qui ont l’un de ces rôles sur ce serveur peuvent déclarer qu’elles ont déposé un permis dans la boîte aux lettres (permis trouvé ou rétention).
+            Leurs rôles sont lus à chaque connexion au site avec Discord.</p>
+          <TextField label="ID du serveur Discord" inputMode="numeric" value={f.guild} onChange={(e) => setF({ ...f, guild: e.target.value.replace(/\D/g, '') })} />
+          <TextArea label="ID des rôles autorisés (un par ligne)" rows={3} value={f.roles} onChange={(e) => setF({ ...f, roles: e.target.value })}
+            hint="Sur Discord (mode développeur) : Paramètres du serveur → Rôles → clic droit sur le rôle → Copier l’identifiant." />
+        </div>
       </Modal>}
     </div>
   );

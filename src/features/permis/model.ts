@@ -2,6 +2,12 @@
 
 export type Infraction = 'alcool' | 'stupefiants' | 'exces_vitesse' | 'refus_obtemperer' | 'delit_fuite' | 'conduite_dangereuse' | 'telephone' | 'autre';
 export type DureeUnite = 'heures' | 'jours' | 'semaines' | 'mois';
+export type DepotMotif = 'trouve' | 'retention';
+
+export const DEPOT_MOTIFS: Record<DepotMotif, string> = { trouve: 'Permis trouvé', retention: 'Rétention' };
+
+/** Dépôt dans la boîte aux lettres pas encore récupéré par la Préfecture. */
+export const dansLaBoite = (r: Pick<Retention, 'origin' | 'received_at'>) => r.origin === 'boite' && !r.received_at;
 
 export interface Retention {
   id: string; ref: string; holder_name: string; holder_birth: string | null; holder_phone: string | null; permit_number: string | null;
@@ -11,6 +17,7 @@ export interface Retention {
   decision_reasons: string | null; decided_at: string | null; decided_by_name: string | null;
   lifted_at: string | null; lifted_by_name: string | null; lift_reason: string | null;
   created_at: string; created_by_name: string | null;
+  origin: 'prefecture' | 'boite'; depot_motif: DepotMotif | null; received_at: string | null; received_by_name: string | null;
 }
 
 export const INFRACTIONS: Record<Infraction, string> = {

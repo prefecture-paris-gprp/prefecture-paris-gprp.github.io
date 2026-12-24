@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { CarFront, UserX,
+import { CarFront, Mailbox, UserX,
   Eye, Map as MapIcon, Headset, Images, Mail,
   Activity, AlertOctagon, RadioTower, Globe, IdCard, Inbox, Award, Siren, Banknote, BarChart3, Briefcase, ClipboardCheck, ClipboardList, FileCheck2, HardDriveDownload, SearchCheck, Trophy, BookOpen, Megaphone, PenLine, Database, Landmark, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FilePlus2, FileSpreadsheet, FileText, FileUp, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users, Truck, HandHeart, FileStack } from 'lucide-react';
 import type { PermissionCheck } from '@/auth/permissions';
@@ -10,7 +10,9 @@ export interface NavItem { to: string; label: string; icon: LucideIcon; check?: 
   /** Réservé aux comptes externes (entreprises, services publics, citoyens) : masqué pour les seuls agents. */
   partnerOnly?: boolean;
   /** Registre des radiations : affiché selon l'accès calculé par le serveur. */
-  radiations?: boolean }
+  radiations?: boolean;
+  /** Déclaration de dépôt de permis : rôle Discord autorisé. */
+  permisDepot?: boolean }
 export interface NavGroup { label: string; items: NavItem[] }
 
 /** Seuls les modules réellement implémentés figurent ici. Le masquage d'un
@@ -32,6 +34,7 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/autorisations', label: 'Licences et autorisations', icon: FileCheck2 },
     { to: '/contact', label: 'Contacter la Préfecture', icon: Mail, partnerOnly: true },
     { to: '/radiations', label: 'Radiations', icon: UserX, radiations: true },
+    { to: '/permis/depot', label: 'Déposer un permis', icon: Mailbox, permisDepot: true },
   ] },
   { label: 'Préfecture', items: [
     { to: '/calendrier', label: 'Calendrier', icon: CalendarDays, approvedOnly: true, agentOnly: true },
