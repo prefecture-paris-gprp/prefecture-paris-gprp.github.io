@@ -29,9 +29,11 @@ begin
   perform private.audit('discord_roles_config_save', 'settings', 'discord.roles', null, jsonb_build_object('guild_id', v), 'admin');
 end $$;
 
--- Pour la fonction discord-roles (clé de service) : le serveur à lire.
-create or replace function public.discord_roles_guild() returns text language sql stable security definer set search_path = '' as $$
-  select nullif(private.setting('discord.roles') ->> 'guild_id', '')
+-- Pour la fonction discord-roles (clé de service) : les serveurs à lire
+-- (serveur des services publics, serveur des dépôts de permis).
+create or replace function public.discord_roles_guilds() returns text[] language sql stable security definer set search_path = '' as $$
+  select coalesce(array_agg(distinct g), '{}') from (values (private.setting('discord.roles') ->> 'guild_id'), (private.setting('permis.depot') ->> 'guild_id')) v(g)
+  where g ~ '^[0-9]{5,25}$'
 $$;
 
 -- Enregistrement des rôles lus (clé de service uniquement), après contrôle que
@@ -45,8 +47,8 @@ begin
   return cardinality(v_roles);
 end $$;
 
-revoke all on function public.discord_roles_guild(), public.discord_roles_store(uuid, text, text[]) from public, anon, authenticated;
-grant execute on function public.discord_roles_guild(), public.discord_roles_store(uuid, text, text[]) to service_role;
+revoke all on function public.discord_roles_guilds(), public.discord_roles_store(uuid, text, text[]) from public, anon, authenticated;
+grant execute on function public.discord_roles_guilds(), public.discord_roles_store(uuid, text, text[]) to service_role;
 revoke all on function public.discord_roles_config(), public.discord_roles_config_save(text) from public, anon;
 grant execute on function public.discord_roles_config(), public.discord_roles_config_save(text) to authenticated;
 

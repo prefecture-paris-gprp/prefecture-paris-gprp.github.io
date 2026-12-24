@@ -27,8 +27,8 @@ Deno.serve(async (req) => {
   const discordToken = typeof body.provider_token === 'string' ? body.provider_token : '';
   if (!/^[A-Za-z0-9._-]{10,200}$/.test(discordToken)) return json({ error: 'Jeton Discord manquant' }, 400);
 
-  const { data: guild } = await db.rpc('discord_roles_guild');
-  if (!guild) return json({ ok: true, skipped: 'Serveur Discord non configuré' });
+  const { data: guilds } = await db.rpc('discord_roles_guilds');
+  if (!Array.isArray(guilds) || guilds.length === 0) return json({ ok: true, skipped: 'Serveur Discord non configuré' });
 
   const { data: profile } = await db.from('profiles').select('discord_id').eq('id', who.user.id).maybeSingle();
   if (!profile?.discord_id) return json({ error: 'Profil sans identifiant Discord' }, 400);
@@ -39,17 +39,16 @@ Deno.serve(async (req) => {
   const meData = await me.json() as { id?: string };
   if (meData.id !== profile.discord_id) return json({ error: 'Compte Discord différent du profil' }, 403);
 
-  const res = await fetch(`https://discord.com/api/v10/users/@me/guilds/${guild}/member`, { headers });
-  let roles: string[] = [];
-  if (res.ok) {
-    roles = ((await res.json()) as { roles?: string[] }).roles ?? [];
-  } else if (res.status === 403) {
+  // Rôles sur chaque serveur configuré (les identifiants de rôles Discord sont uniques).
+  const roles: string[] = [];
+  for (const guild of guilds as string[]) {
+    const res = await fetch(`https://discord.com/api/v10/users/@me/guilds/${guild}/member`, { headers });
+    if (res.ok) roles.push(...(((await res.json()) as { roles?: string[] }).roles ?? []));
     // Connexion faite sans le droit « guilds.members.read » : rien à mettre à jour.
-    return json({ ok: true, skipped: 'Droit Discord manquant : reconnectez-vous' });
-  } else if (res.status !== 404) {
-    return json({ error: `Discord indisponible (${res.status})` }, 502);
+    else if (res.status === 403) return json({ ok: true, skipped: 'Droit Discord manquant : reconnectez-vous' });
+    else if (res.status !== 404) return json({ error: `Discord indisponible (${res.status})` }, 502);
   }
-  // 404 : la personne n'est pas sur le serveur → aucun rôle.
+  // 404 : la personne n'est pas sur ce serveur → aucun rôle de ce serveur.
   const { data: n, error } = await db.rpc('discord_roles_store', { p_user: who.user.id, p_discord: profile.discord_id, p_roles: roles });
   if (error) return json({ error: error.message }, 400);
   return json({ ok: true, roles: n });
