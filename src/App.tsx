@@ -60,6 +60,7 @@ import { RegistryPage } from '@/features/security/RegistryPage';
 import { WatchlistPage } from '@/features/security/WatchlistPage';
 import { IncidentsPage } from '@/features/security/IncidentsPage';
 import { PermisPage } from '@/features/permis/PermisPage';
+import { SiteManagersPage } from '@/features/admin/SiteManagersPage';
 import { PermisDepotPage } from '@/features/permis/PermisDepotPage';
 import { RadiationsPage } from '@/features/radiations/RadiationsPage';
 import { RadiationPage } from '@/features/radiations/RadiationPage';
@@ -249,6 +250,7 @@ export function AppRoutes() {
           </Route>
           <Route element={<RequirePermission check={{ any: ['admin.permissions'] }} />}>
             <Route path="admin/permissions" element={<PermissionMatrixPage />} />
+            <Route path="admin/gestion" element={<SiteManagersPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['admin.settings'] }} />}>
             <Route path="admin/referentiels" element={<ReferentialsPage />} />
