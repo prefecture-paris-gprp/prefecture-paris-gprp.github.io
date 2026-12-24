@@ -49,7 +49,7 @@ export function RadiationsPage() {
       <PageHeader eyebrow="Préfecture et services publics" title="Radiations" subtitle="Demandes de radiation des services, décisions de la Préfecture et registre commun."
         actions={data && <>
           {canManageAccess && <Button variant="secondary" onClick={() => setAccess(true)}><KeyRound /> Accès</Button>}
-          {canRequest(data.me) && <Button onClick={() => setCreating(true)}><Plus /> Demander une radiation</Button>}</>} />
+          {canRequest(data.me) && <Button onClick={() => setCreating(true)}><Plus /> {data.me.prefecture === 'manage' ? 'Nouvelle radiation' : 'Demander une radiation'}</Button>}</>} />
       {noAccess ? <Alert tone="danger" title="Accès refusé">Le registre des radiations est réservé à la Préfecture et aux services publics.</Alert> : <>
         <div className="mb-3 flex flex-wrap gap-2" role="tablist">
           {FILTRES.map((f) => (
@@ -84,16 +84,20 @@ export function RadiationsPage() {
           </>;
         }}</AsyncView></Card>
       </>}
-      {creating && data && <CreateModal me={data.me} onClose={() => setCreating(false)} onCreated={(id) => nav(`/radiations/${id}`)} />}
+      {creating && data && <CreateModal me={data.me} services={data.services} onClose={() => setCreating(false)} onCreated={(id) => nav(`/radiations/${id}`)} />}
       {access && data && <AccessModal me={data.me} services={data.services} onClose={() => setAccess(false)} />}
     </>
   );
 }
 
-function CreateModal({ me, onClose, onCreated }: { me: RadMe; onClose: () => void; onCreated: (id: string) => void }) {
+function CreateModal({ me, services, onClose, onCreated }: { me: RadMe; services: Map<string, string>; onClose: () => void; onCreated: (id: string) => void }) {
   const toast = useToast();
-  const accounts = me.accounts.filter((a) => a.level === 'demander');
-  const [f, setF] = useState({ account: accounts[0]?.account_id ?? '', target_name: '', target_discord_id: '', type: 'totale' as RadType, reasons: '', links: '' });
+  const manage = me.prefecture === 'manage';
+  const accounts = manage ? [...services.entries()].map(([account_id, name]) => ({ account_id, name }))
+    : me.accounts.filter((a) => a.level === 'demander');
+  const defaultAccount = (manage ? accounts.find((a) => /pr[ée]fecture/i.test(a.name)) : undefined) ?? accounts[0];
+  const [f, setF] = useState({ account: defaultAccount?.account_id ?? '', target_name: '', target_discord_id: '', type: 'totale' as RadType, reasons: '', links: '',
+    direct: manage, all: false });
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const discordOk = /^\d{5,25}$/.test(f.target_discord_id.trim());
@@ -101,19 +105,20 @@ function CreateModal({ me, onClose, onCreated }: { me: RadMe; onClose: () => voi
     setBusy(true);
     try {
       const id = unwrap(await supabase.rpc('radiation_create', { p_account: f.account, p: {
-        target_name: f.target_name, target_discord_id: f.target_discord_id.trim(), type: f.type, reasons: f.reasons, links: parseLinks(f.links) } })) as string;
+        target_name: f.target_name, target_discord_id: f.target_discord_id.trim(), type: f.type, reasons: f.reasons, links: parseLinks(f.links),
+        ...(manage ? { direct: f.direct, all_characters: f.all } : {}) } })) as string;
       if (files.length) {
         try { await uploadFiles(id, files); } catch (e) { toast('danger', `Demande créée, mais une pièce n’a pas pu être envoyée : ${errorMessage(e)}`); }
       }
-      toast('success', 'Demande de radiation envoyée'); onCreated(id);
+      toast('success', manage && f.direct ? 'Radiation enregistrée et validée' : 'Demande de radiation envoyée'); onCreated(id);
     } catch (e) { toast('danger', errorMessage(e)); } finally { setBusy(false); }
   };
   return (
-    <Modal open size="lg" title="Demander une radiation" onClose={onClose} footer={<>
+    <Modal open size="lg" title={manage ? 'Nouvelle radiation' : 'Demander une radiation'} onClose={onClose} footer={<>
       <Button variant="secondary" onClick={onClose}>Annuler</Button>
-      <Button loading={busy} disabled={!f.account || f.target_name.trim().length < 2 || !discordOk || f.reasons.trim().length < 3} onClick={() => void submit()}>Envoyer la demande</Button></>}>
+      <Button loading={busy} disabled={!f.account || f.target_name.trim().length < 2 || !discordOk || f.reasons.trim().length < 3} onClick={() => void submit()}>{manage && f.direct ? 'Enregistrer la radiation' : 'Envoyer la demande'}</Button></>}>
       <div className="space-y-3">
-        {accounts.length > 1 && <SelectField label="Au nom du service" value={f.account} onChange={(e) => setF({ ...f, account: e.target.value })}>
+        {accounts.length > 1 && <SelectField label={manage ? 'Au nom de' : 'Au nom du service'} value={f.account} onChange={(e) => setF({ ...f, account: e.target.value })}>
           {accounts.map((a) => <option key={a.account_id} value={a.account_id}>{a.name}</option>)}</SelectField>}
         <div className="grid gap-3 sm:grid-cols-2">
           <TextField label="Nom de la personne" required value={f.target_name} onChange={(e) => setF({ ...f, target_name: e.target.value })} maxLength={120} />
@@ -134,6 +139,11 @@ function CreateModal({ me, onClose, onCreated }: { me: RadMe; onClose: () => voi
           hint="Faits reprochés, dates, contexte, témoins…" />
         <TextArea label="Liens vers des enregistrements (un par ligne)" rows={2} placeholder="https://medal.tv/… " value={f.links} onChange={(e) => setF({ ...f, links: e.target.value })} />
         <FilePicker files={files} onChange={setFiles} disabled={busy} />
+        {manage && <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
+          <label className="flex items-center gap-2 font-medium"><input type="checkbox" checked={f.direct} onChange={(e) => setF({ ...f, direct: e.target.checked })} /> Valider directement</label>
+          <p className="text-xs text-muted">Décochez pour l’enregistrer en attente et la traiter plus tard.</p>
+          <label className="flex items-center gap-2 font-medium"><input type="checkbox" checked={f.all} onChange={(e) => setF({ ...f, all: e.target.checked })} /> Tout personnage</label>
+        </div>}
       </div>
     </Modal>
   );

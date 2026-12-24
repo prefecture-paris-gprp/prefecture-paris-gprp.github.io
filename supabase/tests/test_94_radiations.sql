@@ -84,3 +84,16 @@ select tests.login((select chief from u94));
 delete from public.radiation_requests;
 select tests.ok((select count(*) from public.radiation_requests) = 2, 'aucune suppression');
 select tests.logout();
+
+-- Création par la Préfecture
+select tests.login((select pref from u94));
+update k94 set r2 = public.radiation_create((select pn from k94),
+  '{"target_name":"Pablo TEST","target_discord_id":"556677889900","type":"totale","reasons":"Décision préfectorale","direct":true,"all_characters":true}');
+select tests.ok((select status = 'validee' and all_characters and decided_by_name is not null from public.radiation_requests where id = (select r2 from k94)), 'la Préfecture crée une radiation validée directement');
+update k94 set r2 = public.radiation_create((select ems from k94), '{"target_name":"Pedro TEST","target_discord_id":"556677889901","type":"secours","reasons":"Pour le compte des EMS"}');
+select tests.ok((select status = 'en_attente' and not all_characters from public.radiation_requests where id = (select r2 from k94)), 'la Préfecture crée une demande au nom d''un service');
+select tests.logout();
+select tests.login((select chief from u94));
+update k94 set r2 = public.radiation_create((select pn from k94), '{"target_name":"A B","target_discord_id":"123456","type":"totale","reasons":"abc","direct":true,"all_characters":true}');
+select tests.ok((select status = 'en_attente' and not all_characters from public.radiation_requests where id = (select r2 from k94)), 'un service ne peut pas valider directement');
+select tests.logout();
