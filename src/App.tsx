@@ -60,6 +60,8 @@ import { RegistryPage } from '@/features/security/RegistryPage';
 import { WatchlistPage } from '@/features/security/WatchlistPage';
 import { IncidentsPage } from '@/features/security/IncidentsPage';
 import { PermisPage } from '@/features/permis/PermisPage';
+import { RadiationsPage } from '@/features/radiations/RadiationsPage';
+import { RadiationPage } from '@/features/radiations/RadiationPage';
 import { VisitorPage } from '@/features/security/VisitorPage';
 import { MessagingPage } from '@/features/messaging/MessagingPage';
 import { DocumentsPage } from '@/features/documents/DocumentsPage';
@@ -155,6 +157,8 @@ export function AppRoutes() {
           <Route element={<RequirePermission check={{ any: ['chat.conseiller', 'chat.admin', 'admin.settings'] }} />}>
             <Route path="assistance" element={<AssistancePage />} />
           </Route>
+          <Route path="radiations" element={<RadiationsPage />} />
+          <Route path="radiations/:id" element={<RadiationPage />} />
           <Route path="autorisations" element={<LicencesPage />} />
           <Route path="autorisations/:id" element={<LicencePage />} />
           <Route path="classement" element={<RankingPage />} />
