@@ -5,7 +5,7 @@ import { usePresence } from './usePresence';
 import { useActiveCrisisCount, useMyCrises } from './useMyCrises';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { BookOpen, Images, Bell, Siren, Building2, HandHeart, Landmark, ChevronDown, LogOut, Menu, Moon, Repeat, Sun, Truck, UserRound, X } from 'lucide-react';
+import { BookOpen, Images, Bell, Siren, Building2, HandHeart, Landmark, ChevronDown, LogOut, Menu, Moon, Repeat, Send, Sun, Truck, UserRound, X } from 'lucide-react';
 import { useAuth } from '@/auth/AuthProvider';
 import { supabase } from '@/lib/supabase';
 import { NAVIGATION } from './navigation';
@@ -87,6 +87,8 @@ function ProfileChip() {
             }} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-surface-2 disabled:opacity-60">
               <Repeat className="h-4 w-4 text-muted" /> {siteManagerMode === 'admin' ? 'Passer en mode RP' : 'Passer en mode administrateur'}
             </button>}
+            {profile?.approved_by_role && <Link role="menuitem" to="/demande-acces" className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
+              <Send className="h-4 w-4 text-muted" /> {profile.extra_requested_at ? 'Ma demande d’accès' : 'Faire une demande d’accès'}</Link>}
             <Link role="menuitem" to="/notifications/reglages" className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
               <Bell className="h-4 w-4 text-muted" /> Notifications et application</Link>
             <button role="menuitem" type="button" onClick={() => void signOut()} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-danger hover:bg-danger/10">

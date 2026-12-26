@@ -59,3 +59,20 @@ select tests.logout();
 set local role service_role;
 select tests.ok('123456789012' = any(public.discord_roles_guilds()), 'le serveur des dépôts est lu à la connexion');
 reset role;
+
+-- Approbation par rôle sans demande d'accès, puis demande complémentaire
+create temp table u95b as select tests.create_user('Role Seul', '700000000000000495') as solo;
+grant select on u95b to authenticated, service_role;
+select tests.ok((select status = 'pending' and requested_at is null from public.profiles where id = (select solo from u95b)), 'nouveau compte en attente, sans demande');
+set local role service_role;
+select public.discord_roles_store((select solo from u95b), '700000000000000495', array['990000000000000195']);
+reset role;
+select tests.ok((select status = 'approved' and approved_by_role and access_kind = 'service' and company_name = 'Dépôt de permis' from public.profiles where id = (select solo from u95b)),
+  'rôle Discord seul : approuvé sans demande d''accès');
+select tests.login((select solo from u95b));
+select tests.ok(public.permis_depot_me(), 'rôle Discord seul : dépôt possible');
+select public.request_access('Jean', 'Solo', 'prefecture', null, 'Je voudrais rejoindre la Préfecture');
+select tests.ok((select status = 'approved' and access_kind = 'service' and extra_kind = 'prefecture' and extra_requested_at is not null and rp_name = 'Jean SOLO'
+  from public.profiles where id = (select solo from u95b)), 'demande complémentaire enregistrée, accès actuel inchangé');
+select tests.ok(not private.is_prefecture_staff(auth.uid()), 'la demande Préfecture ne donne pas l''accès Préfecture d''office');
+select tests.logout();

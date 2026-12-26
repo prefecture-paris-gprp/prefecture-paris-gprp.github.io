@@ -6,7 +6,7 @@ import { RequirePermission, RequireSession } from '@/auth/guards';
 import { ToastProvider } from '@/components/ui/Toast';
 import { AppShell } from '@/components/layout/AppShell';
 import { LoginPage } from '@/pages/LoginPage';
-import { BlockedPage, PendingPage } from '@/pages/StatusPages';
+import { BlockedPage, ExtraRequestPage, PendingPage } from '@/pages/StatusPages';
 import { ViewAsBanner, ViewAsPage } from '@/features/admin/ViewAsPage';
 import { NotFoundPage } from '@/pages/ForbiddenPage';
 import { SecurityAlertPage } from '@/features/security/SecurityAlertPage';
@@ -160,6 +160,7 @@ export function AppRoutes() {
             <Route path="assistance" element={<AssistancePage />} />
           </Route>
           <Route path="permis/depot" element={<PermisDepotPage />} />
+          <Route path="demande-acces" element={<ExtraRequestPage />} />
           <Route path="radiations" element={<RadiationsPage />} />
           <Route path="radiations/:id" element={<RadiationPage />} />
           <Route path="autorisations" element={<LicencesPage />} />
