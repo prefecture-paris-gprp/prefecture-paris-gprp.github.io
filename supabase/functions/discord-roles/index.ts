@@ -1,5 +1,5 @@
 // Edge Function : lecture des rôles Discord de la personne connectée, sans bot.
-// Appelée par le site juste après la connexion Discord avec { provider_token }
+// Appelée par le site après la connexion Discord, puis régulièrement, avec { provider_token }
 // (jeton Discord de la personne, droit « guilds.members.read »). Lit ses rôles
 // sur le serveur configuré (paramètre « discord.roles ») et les enregistre, après
 // avoir vérifié que le compte Discord lu est bien celui du profil connecté.
@@ -36,7 +36,8 @@ Deno.serve(async (req) => {
 
   const headers = { Authorization: `Bearer ${discordToken}` };
   const me = await fetch('https://discord.com/api/v10/users/@me', { headers });
-  if (!me.ok) { await log('Jeton Discord refusé par Discord', `users/@me : HTTP ${me.status}`); return json({ error: 'Jeton Discord refusé' }, 400); }
+  // Jeton expiré ou révoqué : le site l'oublie et attendra la prochaine connexion.
+  if (!me.ok) { await log('Jeton Discord refusé par Discord', `users/@me : HTTP ${me.status}`); return json({ ok: false, expired: true }); }
   const meData = await me.json() as { id?: string };
   if (!meData.id) { await log('Discord n\'a pas renvoyé d\'identifiant'); return json({ error: 'Identifiant Discord manquant' }, 400); }
   // L'identifiant Discord lu est comparé à celui du profil par discord_roles_store
