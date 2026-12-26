@@ -47,7 +47,7 @@ export function DashboardPage() {
         <div className="min-w-0 flex-1">
           <p className="text-sm text-muted">{new Intl.DateTimeFormat('fr-FR', { weekday: 'long', timeZone: 'Europe/Paris' }).format(new Date()).replace(/^./, (c) => c.toUpperCase())} {frDate(new Date())}</p>
           <h1 className="text-2xl font-semibold tracking-tight">{greeting()}{name ? `, ${name}` : ''}</h1>
-          <p className="text-sm text-muted">{[gradeName, serviceName].filter(Boolean).join(' · ') || (approved ? 'Grade non attribué' : budgetAccounts.length > 0 && companies.length === 0 ? 'Service public' : convoys.length > 0 && companies.length === 0 ? 'Collecteur de fonds' : 'Espace entreprise')}</p>
+          <p className="text-sm text-muted">{[gradeName, serviceName].filter(Boolean).join(' · ') || (approved && isStaff ? 'Grade non attribué' : (budgetAccounts.length > 0 || profile?.access_kind === 'service') && companies.length === 0 ? 'Espace service public' : convoys.length > 0 && companies.length === 0 ? 'Collecteur de fonds' : 'Espace entreprise')}</p>
         </div>
       </section>
 
