@@ -76,3 +76,15 @@ select tests.ok((select status = 'approved' and access_kind = 'service' and extr
   from public.profiles where id = (select solo from u95b)), 'demande complémentaire enregistrée, accès actuel inchangé');
 select tests.ok(not private.is_prefecture_staff(auth.uid()), 'la demande Préfecture ne donne pas l''accès Préfecture d''office');
 select tests.logout();
+
+-- Identité des comptes approuvés par rôle
+select tests.login((select solo from u95b));
+select tests.throws($$select public.role_identity_save('Jean', 'Solo', '')$$, 'grade obligatoire', '22023');
+select public.role_identity_save('jean', 'solo', 'Brigadier-chef');
+select tests.ok((select rp_name = 'Jean SOLO' and external_grade = 'Brigadier-chef' from public.profiles where id = (select solo from u95b)), 'prénom, nom et grade enregistrés');
+update k95 set d1 = public.permis_depot_create('{"motif":"trouve","holder_name":"Marc TEST"}');
+select tests.ok((select officer = 'Brigadier-chef Jean SOLO' and service = 'Dépôt de permis' from public.permis_retentions where id = (select d1 from k95)), 'le grade accompagne le nom sur le dépôt');
+select tests.logout();
+select tests.login((select cop from u95));
+select tests.throws($$select public.role_identity_save('A', 'B', 'Gardien')$$, 'réservé aux comptes approuvés par rôle', '42501');
+select tests.logout();

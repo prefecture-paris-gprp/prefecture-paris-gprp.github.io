@@ -18,6 +18,7 @@ export interface Profile {
   company_name?: string | null; request_note?: string | null; requested_at?: string | null;
   beta_tester_at?: string | null; beta_tester_by_name?: string | null;
   approved_by_role?: boolean; extra_kind?: 'prefecture' | 'entreprise' | 'service' | null; extra_company?: string | null; extra_note?: string | null; extra_requested_at?: string | null;
+  external_grade?: string | null;
 }
 
 export interface Service { id: string; code: string; name: string; description: string | null; active: boolean; sort_order: number; removed_at?: string | null }

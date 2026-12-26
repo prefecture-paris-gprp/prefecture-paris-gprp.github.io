@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { BookOpen, Images, Bell, Siren, Building2, HandHeart, Landmark, ChevronDown, LogOut, Menu, Moon, Repeat, Send, Sun, Truck, UserRound, X } from 'lucide-react';
 import { useAuth } from '@/auth/AuthProvider';
+import { RoleIdentityForm } from '@/pages/StatusPages';
 import { supabase } from '@/lib/supabase';
 import { NAVIGATION } from './navigation';
 import { TourButton } from '@/features/tutorial/TourButton';
@@ -54,7 +55,7 @@ function ProfileChip() {
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc); };
   }, [open]);
   const name = profile?.rp_name ?? profile?.discord_username ?? 'Mon compte';
-  const subtitle = siteManagerMode === 'admin' ? 'Mode administrateur' : gradeName ?? (isStaff ? 'Grade non attribué' : budgetAccounts.length > 0 && companies.length === 0 ? 'Service public'
+  const subtitle = siteManagerMode === 'admin' ? 'Mode administrateur' : gradeName ?? (isStaff ? 'Grade non attribué' : (budgetAccounts.length > 0 || profile?.access_kind === 'service') && companies.length === 0 ? [profile?.external_grade, 'Espace service public'].filter(Boolean).join(' · ')
     : convoys.length > 0 && companies.length === 0 ? 'Collecteur de fonds' : associations.length > 0 && companies.length === 0 ? 'Espace association' : 'Espace entreprise');
   return (
     <div className="relative" ref={ref}>
@@ -107,6 +108,7 @@ export function AppShell() {
 
 function Shell() {
   const { profile, can, companies, associations, budgetAccounts, convoys, isStaff, radiationAccess, permisDepot } = useAuth();
+  const needsIdentity = !!profile?.approved_by_role && (!profile.first_name || !profile.last_name || !profile.external_grade);
   const { unread } = useNotifications(50);
   const [open, setOpen] = useState(false);
   const [dark, setDark] = useTheme();
@@ -118,7 +120,7 @@ function Shell() {
   const approved = profile?.status === 'approved';
 
   const groups = NAVIGATION.map((g) => ({
-    ...g, items: g.items.filter((i) => i.permisDepot ? permisDepot : i.radiations ? radiationAccess : !(i.agentOnly && !isStaff) && !(i.partnerOnly && isStaff && companies.length === 0 && associations.length === 0 && budgetAccounts.length === 0) && (i.check ? can(i.check) : i.approvedOnly ? approved && isStaff : true)),
+    ...g, items: g.items.filter((i) => i.roleRequest ? !!profile?.approved_by_role : i.permisDepot ? permisDepot : i.radiations ? radiationAccess : !(i.agentOnly && !isStaff) && !(i.partnerOnly && isStaff && companies.length === 0 && associations.length === 0 && budgetAccounts.length === 0) && (i.check ? can(i.check) : i.approvedOnly ? approved && isStaff : true)),
   })).filter((g) => g.items.length > 0);
 
   const searchPages: SearchPage[] = [
@@ -254,7 +256,7 @@ function Shell() {
         </div>
       </header>
       <GyroBanner />
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8"><div key={location.pathname} className="fx-page"><Outlet /></div></main>
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8"><div key={location.pathname} className="fx-page">{needsIdentity ? <RoleIdentityForm /> : <Outlet />}</div></main>
       <AnnouncementPopup />
     </div>
   );

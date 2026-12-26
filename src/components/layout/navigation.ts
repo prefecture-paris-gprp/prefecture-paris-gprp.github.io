@@ -12,7 +12,9 @@ export interface NavItem { to: string; label: string; icon: LucideIcon; check?: 
   /** Registre des radiations : affiché selon l'accès calculé par le serveur. */
   radiations?: boolean;
   /** Déclaration de dépôt de permis : rôle Discord autorisé. */
-  permisDepot?: boolean }
+  permisDepot?: boolean;
+  /** Compte approuvé par son rôle Discord : demande d'accès complémentaire. */
+  roleRequest?: boolean }
 export interface NavGroup { label: string; items: NavItem[] }
 
 /** Seuls les modules réellement implémentés figurent ici. Le masquage d'un
@@ -35,6 +37,7 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/contact', label: 'Contacter la Préfecture', icon: Mail, partnerOnly: true },
     { to: '/radiations', label: 'Radiations', icon: UserX, radiations: true },
     { to: '/permis/depot', label: 'Déposer un permis', icon: Mailbox, permisDepot: true },
+    { to: '/demande-acces', label: 'Faire une demande d’accès', icon: Send, roleRequest: true },
   ] },
   { label: 'Préfecture', items: [
     { to: '/calendrier', label: 'Calendrier', icon: CalendarDays, approvedOnly: true, agentOnly: true },
