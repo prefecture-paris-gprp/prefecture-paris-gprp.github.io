@@ -88,3 +88,23 @@ select tests.logout();
 select tests.login((select cop from u95));
 select tests.throws($$select public.role_identity_save('A', 'B', 'Gardien')$$, 'réservé aux comptes approuvés par rôle', '42501');
 select tests.logout();
+
+-- Retrait du rôle Discord
+set local role service_role;
+select public.discord_roles_store((select solo from u95b), '700000000000000495', array[]::text[]);
+reset role;
+select tests.ok((select status = 'pending' and not approved_by_role and requested_at is null and rp_name = 'Jean SOLO' from public.profiles where id = (select solo from u95b)),
+  'rôle retiré : retour à la demande d''accès (identité conservée)');
+select tests.login((select solo from u95b));
+select tests.ok(not public.permis_depot_me(), 'rôle retiré : plus de dépôt');
+select tests.logout();
+set local role service_role;
+select public.discord_roles_store((select solo from u95b), '700000000000000495', array['990000000000000195']);
+reset role;
+select tests.ok((select status = 'approved' and approved_by_role from public.profiles where id = (select solo from u95b)), 'rôle rendu : de nouveau approuvé');
+-- Un compte qui a reçu un autre accès n'est pas remis en attente
+select tests.approve((select solo from u95b), array['permis.read']);
+set local role service_role;
+select public.discord_roles_store((select solo from u95b), '700000000000000495', array[]::text[]);
+reset role;
+select tests.ok((select status = 'approved' from public.profiles where id = (select solo from u95b)), 'autre accès reçu : reste approuvé sans le rôle');

@@ -49,6 +49,7 @@ interface AuthState {
 }
 
 const AuthContext = createContext<AuthState | null>(null);
+const DISCORD_TOKEN_KEY = 'discord-roles-token';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -58,6 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [permisDepot, setPermisDepot] = useState(false);
   const [siteManagerMode, setSiteManagerMode] = useState<'admin' | 'rp' | null>(null);
   const lastProviderToken = useRef<string | null>(null);
+  const lastRolesRead = useRef(0);
   const [companies, setCompanies] = useState<MyCompany[]>([]);
   const [associations, setAssociations] = useState<MyAssociation[]>([]);
   const [budgetAccounts, setBudgetAccounts] = useState<MyBudgetAccount[]>([]);
@@ -116,6 +118,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(false);
   }, []);
 
+  // Lecture des rôles Discord par la fonction discord-roles, puis rechargement des droits.
+  const readRoles = useCallback(async (pt: string, s: Session | null) => {
+    lastRolesRead.current = Date.now();
+    try {
+      const { data, error: fe } = await supabase.functions.invoke('discord-roles', { body: { provider_token: pt } });
+      const d = data as { roles?: number; expired?: boolean } | null;
+      if (d?.expired) { try { localStorage.removeItem(DISCORD_TOKEN_KEY); } catch { /* stockage indisponible */ } }
+      if (d?.roles !== undefined) await load(s);
+      else if (fe) void supabase.rpc('discord_roles_client_note', { p_outcome: 'Appel de la fonction discord-roles en échec', p_detail: String(fe.message ?? fe).slice(0, 500) });
+    } catch { /* rôles Discord non lus : sans effet sur la connexion */ }
+  }, [load]);
+
   useEffect(() => {
     if (!supabaseConfigured) { setLoading(false); return; }
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); void load(data.session); });
@@ -128,21 +142,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const pt = s?.provider_token;
       if (pt && pt !== lastProviderToken.current) {
         lastProviderToken.current = pt;
-        setTimeout(() => {
-          void supabase.functions.invoke('discord-roles', { body: { provider_token: pt } })
-            .then(({ data, error: fe }) => {
-              if ((data as { roles?: number } | null)?.roles !== undefined) void load(s);
-              else if (fe) void supabase.rpc('discord_roles_client_note', { p_outcome: 'Appel de la fonction discord-roles en échec', p_detail: String(fe.message ?? fe).slice(0, 500) });
-            })
-            .catch(() => { /* rôles Discord non lus : sans effet sur la connexion */ });
-        }, 0);
+        // Jeton Discord conservé dans ce navigateur pour relire les rôles régulièrement
+        // (retrait d'un rôle pris en compte sans attendre la prochaine connexion).
+        try { localStorage.setItem(DISCORD_TOKEN_KEY, pt); } catch { /* stockage indisponible */ }
+        setTimeout(() => void readRoles(pt, s), 0);
       } else if (event === 'SIGNED_IN' && s && !pt) {
         // Diagnostic : connexion sans jeton Discord (les rôles ne peuvent pas être lus).
         setTimeout(() => { void supabase.rpc('discord_roles_client_note', { p_outcome: 'Connexion sans jeton Discord', p_detail: s.user.app_metadata?.provider ?? null }); }, 0);
       }
     });
     return () => sub.subscription.unsubscribe();
-  }, [load]);
+  }, [load, readRoles]);
+
+  // Relecture des rôles Discord : à l'ouverture, toutes les 5 minutes et au retour sur l'onglet.
+  useEffect(() => {
+    if (!session || getViewAs()) return;
+    const tick = () => {
+      let pt: string | null = null;
+      try { pt = localStorage.getItem(DISCORD_TOKEN_KEY); } catch { /* stockage indisponible */ }
+      if (pt && Date.now() - lastRolesRead.current > 60_000) void readRoles(pt, session);
+    };
+    tick();
+    const timer = window.setInterval(tick, 300_000);
+    const onFocus = () => { if (document.visibilityState === 'visible') tick(); };
+    document.addEventListener('visibilitychange', onFocus);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', onFocus); };
+  }, [session, readRoles]);
 
   // Changement de statut ou de droits en temps réel (approbation, suspension).
   // Rafraîchissement de secours toutes les 2 minutes si le temps réel échoue.
@@ -169,7 +194,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { error: e } = await supabase.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo, scopes: 'identify guilds.members.read' } });
       if (e) setError(e.message);
     },
-    signOut: async () => { setViewAs(null); await supabase.auth.signOut(); },
+    signOut: async () => { setViewAs(null); try { localStorage.removeItem(DISCORD_TOKEN_KEY); } catch { /* stockage indisponible */ } await supabase.auth.signOut(); },
     // Rechargement complet : aucune donnée de l'autre compte ne reste en mémoire.
     startViewAs: async (target: string) => {
       const { data, error: e } = await supabase.rpc('view_as_start', { p_target: target });
