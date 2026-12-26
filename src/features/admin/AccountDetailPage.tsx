@@ -84,6 +84,13 @@ export function AccountDetailPage() {
       <PageHeader title="Fiche compte" subtitle={<Link className="underline" to="/admin/comptes">← Retour aux comptes</Link>} />
       <AsyncView state={q}>{({ profile, granted, catalogue, events, inherited }) => (
         <div className="grid gap-6 lg:grid-cols-2">
+          {profile.approved_by_role && (
+            <div className="lg:col-span-2">
+              <Alert tone="info" title="Compte approuvé par son rôle Discord">
+                {profile.company_name}{profile.external_grade && <> · grade déclaré : <strong>{profile.external_grade}</strong></>}
+                {profile.first_name && <> · {profile.first_name} {profile.last_name?.toUpperCase()}</>}
+              </Alert>
+            </div>)}
           {profile.extra_requested_at && (
             <div className="lg:col-span-2">
               <Alert tone="warning" title={`Demande d’accès complémentaire : ${profile.extra_kind === 'entreprise' ? 'dirigeant d’entreprise' : profile.extra_kind === 'service' ? 'service public' : 'Préfecture'}`}>

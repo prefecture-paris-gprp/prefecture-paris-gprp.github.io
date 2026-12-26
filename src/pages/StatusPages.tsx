@@ -154,3 +154,31 @@ export function ExtraRequestPage() {
     </div>
   );
 }
+
+/** Première arrivée d'un compte approuvé par son rôle Discord : prénom, nom et grade obligatoires. */
+export function RoleIdentityForm() {
+  const { profile, refresh } = useAuth();
+  const [v, setV] = useState({ first: profile?.first_name ?? '', last: profile?.last_name ?? '', grade: profile?.external_grade ?? '' });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const valid = v.first.trim() && v.last.trim() && v.grade.trim().length >= 2;
+  return (
+    <div className="mx-auto max-w-xl rounded-xl border border-border bg-surface p-6 shadow-card">
+      <h1 className="mb-1 text-xl font-semibold">Bienvenue{profile?.company_name ? ` — ${profile.company_name}` : ''}</h1>
+      <p className="mb-4 text-sm text-muted">Votre accès a été validé grâce à votre rôle Discord. Indiquez votre identité en jeu et votre grade pour continuer.</p>
+      <form className="space-y-3" onSubmit={async (e) => {
+        e.preventDefault(); setBusy(true); setErr(null);
+        try { unwrap(await supabase.rpc('role_identity_save', { p_first_name: v.first, p_last_name: v.last, p_grade: v.grade })); await refresh(); }
+        catch (ex) { setErr(errorMessage(ex)); } finally { setBusy(false); }
+      }}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <TextField label="Prénom" required autoComplete="given-name" value={v.first} onChange={(e) => setV({ ...v, first: e.target.value })} maxLength={80} />
+          <TextField label="Nom" required autoComplete="family-name" value={v.last} onChange={(e) => setV({ ...v, last: e.target.value })} maxLength={80} />
+        </div>
+        <TextField label="Grade" required value={v.grade} onChange={(e) => setV({ ...v, grade: e.target.value })} maxLength={80} placeholder="Ex. : Brigadier-chef, Lieutenant…" />
+        {err && <Alert tone="danger">{err}</Alert>}
+        <Button type="submit" loading={busy} disabled={!valid}><Send /> Continuer</Button>
+      </form>
+    </div>
+  );
+}
