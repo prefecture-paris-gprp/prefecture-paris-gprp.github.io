@@ -119,7 +119,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!supabaseConfigured) { setLoading(false); return; }
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); void load(data.session); });
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s);
       // Différé : éviter un appel Supabase à l'intérieur du callback d'auth.
       setTimeout(() => void load(s), 0);
@@ -130,9 +130,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         lastProviderToken.current = pt;
         setTimeout(() => {
           void supabase.functions.invoke('discord-roles', { body: { provider_token: pt } })
-            .then(({ data }) => { if ((data as { roles?: number } | null)?.roles !== undefined) void load(s); })
+            .then(({ data, error: fe }) => {
+              if ((data as { roles?: number } | null)?.roles !== undefined) void load(s);
+              else if (fe) void supabase.rpc('discord_roles_client_note', { p_outcome: 'Appel de la fonction discord-roles en échec', p_detail: String(fe.message ?? fe).slice(0, 500) });
+            })
             .catch(() => { /* rôles Discord non lus : sans effet sur la connexion */ });
         }, 0);
+      } else if (event === 'SIGNED_IN' && s && !pt) {
+        // Diagnostic : connexion sans jeton Discord (les rôles ne peuvent pas être lus).
+        setTimeout(() => { void supabase.rpc('discord_roles_client_note', { p_outcome: 'Connexion sans jeton Discord', p_detail: s.user.app_metadata?.provider ?? null }); }, 0);
       }
     });
     return () => sub.subscription.unsubscribe();

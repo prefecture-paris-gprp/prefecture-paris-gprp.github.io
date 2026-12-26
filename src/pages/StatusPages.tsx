@@ -76,8 +76,10 @@ export function PendingPage() {
   );
 }
 
-function RequestForm({ initial, onDone, onCancel }: { initial: Profile; onDone: () => Promise<void>; onCancel?: () => void }) {
-  const [v, setV] = useState({ first: initial.first_name ?? '', last: initial.last_name ?? '', kind: initial.access_kind ?? '', company: initial.company_name ?? '', note: initial.request_note ?? '' });
+export function RequestForm({ initial, onDone, onCancel, extra = false }: { initial: Profile; onDone: () => Promise<void>; onCancel?: () => void; extra?: boolean }) {
+  const [v, setV] = useState(extra
+    ? { first: initial.first_name ?? '', last: initial.last_name ?? '', kind: initial.extra_kind ?? '', company: initial.extra_company ?? '', note: initial.extra_note ?? '' }
+    : { first: initial.first_name ?? '', last: initial.last_name ?? '', kind: initial.access_kind ?? '', company: initial.company_name ?? '', note: initial.request_note ?? '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const valid = v.first.trim() && v.last.trim() && v.kind && (v.kind === 'prefecture' || v.company.trim().length >= 2);
@@ -113,7 +115,7 @@ function RequestForm({ initial, onDone, onCancel }: { initial: Profile; onDone: 
         placeholder={v.kind === 'entreprise' ? 'Activité, numéro d’entreprise…' : 'Service souhaité, recruteur…'} />
       {err && <Alert tone="danger">{err}</Alert>}
       <div className="flex gap-2">
-        <Button type="submit" loading={busy} disabled={!valid}><Send /> {initial.requested_at ? 'Mettre à jour ma demande' : 'Envoyer ma demande'}</Button>
+        <Button type="submit" loading={busy} disabled={!valid}><Send /> {(extra ? initial.extra_requested_at : initial.requested_at) ? 'Mettre à jour ma demande' : 'Envoyer ma demande'}</Button>
         {onCancel && <Button type="button" variant="ghost" onClick={onCancel}>Annuler</Button>}
       </div>
     </form>
@@ -133,4 +135,22 @@ export function BlockedPage() {
   const info = profile ? LABELS[profile.status] : undefined;
   if (!info) return <Navigate to="/" replace />;
   return <Shell title={info.title} icon={<ShieldOff />} tone="danger"><p className="text-sm text-muted">{info.text}</p></Shell>;
+}
+
+/** Demande d'accès complémentaire d'un compte déjà approuvé par son rôle Discord. */
+export function ExtraRequestPage() {
+  const { profile, refresh } = useAuth();
+  const [done, setDone] = useState(false);
+  if (!profile) return <FullPageSpinner />;
+  if (!profile.approved_by_role) return <Navigate to="/" replace />;
+  return (
+    <div className="mx-auto max-w-2xl space-y-4">
+      <h1 className="text-2xl font-semibold">Demande d’accès</h1>
+      <Alert tone="info">Votre compte a été validé grâce à votre rôle Discord. Si vous avez besoin d’un autre accès (Préfecture, entreprise, service public), faites-en la demande ici :
+        votre accès actuel reste inchangé en attendant la réponse.</Alert>
+      {profile.extra_requested_at && !done && <Alert tone="success">Demande envoyée le {new Date(profile.extra_requested_at).toLocaleString('fr-FR')}. Vous pouvez la modifier ci-dessous.</Alert>}
+      {done ? <Alert tone="success" title="Demande envoyée">L’administration a été prévenue.</Alert>
+        : <div className="rounded-xl border border-border bg-surface p-5"><RequestForm extra initial={profile} onDone={async () => { await refresh(); setDone(true); }} /></div>}
+    </div>
+  );
 }
