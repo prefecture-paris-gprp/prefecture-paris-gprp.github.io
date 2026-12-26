@@ -33,14 +33,14 @@ Deno.serve(async (req) => {
   const { data: guilds } = await db.rpc('discord_roles_guilds');
   if (!Array.isArray(guilds) || guilds.length === 0) { await log('Aucun serveur Discord configuré'); return json({ ok: true, skipped: 'Serveur Discord non configuré' }); }
 
-  const { data: profile } = await db.from('profiles').select('discord_id').eq('id', who.user.id).maybeSingle();
-  if (!profile?.discord_id) { await log('Profil sans identifiant Discord'); return json({ error: 'Profil sans identifiant Discord' }, 400); }
 
   const headers = { Authorization: `Bearer ${discordToken}` };
   const me = await fetch('https://discord.com/api/v10/users/@me', { headers });
   if (!me.ok) { await log('Jeton Discord refusé par Discord', `users/@me : HTTP ${me.status}`); return json({ error: 'Jeton Discord refusé' }, 400); }
   const meData = await me.json() as { id?: string };
-  if (meData.id !== profile.discord_id) { await log('Compte Discord différent du profil'); return json({ error: 'Compte Discord différent du profil' }, 403); }
+  if (!meData.id) { await log('Discord n\'a pas renvoyé d\'identifiant'); return json({ error: 'Identifiant Discord manquant' }, 400); }
+  // L'identifiant Discord lu est comparé à celui du profil par discord_roles_store
+  // (la clé de service n'a pas de droit de lecture direct sur les profils en production).
 
   // Rôles sur chaque serveur configuré (les identifiants de rôles Discord sont uniques).
   const roles: string[] = [];
@@ -62,7 +62,7 @@ Deno.serve(async (req) => {
     }
   }
   // 404 : la personne n'est pas sur ce serveur → aucun rôle de ce serveur.
-  const { data: n, error } = await db.rpc('discord_roles_store', { p_user: who.user.id, p_discord: profile.discord_id, p_roles: roles });
+  const { data: n, error } = await db.rpc('discord_roles_store', { p_user: who.user.id, p_discord: meData.id, p_roles: roles });
   if (error) { await log('Enregistrement impossible', error.message); return json({ error: error.message }, 400); }
   await log(`Rôles enregistrés : ${n}`, trace.join(' ; '));
   return json({ ok: true, roles: n });
