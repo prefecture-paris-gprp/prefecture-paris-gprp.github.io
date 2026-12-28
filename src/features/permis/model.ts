@@ -20,6 +20,9 @@ export interface Retention {
   origin: 'prefecture' | 'boite'; depot_motif: DepotMotif | null; received_at: string | null; received_by_name: string | null;
 }
 
+/** Numéro de permis comparable (sans espaces ni tirets, en majuscules). */
+export const permisNorm = (s: string | null | undefined) => (s ?? '').replace(/[^A-Za-z0-9]/g, '').toUpperCase() || null;
+
 export const INFRACTIONS: Record<Infraction, string> = {
   alcool: 'Conduite sous l’emprise de l’alcool', stupefiants: 'Conduite après usage de stupéfiants', exces_vitesse: 'Grand excès de vitesse',
   refus_obtemperer: 'Refus d’obtempérer', delit_fuite: 'Délit de fuite', conduite_dangereuse: 'Conduite dangereuse',

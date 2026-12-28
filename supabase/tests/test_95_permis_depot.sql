@@ -108,3 +108,20 @@ set local role service_role;
 select public.discord_roles_store((select solo from u95b), '700000000000000495', array[]::text[]);
 reset role;
 select tests.ok((select status = 'approved' from public.profiles where id = (select solo from u95b)), 'autre accès reçu : reste approuvé sans le rôle');
+
+-- Suspensions en cours visibles par les forces de l'ordre
+select tests.login((select cop from u95));
+select tests.ok((select count(*) from public.permis_suspensions_en_cours() where id = (select d2 from k95)) = 1, 'forces de l''ordre : suspension en cours visible avec son motif');
+select tests.ok((select motif = 'Alcoolémie délictuelle' from public.permis_suspensions_en_cours() where id = (select d2 from k95)), 'motif de la suspension affiché');
+select tests.ok((select count(*) from public.permis_suspensions_en_cours() s join public.permis_retentions r using (id) where r.decision = 'annulee') = 0, 'rétention annulée non listée');
+select tests.logout();
+select tests.login((select dec from u95));
+select public.permis_suspension_lift((select d2 from k95), 'Fin');
+select tests.logout();
+select tests.login((select cop from u95));
+select tests.ok((select count(*) from public.permis_suspensions_en_cours()) = 0, 'suspension levée ou finie : plus listée');
+select tests.ok((select count(*) from public.permis_retentions where id = (select d2 from k95) and lifted_at is not null) = 1, 'l''auteur voit toujours ses dépôts levés ou finis');
+select tests.logout();
+select tests.login((select norole from u95));
+select tests.throws($$select * from public.permis_suspensions_en_cours()$$, 'sans rôle : pas de liste', '42501');
+select tests.logout();
