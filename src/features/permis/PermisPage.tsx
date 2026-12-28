@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Camera, CarFront, Eye, EyeOff, KeyRound, Pencil, Plus, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
@@ -13,7 +13,7 @@ import { DataTable } from '@/components/ui/DataTable';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { formatDate, formatDateTime } from '@/lib/format';
-import { DEPOT_MOTIFS, ETATS, INFRACTIONS, UNITES, dansLaBoite, dureeText, etat, suspensionEnd, type DureeUnite, type Etat, type Infraction, type Retention } from './model';
+import { DEPOT_MOTIFS, ETATS, INFRACTIONS, UNITES, dansLaBoite, permisNorm, dureeText, etat, suspensionEnd, type DureeUnite, type Etat, type Infraction, type Retention } from './model';
 
 type Filtre = 'boite' | 'en_attente' | 'traitees' | 'suspendus' | 'toutes';
 const FILTRES: { v: Filtre; label: string; keep: (e: Etat, r: Retention) => boolean }[] = [
@@ -72,9 +72,13 @@ export function PermisPage() {
   const [edit, setEdit] = useState<Retention | 'new' | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const q = useQuery(async () => unwrap(await supabase.from('permis_retentions').select('*').order('retained_at', { ascending: false }).limit(2000)) as Retention[], []);
-  const rows = useMemo(() => q.data ?? [], [q.data]);
-  const counts = useMemo(() => Object.fromEntries(FILTRES.map((f) => [f.v, rows.filter((r) => f.keep(etat(r), r)).length])) as Record<Filtre, number>, [rows]);
-  const current = rows.find((r) => r.id === open) ?? null;
+  const all = useMemo(() => q.data ?? [], [q.data]);
+  // Les fiches rattachées à une fiche principale (doublons) sont masquées de la liste,
+  // sauf dans « boîte aux lettres » tant que le permis n'a pas été récupéré.
+  const rows = useMemo(() => all.filter((r) => !r.merged_into), [all]);
+  const inTab = useCallback((f: (typeof FILTRES)[number], r: Retention) => (f.v === 'boite' ? dansLaBoite(r) : !r.merged_into && f.keep(etat(r), r)), []);
+  const counts = useMemo(() => Object.fromEntries(FILTRES.map((f) => [f.v, all.filter((r) => inTab(f, r)).length])) as Record<Filtre, number>, [all, inTab]);
+  const current = all.find((r) => r.id === open) ?? null;
 
   return (
     <>
@@ -89,8 +93,8 @@ export function PermisPage() {
             {f.label} <span className={`ml-1 rounded-full px-1.5 text-xs ${filtre === f.v ? 'bg-white/20' : 'bg-surface-2'}`}>{counts[f.v] ?? 0}</span>
           </button>))}
       </div>
-      <Card padded><AsyncView state={q}>{(all) => (
-        <DataTable rows={all.filter((r) => FILTRES.find((f) => f.v === filtre)!.keep(etat(r), r))} rowKey={(r) => r.id} onRowClick={(r) => setOpen(r.id)}
+      <Card padded><AsyncView state={q}>{() => (
+        <DataTable rows={all.filter((r) => inTab(FILTRES.find((f) => f.v === filtre)!, r))} rowKey={(r) => r.id} onRowClick={(r) => setOpen(r.id)}
           searchPlaceholder="Rechercher un nom, une référence, un n° de permis…"
           empty={filtre === 'boite' ? 'Aucun permis dans la boîte aux lettres' : filtre === 'en_attente' ? 'Aucune rétention en attente' : 'Aucune rétention'} columns={[
           { key: 'h', header: 'Titulaire', value: (r) => `${r.holder_name} ${r.locker ?? ''}`, render: (r) => <span><strong>{r.holder_name}</strong>{r.origin === 'boite' && <> <Badge tone={dansLaBoite(r) ? 'warning' : 'neutral'}>Boîte · {DEPOT_MOTIFS[r.depot_motif ?? 'retention']}</Badge></>}{(r.permit_number || r.locker) && <><br /><span className="text-xs text-muted">{[r.permit_number && `Permis ${r.permit_number}`, r.locker && `Casier ${r.locker}`].filter(Boolean).join(' · ')}</span></>}</span> },
@@ -105,7 +109,8 @@ export function PermisPage() {
         ]} />)}</AsyncView></Card>
 
       {edit && <RetentionForm initial={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onSaved={async (id) => { setEdit(null); await q.reload(); setOpen(id); }} />}
-      {current && !edit && <RetentionDetail r={current} history={rows.filter((x) => x.id !== current.id && x.holder_name.trim().toLowerCase() === current.holder_name.trim().toLowerCase())}
+      {current && !edit && <RetentionDetail r={current} merged={all.filter((x) => x.merged_into === current.id)}
+        history={rows.filter((x) => x.id !== current.id && (x.holder_name.trim().toLowerCase() === current.holder_name.trim().toLowerCase() || (!!permisNorm(x.permit_number) && permisNorm(x.permit_number) === permisNorm(current.permit_number))))}
         canWrite={canWrite} canDecide={canDecide} onClose={() => setOpen(null)} onEdit={() => setEdit(current)} onChanged={q.reload} onOpen={setOpen} />}
     </>
   );
@@ -174,24 +179,38 @@ function RetentionForm({ initial, onClose, onSaved }: { initial: Retention | nul
   );
 }
 
-function RetentionDetail({ r, history, canWrite, canDecide, onClose, onEdit, onChanged, onOpen }: {
-  r: Retention; history: Retention[]; canWrite: boolean; canDecide: boolean; onClose: () => void; onEdit: () => void; onChanged: () => Promise<void> | void; onOpen: (id: string) => void;
+function RetentionDetail({ r, merged, history, canWrite, canDecide, onClose, onEdit, onChanged, onOpen }: {
+  r: Retention; merged: Retention[]; history: Retention[]; canWrite: boolean; canDecide: boolean; onClose: () => void; onEdit: () => void; onChanged: () => Promise<void> | void; onOpen: (id: string) => void;
 }) {
   const toast = useToast();
   const [deciding, setDeciding] = useState(false);
   const [lifting, setLifting] = useState(false);
   const [receiving, setReceiving] = useState(false);
   const e = etat(r);
+  const [mergeBusy, setMergeBusy] = useState(false);
+  const rpcMerge = async (fn: 'permis_merge' | 'permis_unmerge', args: Record<string, string>, ok: string) => {
+    setMergeBusy(true);
+    try { unwrap(await supabase.rpc(fn, args)); toast('success', ok); await onChanged(); } catch (ex) { toast('danger', errorMessage(ex)); } finally { setMergeBusy(false); }
+  };
+  const isMerged = !!r.merged_into;
   const row = (label: string, v: React.ReactNode) => v ? <><dt className="text-muted">{label}</dt><dd>{v}</dd></> : null;
   return (
     <>
       <Modal open size="lg" title={`Rétention ${r.ref}`} onClose={onClose} footer={<>
-        {canWrite && r.status === 'en_attente' && <Button variant="secondary" onClick={onEdit}><Pencil /> Modifier</Button>}
-        {canDecide && e === 'suspendu' && <Button variant="secondary" onClick={() => setLifting(true)}>Lever la suspension</Button>}
+        {canWrite && r.status === 'en_attente' && !isMerged && <Button variant="secondary" onClick={onEdit}><Pencil /> Modifier</Button>}
+        {canDecide && e === 'suspendu' && !isMerged && <Button variant="secondary" onClick={() => setLifting(true)}>Lever la suspension</Button>}
         {(canWrite || canDecide) && dansLaBoite(r) && <Button variant="secondary" onClick={() => setReceiving(true)}>Récupéré dans la boîte</Button>}
-        {canDecide && r.status === 'en_attente' && <Button onClick={() => setDeciding(true)}>{r.depot_motif === 'trouve' ? 'Traiter le dépôt' : 'Traiter la rétention'}</Button>}
+        {canDecide && r.status === 'en_attente' && !isMerged && <Button onClick={() => setDeciding(true)}>{r.depot_motif === 'trouve' ? 'Traiter le dépôt' : 'Traiter la rétention'}</Button>}
         <Button variant="secondary" onClick={onClose}>Fermer</Button></>}>
         <div className="space-y-4 text-sm">
+          {isMerged && (
+            <Alert tone="info" title={`Doublon rattaché à la fiche ${r.merged_ref ?? ''}`}>
+              Cette fiche reprend automatiquement la décision de la fiche principale{r.merged_by_name ? ` (rassemblée par ${r.merged_by_name}` : ''}{r.merged_at ? ` le ${formatDateTime(r.merged_at)})` : r.merged_by_name ? ')' : ''}.
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button size="sm" variant="secondary" onClick={() => onOpen(r.merged_into!)}>Ouvrir la fiche principale</Button>
+                {canDecide && <Button size="sm" variant="secondary" loading={mergeBusy} onClick={() => void rpcMerge('permis_unmerge', { p_id: r.id }, 'Rattachement annulé')}>Détacher</Button>}
+              </div>
+            </Alert>)}
           <div className="flex flex-wrap items-center gap-2"><Badge tone={ETATS[e].tone}>{ETATS[e].label}</Badge>
             {r.origin === 'boite' && <Badge tone={dansLaBoite(r) ? 'warning' : 'neutral'}>Boîte aux lettres · {DEPOT_MOTIFS[r.depot_motif ?? 'retention']}</Badge>}
             {history.length > 0 && <Badge tone="warning">{history.length} autre{history.length > 1 ? 's' : ''} rétention{history.length > 1 ? 's' : ''} pour ce titulaire</Badge>}</div>
@@ -226,7 +245,13 @@ function RetentionDetail({ r, history, canWrite, canDecide, onClose, onEdit, onC
           <p className="text-xs text-muted">Saisie par {r.created_by_name ?? '—'} le {formatDateTime(r.created_at)}</p>
           {history.length > 0 && <div><p className="mb-1 font-medium">Antécédents du titulaire</p>
             <ul className="space-y-1">{history.map((h) => (
-              <li key={h.id}><button type="button" className="underline" onClick={() => onOpen(h.id)}>{h.ref}</button> · {formatDate(h.retained_at)} · {INFRACTIONS[h.infraction]} · {ETATS[etat(h)].label}</li>))}</ul></div>}
+              <li key={h.id} className="flex flex-wrap items-center gap-x-2 gap-y-1"><span><button type="button" className="underline" onClick={() => onOpen(h.id)}>{h.ref}</button> · {formatDate(h.retained_at)} · {INFRACTIONS[h.infraction]} · {ETATS[etat(h)].label}</span>
+                {canDecide && !isMerged && <Button size="sm" variant="secondary" loading={mergeBusy} title="Ce dossier est un doublon : il reprendra la décision de l’autre fiche"
+                  onClick={() => void rpcMerge('permis_merge', { p_dup: r.id, p_target: h.id }, `Doublon rassemblé sur ${h.ref}`)}>Rassembler sur {h.ref}</Button>}</li>))}</ul>
+            {canDecide && !isMerged && <p className="mt-1 text-xs text-muted">« Rassembler » rattache cette fiche ({r.ref}) à l’autre, qui reste la fiche principale ; le déclarant voit alors la décision de la fiche principale.</p>}</div>}
+          {merged.length > 0 && <div><p className="mb-1 font-medium">Doublons rattachés à cette fiche</p>
+            <ul className="space-y-1">{merged.map((m) => (
+              <li key={m.id}><button type="button" className="underline" onClick={() => onOpen(m.id)}>{m.ref}</button> · {m.origin === 'boite' ? 'dépôt dans la boîte' : 'saisie Préfecture'} par {m.created_by_name ?? '—'} le {formatDateTime(m.created_at)}</li>))}</ul></div>}
         </div>
       </Modal>
       {receiving && <ReceiveModal r={r} onClose={() => setReceiving(false)} onDone={async () => { setReceiving(false); await onChanged(); }} />}
