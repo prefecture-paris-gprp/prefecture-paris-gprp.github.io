@@ -62,6 +62,7 @@ import { IncidentsPage } from '@/features/security/IncidentsPage';
 import { PermisPage } from '@/features/permis/PermisPage';
 import { SiteManagersPage } from '@/features/admin/SiteManagersPage';
 import { PermisDepotPage } from '@/features/permis/PermisDepotPage';
+import { SuspensionsPage } from '@/features/permis/SuspensionsPage';
 import { RadiationsPage } from '@/features/radiations/RadiationsPage';
 import { RadiationPage } from '@/features/radiations/RadiationPage';
 import { VisitorPage } from '@/features/security/VisitorPage';
@@ -160,6 +161,7 @@ export function AppRoutes() {
             <Route path="assistance" element={<AssistancePage />} />
           </Route>
           <Route path="permis/depot" element={<PermisDepotPage />} />
+          <Route path="permis/suspensions" element={<SuspensionsPage />} />
           <Route path="demande-acces" element={<ExtraRequestPage />} />
           <Route path="radiations" element={<RadiationsPage />} />
           <Route path="radiations/:id" element={<RadiationPage />} />

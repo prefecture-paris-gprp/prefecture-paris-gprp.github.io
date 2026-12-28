@@ -37,6 +37,7 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/contact', label: 'Contacter la Préfecture', icon: Mail, partnerOnly: true },
     { to: '/radiations', label: 'Radiations', icon: UserX, radiations: true },
     { to: '/permis/depot', label: 'Déposer un permis', icon: Mailbox, permisDepot: true },
+    { to: '/permis/suspensions', label: 'Suspensions en cours', icon: CarFront, permisDepot: true },
     { to: '/demande-acces', label: 'Faire une demande d’accès', icon: Send, roleRequest: true },
   ] },
   { label: 'Préfecture', items: [
