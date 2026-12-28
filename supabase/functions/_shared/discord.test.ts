@@ -72,6 +72,11 @@ describe('événements configurés', () => {
     expect(p.content.startsWith('<@&777777777>')).toBe(true);
     expect(p.allowed_mentions).toEqual({ parse: [], users: [], roles: ['777777777'] });
   });
+  it('déjà annoncé au rôle : mentionne seulement la personne concernée', () => {
+    const p = buildPayload({ ...base, mention_mode: 'role', role_id: '777777777', payload: { ...base.payload, personne_seule: true, mentions: ['400000000000000005'] } }, cfg);
+    expect(p.allowed_mentions).toEqual({ parse: [], users: ['400000000000000005'], roles: [] });
+    expect(p.content).not.toContain('<@&');
+  });
   it('envoi par webhook, sans jeton de bot', async () => {
     const f = vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: '5' }), { status: 200 }));
     const hook = 'https://discord.com/api/webhooks/123456789012/AbCdEfGhIjKlMnOpQrStUvWxYz';
