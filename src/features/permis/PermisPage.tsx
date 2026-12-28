@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Camera, CarFront, Eye, EyeOff, KeyRound, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Camera, CarFront, Eye, EyeOff, KeyRound, Link2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { useAuth } from '@/auth/AuthProvider';
@@ -13,7 +13,7 @@ import { DataTable } from '@/components/ui/DataTable';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { formatDate, formatDateTime } from '@/lib/format';
-import { DEPOT_MOTIFS, ETATS, INFRACTIONS, UNITES, dansLaBoite, dureeText, etat, suspensionEnd, type DureeUnite, type Etat, type Infraction, type Retention } from './model';
+import { DEPOT_MOTIFS, ETATS, INFRACTIONS, UNITES, dansLaBoite, permisNorm, dureeText, etat, suspensionEnd, type DureeUnite, type Etat, type Infraction, type Retention } from './model';
 
 type Filtre = 'boite' | 'en_attente' | 'traitees' | 'suspendus' | 'toutes';
 const FILTRES: { v: Filtre; label: string; keep: (e: Etat, r: Retention) => boolean }[] = [
@@ -105,8 +105,9 @@ export function PermisPage() {
         ]} />)}</AsyncView></Card>
 
       {edit && <RetentionForm initial={edit === 'new' ? null : edit} onClose={() => setEdit(null)} onSaved={async (id) => { setEdit(null); await q.reload(); setOpen(id); }} />}
-      {current && !edit && <RetentionDetail r={current} history={rows.filter((x) => x.id !== current.id && x.holder_name.trim().toLowerCase() === current.holder_name.trim().toLowerCase())}
-        canWrite={canWrite} canDecide={canDecide} onClose={() => setOpen(null)} onEdit={() => setEdit(current)} onChanged={q.reload} onOpen={setOpen} />}
+      {current && !edit && <RetentionDetail r={current} all={rows} history={rows.filter((x) => x.id !== current.id && (x.holder_name.trim().toLowerCase() === current.holder_name.trim().toLowerCase() || (!!permisNorm(x.permit_number) && permisNorm(x.permit_number) === permisNorm(current.permit_number))))}
+        canWrite={canWrite} canDecide={canDecide} onClose={() => setOpen(null)} onEdit={() => setEdit(current)} onChanged={q.reload} onOpen={setOpen}
+        onGone={async (keep) => { setOpen(keep); await q.reload(); }} />}
     </>
   );
 }
@@ -174,13 +175,15 @@ function RetentionForm({ initial, onClose, onSaved }: { initial: Retention | nul
   );
 }
 
-function RetentionDetail({ r, history, canWrite, canDecide, onClose, onEdit, onChanged, onOpen }: {
-  r: Retention; history: Retention[]; canWrite: boolean; canDecide: boolean; onClose: () => void; onEdit: () => void; onChanged: () => Promise<void> | void; onOpen: (id: string) => void;
+function RetentionDetail({ r, all, history, canWrite, canDecide, onClose, onEdit, onChanged, onOpen, onGone }: {
+  r: Retention; all: Retention[]; history: Retention[]; onGone: (keep: string | null) => Promise<void>; canWrite: boolean; canDecide: boolean; onClose: () => void; onEdit: () => void; onChanged: () => Promise<void> | void; onOpen: (id: string) => void;
 }) {
   const toast = useToast();
   const [deciding, setDeciding] = useState(false);
   const [lifting, setLifting] = useState(false);
   const [receiving, setReceiving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [merging, setMerging] = useState(false);
   const e = etat(r);
   const row = (label: string, v: React.ReactNode) => v ? <><dt className="text-muted">{label}</dt><dd>{v}</dd></> : null;
   return (
@@ -190,6 +193,8 @@ function RetentionDetail({ r, history, canWrite, canDecide, onClose, onEdit, onC
         {canDecide && e === 'suspendu' && <Button variant="secondary" onClick={() => setLifting(true)}>Lever la suspension</Button>}
         {(canWrite || canDecide) && dansLaBoite(r) && <Button variant="secondary" onClick={() => setReceiving(true)}>Récupéré dans la boîte</Button>}
         {canDecide && r.status === 'en_attente' && <Button onClick={() => setDeciding(true)}>{r.depot_motif === 'trouve' ? 'Traiter le dépôt' : 'Traiter la rétention'}</Button>}
+        {canDecide && <Button variant="secondary" onClick={() => setMerging(true)}><Link2 /> Rattacher</Button>}
+        {canDecide && <Button variant="danger" onClick={() => setDeleting(true)}><Trash2 /> Supprimer</Button>}
         <Button variant="secondary" onClick={onClose}>Fermer</Button></>}>
         <div className="space-y-4 text-sm">
           <div className="flex flex-wrap items-center gap-2"><Badge tone={ETATS[e].tone}>{ETATS[e].label}</Badge>
@@ -229,6 +234,12 @@ function RetentionDetail({ r, history, canWrite, canDecide, onClose, onEdit, onC
               <li key={h.id}><button type="button" className="underline" onClick={() => onOpen(h.id)}>{h.ref}</button> · {formatDate(h.retained_at)} · {INFRACTIONS[h.infraction]} · {ETATS[etat(h)].label}</li>))}</ul></div>}
         </div>
       </Modal>
+      {deleting && <ConfirmDialog open title={`Supprimer la fiche ${r.ref}`} tone="danger" confirmLabel="Supprimer" reason="required"
+        message={<>La fiche de <strong>{r.holder_name}</strong> sera supprimée{r.origin === 'boite' ? ', y compris pour le déclarant' : ''}. Elle reste conservée dans le journal d’audit.</>}
+        onClose={() => setDeleting(false)} onConfirm={async (reason) => {
+          unwrap(await supabase.rpc('permis_retention_delete', { p_id: r.id, p_reason: reason })); toast('success', `Fiche ${r.ref} supprimée`); setDeleting(false); await onGone(null);
+        }} />}
+      {merging && <MergeModal r={r} all={all} suggested={history} onClose={() => setMerging(false)} onDone={async (keep) => { setMerging(false); await onGone(keep); }} />}
       {receiving && <ReceiveModal r={r} onClose={() => setReceiving(false)} onDone={async () => { setReceiving(false); await onChanged(); }} />}
       {deciding && <DecisionModal r={r} onClose={() => setDeciding(false)} onDone={async () => { setDeciding(false); await onChanged(); }} />}
       {lifting && <ConfirmDialog open title="Lever la suspension" reason="required" message={`Le permis de ${r.holder_name} redevient valide immédiatement.`}
@@ -373,5 +384,56 @@ function DepotConfig() {
         </div>
       </Modal>}
     </div>
+  );
+}
+
+/** Rattache deux fiches : on choisit celle qu'on garde et celle qu'on supprime. */
+function MergeModal({ r, all, suggested, onClose, onDone }: { r: Retention; all: Retention[]; suggested: Retention[]; onClose: () => void; onDone: (keep: string) => Promise<void> }) {
+  const toast = useToast();
+  const [other, setOther] = useState(suggested[0]?.id ?? '');
+  const [keepThis, setKeepThis] = useState(true);
+  const [take, setTake] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const o = all.find((x) => x.id === other) ?? null;
+  const keep = keepThis ? r : o; const remove = keepThis ? o : r;
+  const sugIds = new Set(suggested.map((s) => s.id));
+  const options = [...suggested, ...all.filter((x) => x.id !== r.id && !sugIds.has(x.id))];
+  const label = (x: Retention) => `${x.ref} — ${x.holder_name}${x.permit_number ? ` (${x.permit_number})` : ''} — ${ETATS[etat(x)].label}${x.origin === 'boite' ? ` — dépôt de ${x.created_by_name ?? '?'}` : ''}`;
+  const submit = async () => {
+    if (!keep || !remove) return;
+    setBusy(true);
+    try {
+      unwrap(await supabase.rpc('permis_retention_merge', { p_keep: keep.id, p_remove: remove.id, p_take_decision: take && remove.status === 'traitee' }));
+      toast('success', `Fiches rattachées : ${keep.ref} gardée, ${remove.ref} supprimée`); await onDone(keep.id);
+    } catch (ex) { toast('danger', errorMessage(ex)); } finally { setBusy(false); }
+  };
+  const card = (x: Retention | null, title: string, tone: 'success' | 'danger') => x && (
+    <div className={`rounded-lg border p-3 text-sm ${tone === 'success' ? 'border-green-300 bg-green-50 dark:bg-green-950/30' : 'border-red-300 bg-red-50 dark:bg-red-950/30'}`}>
+      <p className="font-medium">{title} : {x.ref}</p>
+      <p>{x.holder_name}{x.permit_number ? ` · ${x.permit_number}` : ''}</p>
+      <p className="text-xs text-muted">{ETATS[etat(x)].label} · {x.origin === 'boite' ? `dépôt de ${x.created_by_name ?? '?'}` : `saisie par ${x.created_by_name ?? '?'}`} · {formatDateTime(x.created_at)}</p>
+    </div>);
+  return (
+    <Modal open size="lg" title={`Rattacher la fiche ${r.ref}`} onClose={onClose} footer={<>
+      <Button variant="secondary" onClick={onClose}>Annuler</Button>
+      <Button loading={busy} disabled={!o} onClick={() => void submit()}><Link2 /> Rattacher</Button></>}>
+      <div className="space-y-4 text-sm">
+        <SelectField label="Autre fiche" value={other} onChange={(ev) => setOther(ev.target.value)}>
+          <option value="">— Choisir —</option>
+          {options.map((x) => <option key={x.id} value={x.id}>{sugIds.has(x.id) ? '★ ' : ''}{label(x)}</option>)}
+        </SelectField>
+        {suggested.length > 0 && <p className="-mt-2 text-xs text-muted">★ même titulaire ou même n° de permis.</p>}
+        {o && <>
+          <fieldset className="space-y-1"><legend className="mb-1 font-medium">Fiche à garder</legend>
+            <label className="flex items-center gap-2"><input type="radio" checked={keepThis} onChange={() => setKeepThis(true)} /> {r.ref} (cette fiche){r.origin === 'boite' ? ` — dépôt de ${r.created_by_name ?? '?'}` : ''}</label>
+            <label className="flex items-center gap-2"><input type="radio" checked={!keepThis} onChange={() => setKeepThis(false)} /> {o.ref}{o.origin === 'boite' ? ` — dépôt de ${o.created_by_name ?? '?'}` : ''}</label>
+          </fieldset>
+          <div className="grid gap-3 sm:grid-cols-2">{card(keep, 'Gardée', 'success')}{card(remove, 'Supprimée', 'danger')}</div>
+          {remove?.status === 'traitee' && <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={take} onChange={(ev) => setTake(ev.target.checked)} />
+            <span>Reprendre la décision de la fiche supprimée ({ETATS[etat(remove)].label}{remove.decision === 'suspension' && remove.suspension_end ? ` jusqu’au ${formatDateTime(remove.suspension_end)}` : ''})</span></label>}
+          <p className="text-xs text-muted">La fiche gardée récupère aussi les informations qui lui manquent (casier, photo, n° de permis…). La fiche supprimée reste conservée dans le journal d’audit.</p>
+        </>}
+      </div>
+    </Modal>
   );
 }
