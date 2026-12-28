@@ -83,7 +83,7 @@ export function PermisDepotPage() {
                 <li key={r.id} className="rounded-lg border border-border p-3 text-sm">
                   <div className="flex flex-wrap items-center gap-2"><strong>{r.holder_name}</strong><Badge tone="neutral">{DEPOT_MOTIFS[r.depot_motif ?? 'retention']}</Badge>
                     {dansLaBoite(r) ? <Badge tone="warning">Dans la boîte</Badge> : r.status === 'en_attente' ? <Badge tone="info">Récupéré par la Préfecture</Badge> : <Badge tone={ETATS[e].tone} wrap>{ETATS[e].label}</Badge>}</div>
-                  <p className="mt-1 text-xs text-muted">{r.ref} · déclaré le {formatDateTime(r.created_at)}{r.merged_ref && <> · rattaché au dossier {r.merged_ref} déjà enregistré par la Préfecture</>}</p>
+                  <p className="mt-1 text-xs text-muted">{r.ref} · déclaré le {formatDateTime(r.created_at)}</p>
                   {r.photo_path && <PermisPhoto path={r.photo_path} className="mt-2 h-20" />}
                 </li>);
             })}</ul>)}</AsyncView>
