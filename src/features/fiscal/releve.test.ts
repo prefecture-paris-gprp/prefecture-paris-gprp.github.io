@@ -1,4 +1,4 @@
-import { applyValues, compare, defaultClasse, lineKey, nameKey, parseDate, parseMontant, parseReleve } from './releve';
+import { applyValues, compare, defaultClasse, nameKey, parseDate, parseMontant, parseReleve } from './releve';
 
 const MD = `| Date             | Sens   | Source | Catégorie | Libellé | Contrepartie | Montant | Pris en compte |
 | ---------------- | ------ | ------ | --------- | ------- | ------------ | ------- | -------------- |
@@ -64,7 +64,7 @@ describe('applyValues', () => {
   it('reprend CA, charges et salariés payés du relevé', () => {
     const cmp = {
       dansPeriode: [], horsPeriode: [], nonPrises: [], groupes: [],
-      totaux: { ca: 350000, charges: 180000, salaires: 200000, retrait: 0, impots: 20000, don: 0, ignore: 0 },
+      totaux: { ca: 350000, charges: 180000, salaires: 200000, retrait: 0, impots: 20000, ignore: 0 },
       salaries: [
         { nom: 'Alice MARTIN', declare: 90000, verse: 90000, lignes: 1 },
         { nom: 'Bob DURAND', declare: 60000, verse: 0, lignes: 0 },
@@ -80,28 +80,5 @@ describe('applyValues', () => {
     ]);
     expect(v.note).toContain('du 07/12/2026 au 13/12/2026');
     expect(applyValues({ ...cmp, totaux: { ...cmp.totaux, charges: -5 } }, null, null).charges).toBe(0);
-  });
-});
-
-describe('dons', () => {
-  const texte = [
-    '27/12/2026 14:55\tEntrée\tBanque\tFacture reçue (cash) — XPL\t\t\t303721\tOui',
-    '25/12/2026 18:22\tEntrée\tBanque\tFacture reçue (cash) — XPL\t\t\t12500\tOui',
-    '24/12/2026 10:00\tEntrée\tBanque\tDépôt\tDon de Jean\t\t5000\tOui',
-  ].join('\n');
-  const semaine = { debut: '2026-12-21', fin: '2026-12-27' };
-  it('un libellé « don » est classé en don, compté nulle part', () => {
-    const { lignes } = parseReleve(texte);
-    const c = compare(lignes, semaine, {}, []);
-    expect(c.totaux.ca).toBe(303721 + 12500);
-    expect(c.totaux.don).toBe(5000);
-  });
-  it('une ligne peut être classée à part au milieu de son groupe', () => {
-    const { lignes } = parseReleve(texte);
-    const don = lignes.find((l) => l.montant === 303721)!;
-    const c = compare(lignes, semaine, { [lineKey(don)]: 'don' }, []);
-    expect(c.totaux.ca).toBe(12500);
-    expect(c.totaux.don).toBe(303721 + 5000);
-    expect(c.groupes.find((g) => g.groupe === don.groupe)!.classe).toBe('ca');
   });
 });
