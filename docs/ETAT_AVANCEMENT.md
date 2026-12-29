@@ -6,7 +6,7 @@ Mis à jour le 02/12/2026 (tous les modules du cahier des charges). « Terminé 
 
 | Suite | Résultat |
 |---|---|
-| Tests SQL (140 migrations, RLS multi-comptes sur chaque module) | 1858 assertions ✔ |
+| Tests SQL (141 migrations, RLS multi-comptes sur chaque module) | 1858 assertions ✔ |
 | Retrait des effectifs (`admin.users`, fiche compte ou fiche agent) : sans révocation, le compte revient « en attente » avec une demande vierge (grade, service, permissions effacés), fiche RH retirée puis rétablie si la nouvelle demande est approuvée | ✔ |
 | Convoyage de fonds (`convoy.manage`) : entreprises désignées convoyeurs, ordre de collecte (à récupérer / à remettre) à chaque bulletin émis, disponibilités (créneaux + lieu) publiées par les entreprises et rendez-vous fixé par le convoyeur, validation du passage avec observations, « Valider la collecte » = date et heure de dépôt à la Préfecture notifiées, réception qui enregistre le paiement | ✔ |
 | Accueil : lecture de la carte d’identité (capture collée, déposée ou photographiée) dans le navigateur — nom, prénoms, date de naissance, sexe, nationalité, taille, n° du document pré-remplis, cadre de la carte détecté et ajustable, photo d’identité conservée (stockage privé) sur la fiche visiteur et le passage | ✔ |
@@ -115,3 +115,4 @@ Mis à jour le 02/12/2026 (tous les modules du cahier des charges). « Terminé 
 5. Le texte des articles du contrat n'était pas dans la sauvegarde : un texte de départ neutre est proposé
    (Ressources humaines → Modèle de contrat), à remplacer par votre modèle officiel.
 6. Faut-il reprendre l'agenda interne (réunions) et les créneaux de permanence de l'ancienne application ?
+| Tâches planifiées allégées : fonctions lancées seulement s'il y a du travail en attente, prévisions budgétaires toutes les 5 min, historique pg_cron purgé chaque jour | ✔ |
