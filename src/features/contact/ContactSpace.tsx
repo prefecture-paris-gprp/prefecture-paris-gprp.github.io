@@ -71,16 +71,19 @@ function Messages({ identities }: { identities: ContactIdentity[] }) {
   const q = useQuery(async () => unwrap(await supabase.rpc('contact_my_threads')) as MyThread[], []);
   const current = q.data?.find((t) => t.id === open);
   const select = (id: string | null) => setParams(id ? { id } : {});
+  const { profile } = useAuth();
+  // Citoyen (compte non approuvé, sans entreprise ni service) : carte d'identité vérifiée exigée pour écrire.
+  const citizenOnly = profile?.status !== 'approved' && identities.every((i) => i.kind === 'citoyen');
   if (open && current) return (
     <ContactThread id={current.id} staff={false} status={current.status} onBack={() => select(null)} onChanged={() => q.reload()}
       title={current.subject}
       subtitle={`${current.ref} · ${current.as_kind === 'citoyen' ? current.requester_label : `${KIND_LABEL[current.as_kind]} ${current.requester_label}`}${current.service ? ` → ${current.service}` : ''}${current.mine ? '' : ` · écrit par ${current.requester_name}`}`} />
   );
-  return (
+  const body = (canWrite: boolean) => (
     <div className="space-y-5">
-      {creating
+      {canWrite && (creating
         ? <NewMessage identities={identities} onCancel={() => setCreating(false)} onDone={async (id) => { setCreating(false); await q.reload(); select(id); }} />
-        : <Button onClick={() => setCreating(true)}><MessageSquarePlus /> Écrire à la Préfecture</Button>}
+        : <Button onClick={() => setCreating(true)}><MessageSquarePlus /> Écrire à la Préfecture</Button>)}
       <section>
         <h2 className="mb-3 text-lg font-semibold">Mes échanges</h2>
         <AsyncView state={q}>{(items) => items.length === 0 ? <EmptyState icon={<Mail />} title="Aucun échange">Vos messages et les réponses de la Préfecture apparaîtront ici.</EmptyState> : (
@@ -98,6 +101,7 @@ function Messages({ identities }: { identities: ContactIdentity[] }) {
       </section>
     </div>
   );
+  return citizenOnly ? <IdentityGate render={body} /> : body(true);
 }
 
 function NewMessage({ identities, onCancel, onDone }: { identities: ContactIdentity[]; onCancel: () => void; onDone: (id: string) => Promise<void> }) {
