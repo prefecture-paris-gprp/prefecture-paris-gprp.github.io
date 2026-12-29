@@ -1,7 +1,8 @@
 // Éditeur de texte mis en forme (TipTap) : mêmes extensions pour la saisie et
 // l'affichage. Le contenu est enregistré en JSON (jamais en HTML) : seuls les
 // éléments connus ci-dessous peuvent apparaître.
-import { Extension, type JSONContent } from '@tiptap/core';
+import { Extension, Node, mergeAttributes, type JSONContent } from '@tiptap/core';
+import { EMBED_ALLOW, EMBED_SANDBOX, parseEmbed } from '@/lib/embed';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
 import TextStyle from '@tiptap/extension-text-style';
@@ -43,6 +44,23 @@ export const HIGHLIGHTS = ['#fef08a', '#bbf7d0', '#bfdbfe', '#fecaca', '#e9d5ff'
 
 const safeHref = (href: string) => /^(https?:\/\/|mailto:)/i.test(href);
 
+/** Contenu intégré (iframe isolée) : seule une adresse https d'un autre site est gardée. */
+export const EmbedNode = Node.create({
+  name: 'embed',
+  group: 'block',
+  atom: true,
+  addAttributes() {
+    return { src: { default: null }, height: { default: 400 } };
+  },
+  parseHTML() { return [{ tag: 'iframe[src]', getAttrs: (el) => { const e = parseEmbed((el as HTMLElement).outerHTML); return e ? { src: e.src, height: e.height } : false; } }]; },
+  renderHTML({ HTMLAttributes }) {
+    const e = parseEmbed(`<iframe src="${String(HTMLAttributes.src ?? '')}" height="${Number(HTMLAttributes.height) || 400}"></iframe>`);
+    if (!e) return ['p', {}, ''];
+    return ['iframe', mergeAttributes({ src: e.src, title: 'Contenu intégré', loading: 'lazy', sandbox: EMBED_SANDBOX, allow: EMBED_ALLOW, allowfullscreen: 'true',
+      referrerpolicy: 'strict-origin-when-cross-origin', class: 'rich-embed', style: `width: 100%; height: ${e.height}px` })];
+  },
+});
+
 export function richExtensions() {
   return [
     StarterKit.configure({ heading: { levels: [1, 2, 3] } }),
@@ -51,18 +69,23 @@ export function richExtensions() {
     Highlight.configure({ multicolor: true }),
     Link.configure({ openOnClick: false, autolink: true, protocols: ['https', 'http', 'mailto'], validate: safeHref,
       HTMLAttributes: { rel: 'noopener noreferrer nofollow', target: '_blank' } }),
+    EmbedNode,
   ];
 }
 
 export const EMPTY_DOC: JSONContent = { type: 'doc', content: [] };
 export const isEmptyDoc = (d: JSONContent | null | undefined) => !d?.content?.some((n) => (n.content?.length ?? 0) > 0 || n.type === 'horizontalRule');
 
-const NODES = new Set(['doc', 'paragraph', 'text', 'heading', 'bulletList', 'orderedList', 'listItem', 'blockquote', 'horizontalRule', 'hardBreak', 'codeBlock']);
+const NODES = new Set(['doc', 'paragraph', 'text', 'heading', 'bulletList', 'orderedList', 'listItem', 'blockquote', 'horizontalRule', 'hardBreak', 'codeBlock', 'embed']);
 const MARKS = new Set(['bold', 'italic', 'underline', 'strike', 'code', 'textStyle', 'highlight', 'link']);
 /** Retire tout élément inconnu (et les liens non https/mailto) avant affichage. */
 export function sanitizeDoc(doc: JSONContent | null | undefined): JSONContent {
   const clean = (n: JSONContent): JSONContent | null => {
     if (!n || typeof n !== 'object' || !n.type || !NODES.has(n.type)) return null;
+    if (n.type === 'embed') {
+      const e = parseEmbed(`<iframe src="${String(n.attrs?.src ?? '').replace(/"/g, '')}" height="${Number(n.attrs?.height) || 400}"></iframe>`);
+      return e ? { type: 'embed', attrs: { src: e.src, height: e.height } } : null;
+    }
     const out: JSONContent = { ...n };
     if (n.marks) out.marks = n.marks.filter((m) => MARKS.has(m.type) && (m.type !== 'link' || safeHref(String(m.attrs?.href ?? ''))));
     if (n.content) out.content = n.content.map(clean).filter((x): x is JSONContent => x !== null);

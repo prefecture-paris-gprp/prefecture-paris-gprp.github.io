@@ -1,6 +1,8 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Download, FileText } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { parseEmbed } from '@/lib/embed';
+import { EmbedFrame } from '@/components/ui/EmbedFrame';
 
 export type Audience = 'prefecture' | 'entreprises' | 'tous' | 'services';
 export interface Announcement {
@@ -62,6 +64,8 @@ export function RichText({ text }: { text: string }) {
   for (const raw of lines) {
     const l = raw.trimEnd();
     if (!l.trim()) { flush(); continue; }
+    const embed = parseEmbed(l);
+    if (embed) { flush(); blocks.push(<EmbedFrame key={blocks.length} embed={embed} />); continue; }
     const h = /^#{1,3}\s+(.*)$/.exec(l);
     if (h) { flush(); blocks.push(<h3 key={blocks.length} className="text-base font-semibold">{inline(h[1]!)}</h3>); continue; }
     const li = /^\s*[-•*]\s+(.*)$/.exec(l);

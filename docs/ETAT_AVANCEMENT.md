@@ -6,7 +6,7 @@ Mis à jour le 02/12/2026 (tous les modules du cahier des charges). « Terminé 
 
 | Suite | Résultat |
 |---|---|
-| Tests SQL (139 migrations, RLS multi-comptes sur chaque module) | 1858 assertions ✔ |
+| Tests SQL (140 migrations, RLS multi-comptes sur chaque module) | 1858 assertions ✔ |
 | Retrait des effectifs (`admin.users`, fiche compte ou fiche agent) : sans révocation, le compte revient « en attente » avec une demande vierge (grade, service, permissions effacés), fiche RH retirée puis rétablie si la nouvelle demande est approuvée | ✔ |
 | Convoyage de fonds (`convoy.manage`) : entreprises désignées convoyeurs, ordre de collecte (à récupérer / à remettre) à chaque bulletin émis, disponibilités (créneaux + lieu) publiées par les entreprises et rendez-vous fixé par le convoyeur, validation du passage avec observations, « Valider la collecte » = date et heure de dépôt à la Préfecture notifiées, réception qui enregistre le paiement | ✔ |
 | Accueil : lecture de la carte d’identité (capture collée, déposée ou photographiée) dans le navigateur — nom, prénoms, date de naissance, sexe, nationalité, taille, n° du document pré-remplis, cadre de la carte détecté et ajustable, photo d’identité conservée (stockage privé) sur la fiche visiteur et le passage | ✔ |
@@ -61,6 +61,7 @@ Mis à jour le 02/12/2026 (tous les modules du cahier des charges). « Terminé 
 | Citoyens sans demande d'accès : choix « citoyen » à la connexion, carte d'identité vérifiée (lecture automatique, sinon vérification par un agent) exigée pour écrire, faire une démarche ou prendre rendez-vous | ✔ |
 | Pastilles de nouveautés sur les onglets du menu (nombre de notifications non lues de l'onglet, effacé à l'ouverture) | ✔ |
 | Radiation validée : fiche en image (tampon « RADIÉ ») et message « Radiation TYPE NOM Prénom » sur le salon Discord réglable (événement « Radiation validée ») | ✔ |
+| Iframes : contenus intégrés (code <iframe> ou adresse YouTube) dans les informations, publications citoyennes et règlement, en cadre isolé ; site utilisable dans une iframe (connexion Discord par une fenêtre à part) | ✔ |
 | Discord : un événement déjà annoncé au rôle n'est plus réannoncé au rôle quand un nouvel envoi ne concerne qu'une personne (seule elle est mentionnée) | ✔ |
 | Comptes de gestion (hors RP) : ajoutés par ID Discord par un administrateur, toutes les permissions (y compris futures), approbation automatique, absents de l'annuaire, des destinataires et des notifications de travail ; bascule « mode administrateur » / « mode RP » depuis le menu du profil | ✔ |
 | Comparaison déclaration / relevé bancaire : coller le relevé (Excel, Sheets, tableau) depuis une déclaration, écarts CA / charges / salaires et par salarié, classement des opérations ajustable, résumé à copier (calcul local, rien n’est enregistré) ; bouton « Appliquer » ouvrant une déclaration rectificative pré-remplie avec les montants du relevé, à vérifier avant dépôt | ✔ |

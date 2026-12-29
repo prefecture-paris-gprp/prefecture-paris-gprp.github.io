@@ -81,7 +81,7 @@ export function AnnouncementEditor({ item, files, onClose, onSaved }: {
         {preview
           ? <div className="min-h-[160px] rounded-lg border border-border p-3">{body.trim() ? <RichText text={body} /> : <p className="text-sm text-muted">Aucun texte.</p>}</div>
           : <TextArea label="Texte" rows={8} maxLength={20000} value={body} onChange={(e) => setBody(e.target.value)}
-              hint={<>Mise en forme : <code>**gras**</code>, <code>*italique*</code>, <code># Titre</code>, <code>- élément de liste</code> ; les liens https sont cliquables.</>} />}
+              hint={<>Mise en forme : <code>**gras**</code>, <code>*italique*</code>, <code># Titre</code>, <code>- élément de liste</code> ; les liens https sont cliquables. Vidéo, carte ou document : collez seul sur une ligne le code <code>&lt;iframe&gt;</code> du site (« Intégrer ») ou une adresse YouTube.</>} />}
 
         <div className="space-y-2">
           <p className="field-label">Images et fichiers</p>
