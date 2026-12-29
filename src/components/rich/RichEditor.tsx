@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import {
-  AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Eraser, Heading1, Heading2, Heading3, Highlighter, Italic, Link2, List, ListOrdered,
+  AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Eraser, Heading1, Heading2, Heading3, Frame, Highlighter, Italic, Link2, List, ListOrdered,
   Minus, Quote, Redo2, Strikethrough, Underline as UnderlineIcon, Undo2,
 } from 'lucide-react';
 import { COLORS, FONTS, HIGHLIGHTS, richExtensions, sanitizeDoc, SIZES } from './extensions';
+import { parseEmbed } from '@/lib/embed';
 
 function Btn({ on, label, onClick, children, disabled }: { on?: boolean; label: string; onClick: () => void; children: ReactNode; disabled?: boolean }) {
   return (
@@ -67,6 +68,13 @@ function Toolbar({ editor }: { editor: Editor }) {
         if (!url.trim() || url.trim() === 'https://') c().extendMarkRange('link').unsetLink().run();
         else if (/^(https?:\/\/|mailto:)/i.test(url.trim())) c().extendMarkRange('link').setLink({ href: url.trim() }).run();
       }}><Link2 /></Btn>
+      <Btn label="Intégrer une vidéo, une carte ou un document (iframe)" onClick={() => {
+        const code = window.prompt('Collez le code <iframe> fourni par le site (bouton « Intégrer » ou « Partager ») ou une adresse YouTube');
+        if (code === null) return;
+        const e = parseEmbed(code);
+        if (!e) { window.alert('Code non reconnu : il faut un code <iframe> avec une adresse https, ou une adresse YouTube.'); return; }
+        c().insertContent({ type: 'embed', attrs: { src: e.src, height: e.height } }).run();
+      }}><Frame /></Btn>
       <Btn label="Effacer la mise en forme" onClick={() => c().unsetAllMarks().clearNodes().run()}><Eraser /></Btn>
       <Sep />
       <Btn label="Annuler" disabled={!editor.can().undo()} onClick={() => c().undo().run()}><Undo2 /></Btn>

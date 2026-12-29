@@ -9,7 +9,7 @@ insert into public.budget_accounts(code, name, kind) values ('police-rad94', 'Po
 insert into public.budget_account_members(account_id, discord_id, name, role)
   select b.id, x.d, x.n, x.r from public.budget_accounts b join (values ('police-rad94', '700000000000000194', 'Chef Police', 'responsable'),
     ('police-rad94', '700000000000000294', 'Membre Police', 'membre'), ('ems-rad94', '700000000000000394', 'Chef EMS', 'responsable')) x(c, d, n, r) on x.c = b.code;
-create temp table k94(pn uuid, ems uuid, r1 uuid, r2 uuid, m1 uuid, acc uuid); grant all on k94 to authenticated;
+create temp table k94(pn uuid, ems uuid, r1 uuid, r2 uuid, m1 uuid, acc uuid); grant all on k94 to authenticated, service_role;
 insert into k94(pn, ems) select (select id from public.budget_accounts where code = 'police-rad94'), (select id from public.budget_accounts where code = 'ems-rad94');
 
 select tests.login((select other from u94));
@@ -117,3 +117,27 @@ select tests.login((select pref from u94));
 select public.discord_roles_config_save('123456789012');
 select tests.ok((public.discord_roles_config() ->> 'guild_id') = '123456789012', 'serveur Discord configuré');
 select tests.logout();
+
+-- Radiation validée : fiche à dessiner, puis message « Radiation TYPE NOM Prénom » sur le salon
+select tests.ok((select count(*) from public.radiation_notices) = 2 and (select count(*) from public.radiation_notices where status = 'pending') = 2,
+  'une fiche à dessiner par radiation validée (décision et saisie directe)');
+select tests.ok((select data ->> 'type' = 'totale' and (data ->> 'allCharacters')::boolean and data ->> 'service' = 'Police Rad' from public.radiation_notices where request_id = (select r1 from k94)),
+  'instantané de la fiche : type décidé, portée, service');
+select tests.login((select pref from u94));
+select public.radiation_amend((select r1 from k94), 'fpe', false, 'Requalification');
+select tests.logout();
+select tests.ok((select count(*) from public.radiation_notices) = 2, 'modification après validation : pas de seconde fiche');
+set role service_role;
+select count(*) from public.radiation_notices_pending(10);
+select public.radiation_notice_result((select id from public.radiation_notices where request_id = (select r1 from k94)), 'fiches/r1.png', null);
+reset role;
+select tests.ok((select o.message = 'Radiation TOTALE ' || r.target_name and o.target = 'channel' and o.payload -> 'attachment' ->> 'bucket' = 'radiations'
+    and o.payload -> 'attachment' ->> 'path' = 'fiches/r1.png' and o.payload ->> 'type' = 'TOTALE'
+  from public.discord_outbox o join public.radiation_requests r on r.id = (select r1 from k94) where o.idempotency_key = 'radiation-validee-' || r.id),
+  'message « Radiation TYPE NOM Prénom » avec la fiche jointe');
+create temp table k94b as select id, request_id from public.radiation_notices where status = 'pending';
+update public.radiation_notices set attempts = 3 where id = (select id from k94b);
+select public.radiation_notice_result((select id from k94b), null, 'rendu impossible');
+select tests.ok((select payload -> 'attachment' is null from public.discord_outbox where idempotency_key = 'radiation-validee-' || (select request_id from k94b)),
+  'après 3 échecs de dessin : message envoyé sans image');
+select tests.ok((select count(*) from public.discord_outbox where event_type = 'radiation_validee') = 2, 'un seul message par radiation');

@@ -3,9 +3,17 @@ import { createRoot } from 'react-dom/client';
 import '@/styles/index.css';
 import { App } from './App';
 import { registerServiceWorker } from '@/lib/push';
+import { popupNonce } from '@/lib/framed';
+import { AuthPopup } from '@/auth/AuthPopup';
 
-registerServiceWorker();
-createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
+const nonce = popupNonce();
+if (nonce) {
+  // Fenêtre de connexion ouverte depuis le site affiché dans une iframe : rend le code et se ferme.
+  createRoot(document.getElementById('root')!).render(<StrictMode><AuthPopup nonce={nonce} /></StrictMode>);
+} else {
+  registerServiceWorker();
+  createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
+}
 
 // Chargement réussi : on oublie la tentative de rechargement et on nettoie l'adresse.
 window.setTimeout(() => {

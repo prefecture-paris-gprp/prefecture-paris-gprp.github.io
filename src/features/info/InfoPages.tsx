@@ -52,7 +52,7 @@ export function InfoListPage() {
         return (
           <ul className="space-y-3">{visible.map((a) => {
             const fs = files.filter((f) => f.announcement_id === a.id);
-            const excerpt = a.body.replace(/[*#]/g, '').replace(/\s+/g, ' ').trim();
+            const excerpt = a.body.replace(/<iframe\b[^>]*>(\s*<\/iframe>)?/gi, ' ').replace(/[*#]/g, '').replace(/\s+/g, ' ').trim();
             return (
               <li key={a.id}>
                 <button type="button" onClick={() => navigate(`/informations/${a.id}`)}

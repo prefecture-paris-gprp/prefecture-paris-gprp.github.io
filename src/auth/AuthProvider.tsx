@@ -1,5 +1,6 @@
 import { useRef, createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
+import { inFrame, newNonce, POPUP_PARAM, RELAY_MESSAGE } from '@/lib/framed';
 import { getViewAs, setViewAs, supabase, supabaseConfigured, type ViewAs } from '@/lib/supabase';
 import type { MyAssociation, MyCompany, Profile } from '@/types/db';
 
@@ -50,6 +51,35 @@ interface AuthState {
 
 const AuthContext = createContext<AuthState | null>(null);
 const DISCORD_TOKEN_KEY = 'discord-roles-token';
+
+/** Connexion depuis une iframe : fenêtre Discord à part, code repris ici (message ou relais serveur). */
+async function framedSignIn(base: string, setError: (m: string | null) => void) {
+  const nonce = newNonce();
+  const win = window.open('about:blank', 'connexion-discord', 'popup,width=520,height=780');
+  const { data, error: e } = await supabase.auth.signInWithOAuth({ provider: 'discord',
+    options: { redirectTo: `${base}?${POPUP_PARAM}=${nonce}`, scopes: 'identify guilds.members.read', skipBrowserRedirect: true } });
+  if (e || !data?.url) { win?.close(); setError(e?.message ?? 'Connexion impossible'); return; }
+  if (win) win.location.href = data.url;
+  else window.open(data.url, '_blank');
+  let done = false;
+  const finish = async (code: string) => {
+    if (done) return; done = true;
+    window.removeEventListener('message', onMessage); window.clearInterval(timer);
+    const { error: x } = await supabase.auth.exchangeCodeForSession(code);
+    if (x) setError(x.message);
+  };
+  const onMessage = (ev: MessageEvent) => {
+    const d = ev.data as { type?: string; nonce?: string; code?: string } | null;
+    if (ev.origin === window.location.origin && d?.type === RELAY_MESSAGE && d.nonce === nonce && typeof d.code === 'string') void finish(d.code);
+  };
+  window.addEventListener('message', onMessage);
+  const started = Date.now();
+  const timer = window.setInterval(async () => {
+    if (Date.now() - started > 300_000) { window.clearInterval(timer); window.removeEventListener('message', onMessage); return; }
+    const { data: code } = await supabase.rpc('auth_relay_take', { p_nonce: nonce });
+    if (typeof code === 'string' && code) void finish(code);
+  }, 2000);
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -192,6 +222,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Gardé dans localStorage (avec l'heure) : la connexion Discord peut revenir dans un autre onglet, surtout sur téléphone.
       try { if (returnTo) localStorage.setItem(RETURN_KEY, JSON.stringify({ to: returnTo, at: Date.now() })); else localStorage.removeItem(RETURN_KEY); } catch { /* stockage indisponible */ }
       const redirectTo = `${window.location.origin}${import.meta.env.BASE_URL}`;
+      if (inFrame()) { await framedSignIn(redirectTo, setError); return; }
       const { error: e } = await supabase.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo, scopes: 'identify guilds.members.read' } });
       if (e) setError(e.message);
     },

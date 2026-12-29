@@ -36,3 +36,19 @@ describe('texte mis en forme', () => {
     expect(isEmptyDoc(doc)).toBe(false);
   });
 });
+
+describe('contenu intégré dans le texte mis en forme', () => {
+  it('iframe https gardée et isolée ; adresse non https retirée', async () => {
+    const d = { type: 'doc', content: [
+      { type: 'embed', attrs: { src: 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ', height: 360 } },
+      { type: 'embed', attrs: { src: 'javascript:alert(1)', height: 360 } },
+      { type: 'paragraph', content: [{ type: 'text', text: 'Fin' }] },
+    ] };
+    const { container } = render(<RichView value={d} />);
+    await waitFor(() => expect(container.querySelector('iframe')).not.toBeNull());
+    const frames = container.querySelectorAll('iframe');
+    expect(frames).toHaveLength(1);
+    expect(frames[0]!.getAttribute('sandbox')).toContain('allow-scripts');
+    expect(frames[0]!.getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+  });
+});

@@ -14,3 +14,14 @@ describe('mise en forme des informations', () => {
     expect(container.textContent).toContain('<script>alert(1)</script>');
   });
 });
+
+describe('contenu intégré dans une information', () => {
+  it('code <iframe> seul sur sa ligne : cadre isolé ; ailleurs : texte', () => {
+    const { container } = render(<RichText text={'Plan :\n\n<iframe src="https://www.google.com/maps/embed?pb=1" height="300"></iframe>\n\nFin <iframe src="https://x.fr"></iframe>'} />);
+    const frames = container.querySelectorAll('iframe');
+    expect(frames).toHaveLength(1);
+    expect(frames[0]!.getAttribute('src')).toBe('https://www.google.com/maps/embed?pb=1');
+    expect(frames[0]!.getAttribute('sandbox')).toContain('allow-scripts');
+    expect(frames[0]!.style.height).toBe('300px');
+  });
+});
