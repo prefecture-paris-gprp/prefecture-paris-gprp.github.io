@@ -12,6 +12,7 @@ import { safeEqual } from '../_shared/discord.ts';
 import { docPath, docSvg, FONT_FILES, type BudgetDocKind, type DocTemplate } from '../_shared/budgetDocs.ts';
 import { avisPath, avisSvg, rappelSvg, SAMPLE_AVIS, SAMPLE_DEMEURE, SAMPLE_RAPPEL, SAMPLE_RELANCE, SAMPLE_RETARD, type AvisDoc, type RappelDoc } from '../_shared/avisDoc.ts';
 import { controlePath, controleSvg, SAMPLE_CONTROLES, type ControleDoc, type ControleStage } from '../_shared/controleDoc.ts';
+import { radiationPath, radiationSvg, SAMPLE_RADIATION, type RadiationDoc } from '../_shared/radiationDoc.ts';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: CORS });
@@ -45,7 +46,7 @@ async function sendTest(db: ReturnType<typeof createClient>, token: string, code
   if (kind.data) {
     const fonts = await prepare(siteOf((await db.rpc('discord_config')).data as { site_url?: string } | null));
     const k = String(kind.data);
-    const svg = k.startsWith('controle:') ? controleSvg(SAMPLE_CONTROLES[k.slice(9) as ControleStage] ?? SAMPLE_CONTROLES.ouverture)
+    const svg = k === 'radiation' ? radiationSvg(SAMPLE_RADIATION) : k.startsWith('controle:') ? controleSvg(SAMPLE_CONTROLES[k.slice(9) as ControleStage] ?? SAMPLE_CONTROLES.ouverture)
       : k === 'avis' ? avisSvg(SAMPLE_AVIS) : rappelSvg(k === 'retard' ? SAMPLE_RETARD : k === 'relance' ? SAMPLE_RELANCE : k === 'mise_en_demeure' ? SAMPLE_DEMEURE : SAMPLE_RAPPEL);
     const png = new Resvg(svg, { font: { fontBuffers: fonts, defaultFontFamily: 'Inter', loadSystemFonts: false }, fitTo: { mode: 'zoom', value: 1.4 } }).render().asPng();
     path = `tests/notifications/${code}-${Date.now()}.png`;
@@ -140,6 +141,28 @@ Deno.serve(async (req) => {
       }
     } catch (e) {
       for (const n of controls.data as { id: string }[]) await db.rpc('company_notice_result', { p_id: n.id, p_path: null, p_error: (e as Error).message });
+    }
+  }
+  // Radiations validées : fiche jointe au message du salon.
+  const rads = await db.rpc('radiation_notices_pending', { p_limit: 10 });
+  if ((rads.data ?? []).length) {
+    try {
+      const fonts = await prepare(siteUrl);
+      for (const n of rads.data as { id: string; request_id: string; data: RadiationDoc }[]) {
+        try {
+          const png = new Resvg(radiationSvg(n.data), { font: { fontBuffers: fonts, defaultFontFamily: 'Inter', loadSystemFonts: false }, fitTo: { mode: 'zoom', value: 1.4 } }).render().asPng();
+          const path = radiationPath(n.request_id, n.data.ref);
+          const up = await db.storage.from('radiations').upload(path, png, { contentType: 'image/png', upsert: true });
+          if (up.error) throw up.error;
+          await db.rpc('radiation_notice_result', { p_id: n.id, p_path: path, p_error: null });
+          generated++;
+        } catch (e) {
+          await db.rpc('radiation_notice_result', { p_id: n.id, p_path: null, p_error: String((e as Error).message ?? e) });
+          failed++;
+        }
+      }
+    } catch (e) {
+      for (const n of rads.data as { id: string }[]) await db.rpc('radiation_notice_result', { p_id: n.id, p_path: null, p_error: (e as Error).message });
     }
   }
   if ((docs ?? []).length) {
