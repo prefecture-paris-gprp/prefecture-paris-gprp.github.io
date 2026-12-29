@@ -122,8 +122,8 @@ export function defaultClasse(l: Pick<Ligne, 'sens' | 'categorie' | 'libelle'>):
 export interface Totaux { ca: number; charges: number; salaires: number; retrait: number; impots: number; ignore: number }
 export interface Comparaison {
   dansPeriode: Ligne[]; horsPeriode: Ligne[]; nonPrises: Ligne[];
-  /** Salaires versés la semaine suivante, rattachés à la semaine déclarée (compris dans dansPeriode). */
-  salairesSuivante: Ligne[];
+  /** Salaires versés après la semaine (date de versement indiquée), comptés pour la semaine déclarée. */
+  salairesHorsSemaine: Ligne[];
   totaux: Totaux;
   groupes: { groupe: string; classe: Classe; nombre: number; total: number }[];
   salaries: { nom: string; declare: number | null; verse: number; lignes: number }[];
@@ -132,27 +132,22 @@ export interface Comparaison {
 /** Clé de comparaison des noms : « DELPORTE Hugo » = « Hugo Delporte ». */
 export const nameKey = (s: string) => norm(s).replace(/[^a-z ]/g, ' ').split(' ').filter(Boolean).sort().join(' ');
 
-const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+export const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 /** Lignes de la semaine (lundi → dimanche) classées, totaux et paies par salarié.
- *  Les salaires peuvent être versés la semaine suivante : la paie d'un salarié non payé pendant
- *  la semaine déclarée, versée dans les 7 jours qui suivent, est rattachée à la semaine. */
+ *  salairesLe : date à laquelle l'entreprise a versé les salaires de cette semaine (la semaine même
+ *  ou la suivante) ; seules les paies de ce jour comptent alors comme salaires de la semaine. */
 export function compare(lignes: Ligne[], semaine: { debut: string; fin: string } | null, classes: Record<string, Classe>,
-  declares: { nom: string; salaire: number }[]): Comparaison {
+  declares: { nom: string; salaire: number }[], salairesLe: string | null = null): Comparaison {
   const nonPrises = lignes.filter((l) => !l.prisEnCompte);
   const prises = lignes.filter((l) => l.prisEnCompte);
-  const dans = semaine ? prises.filter((l) => l.date! >= semaine.debut && l.date! <= semaine.fin) : prises;
-  let hors = semaine ? prises.filter((l) => l.date! < semaine.debut || l.date! > semaine.fin) : [];
-  const salairesSuivante: Ligne[] = [];
-  if (semaine) {
-    const classeOf = (l: Ligne) => classes[l.groupe] ?? defaultClasse(l);
-    const payes = new Set(dans.filter((l) => classeOf(l) === 'salaires').map((l) => nameKey(l.contrepartie || '?')));
-    const limite = addDays(semaine.fin, 7);
-    for (const l of hors) {
-      if (l.date! > semaine.fin && l.date! <= limite && classeOf(l) === 'salaires' && !payes.has(nameKey(l.contrepartie || '?'))) salairesSuivante.push(l);
-    }
-    if (salairesSuivante.length) { hors = hors.filter((l) => !salairesSuivante.includes(l)); dans.push(...salairesSuivante); }
-  }
+  const classeOf = (l: Ligne) => classes[l.groupe] ?? defaultClasse(l);
+  const enSemaine = (l: Ligne) => !semaine || (l.date! >= semaine.debut && l.date! <= semaine.fin);
+  const jourPaie = semaine && salairesLe && salairesLe >= semaine.debut && salairesLe <= addDays(semaine.fin, 7) ? salairesLe : null;
+  const retenue = (l: Ligne) => (jourPaie && classeOf(l) === 'salaires' ? l.date === jourPaie : enSemaine(l));
+  const dans = prises.filter(retenue);
+  const hors = semaine ? prises.filter((l) => !retenue(l)) : [];
+  const salairesHorsSemaine = dans.filter((l) => !enSemaine(l));
   const totaux: Totaux = { ca: 0, charges: 0, salaires: 0, retrait: 0, impots: 0, ignore: 0 };
   const groupes = new Map<string, { groupe: string; classe: Classe; nombre: number; total: number }>();
   const verse = new Map<string, { nom: string; verse: number; lignes: number }>();
@@ -176,17 +171,23 @@ export function compare(lignes: Ligne[], semaine: { debut: string; fin: string }
     salaries.push({ nom: d.nom, declare: d.salaire, verse: v?.verse ?? 0, lignes: v?.lignes ?? 0 });
   }
   for (const [k, v] of verse) if (!vus.has(k)) salaries.push({ nom: v.nom, declare: null, verse: v.verse, lignes: v.lignes });
-  return { dansPeriode: dans, horsPeriode: hors, nonPrises, salairesSuivante, totaux, groupes: [...groupes.values()].sort((a, b) => Math.abs(b.total) - Math.abs(a.total)), salaries };
+  return { dansPeriode: dans, horsPeriode: hors, nonPrises, salairesHorsSemaine, totaux, groupes: [...groupes.values()].sort((a, b) => Math.abs(b.total) - Math.abs(a.total)), salaries };
 }
 
 /** Valeurs d'une déclaration rectificative établie d'après le relevé :
  *  CA et charges de la semaine, salariés réellement payés (montants versés). */
 export interface ReleveApply { ca: number; charges: number; salaries: { nom: string; salaire: number }[]; note: string }
-export function applyValues(cmp: Comparaison, debut: string | null, fin: string | null, kind: 'rectification' | 'declaration' = 'rectification'): ReleveApply {
+export function applyValues(cmp: Comparaison, debut: string | null, fin: string | null, kind: 'rectification' | 'declaration' = 'rectification', salairesLe: string | null = null): ReleveApply {
   const salaries = cmp.salaries.filter((s) => s.verse > 0).map((s) => ({ nom: s.nom, salaire: Math.round(s.verse) }));
   const ecart = cmp.totaux.salaires - salaries.reduce((t, s) => t + s.salaire, 0);
   if (ecart > 0) salaries.push({ nom: '(paies sans bénéficiaire)', salaire: Math.round(ecart) });
   const p = debut && fin ? ` du ${debut.split('-').reverse().join('/')} au ${fin.split('-').reverse().join('/')}` : '';
   return { ca: Math.round(cmp.totaux.ca), charges: Math.max(0, Math.round(cmp.totaux.charges)), salaries,
-    note: `${kind === 'declaration' ? 'Déclaration' : 'Rectification'} établie d’après le relevé bancaire${p}.` };
+    note: `${kind === 'declaration' ? 'Déclaration' : 'Rectification'} établie d’après le relevé bancaire${p}.${salairesLe ? ` Salaires versés le ${salairesLe.split('-').reverse().join('/')}.` : ''}` };
+}
+
+/** Date de versement des salaires notée dans une déclaration (« Salaires versés le 15/12/2026 »). */
+export function salairesLeDeNote(note: string | null | undefined): string | null {
+  const m = /Salaires versés le (\d{2})\/(\d{2})\/(\d{4})/.exec(note ?? '');
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
 }
