@@ -63,6 +63,7 @@ Mis à jour le 02/12/2026 (tous les modules du cahier des charges). « Terminé 
 | Radiation validée : fiche en image (tampon « RADIÉ ») et message « Radiation TYPE NOM Prénom » sur le salon Discord réglable (événement « Radiation validée ») | ✔ |
 | Iframes : contenus intégrés (code <iframe> ou adresse YouTube) dans les informations, publications citoyennes et règlement, en cadre isolé ; site utilisable dans une iframe (connexion Discord par une fenêtre à part) | ✔ |
 | Relevé bancaire : date de versement des salaires (semaine même ou semaine suivante), jours de paie repérés dans le relevé (repris d'office s'il n'y en a qu'un) ; seules les paies de ce jour comptent, date reprise dans la note et relue au contrôle ; analyse IA informée | ✔ |
+| Tâches planifiées allégées : fonctions lancées seulement s'il y a du travail en attente, prévisions budgétaires toutes les 5 min, historique pg_cron purgé chaque jour | ✔ |
 | Discord : un événement déjà annoncé au rôle n'est plus réannoncé au rôle quand un nouvel envoi ne concerne qu'une personne (seule elle est mentionnée) | ✔ |
 | Comptes de gestion (hors RP) : ajoutés par ID Discord par un administrateur, toutes les permissions (y compris futures), approbation automatique, absents de l'annuaire, des destinataires et des notifications de travail ; bascule « mode administrateur » / « mode RP » depuis le menu du profil | ✔ |
 | Comparaison déclaration / relevé bancaire : coller le relevé (Excel, Sheets, tableau) depuis une déclaration, écarts CA / charges / salaires et par salarié, classement des opérations ajustable, résumé à copier (calcul local, rien n’est enregistré) ; bouton « Appliquer » ouvrant une déclaration rectificative pré-remplie avec les montants du relevé, à vérifier avant dépôt | ✔ |
@@ -115,4 +116,3 @@ Mis à jour le 02/12/2026 (tous les modules du cahier des charges). « Terminé 
 5. Le texte des articles du contrat n'était pas dans la sauvegarde : un texte de départ neutre est proposé
    (Ressources humaines → Modèle de contrat), à remplacer par votre modèle officiel.
 6. Faut-il reprendre l'agenda interne (réunions) et les créneaux de permanence de l'ancienne application ?
-| Tâches planifiées allégées : fonctions lancées seulement s'il y a du travail en attente, prévisions budgétaires toutes les 5 min, historique pg_cron purgé chaque jour | ✔ |
