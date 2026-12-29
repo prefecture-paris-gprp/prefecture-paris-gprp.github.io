@@ -32,7 +32,7 @@ export function CitizenDemarchesPage() {
         </div>); })}</div>
       <div className="max-w-xl rounded-xl border border-border bg-surface p-6 shadow-sm">
         <p className="font-semibold">Connexion requise</p>
-        <p className="mt-1 text-sm text-muted">Connectez-vous avec Discord pour déposer une démarche et suivre la réponse. La création d’association et l’organisation d’événement demandent en plus un compte finalisé (carte d’identité du jeu).</p>
+        <p className="mt-1 text-sm text-muted">Connectez-vous avec Discord pour déposer une démarche et suivre la réponse. Il faut ensuite finaliser votre compte avec la carte d’identité de votre personnage (lue automatiquement) : aucune demande d’accès n’est nécessaire.</p>
         <Button className="mt-5 h-11 w-full sm:w-auto" onClick={() => void signIn('/citoyens/demarches')}><LogIn /> Se connecter avec Discord</Button>
       </div>
     </>

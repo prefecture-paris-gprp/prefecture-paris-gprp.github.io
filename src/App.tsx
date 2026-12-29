@@ -102,7 +102,11 @@ function ReturnAfterLogin() {
   useEffect(() => {
     if (!session) return;
     let to: string | null = null;
-    try { to = sessionStorage.getItem(RETURN_KEY); sessionStorage.removeItem(RETURN_KEY); } catch { /* stockage indisponible */ }
+    try {
+      const raw = localStorage.getItem(RETURN_KEY); localStorage.removeItem(RETURN_KEY);
+      const v = raw ? JSON.parse(raw) as { to?: string; at?: number } : null;
+      if (v?.to && typeof v.at === 'number' && Date.now() - v.at < 30 * 60_000) to = v.to;
+    } catch { /* stockage indisponible */ }
     if (to && to.startsWith('/') && !to.startsWith('//')) navigate(to, { replace: true });
   }, [session, navigate]);
   return null;

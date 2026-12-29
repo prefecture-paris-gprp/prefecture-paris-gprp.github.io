@@ -12,9 +12,13 @@ create temp table k(name text primary key, id uuid); grant all on k to authentic
 -- Dépôt
 select tests.login((select nocard from u));
 select tests.throws($$select public.demarche_submit('association', '{"nom":"Asso Sans Carte"}')$$, 'création d''association : carte vérifiée exigée', '42501');
+select tests.throws($$select public.demarche_submit('suggestion', '{"titre":"Course de caisses à savon","type":"course","description":"Une course dans les rues en pente du quartier nord.","lieu":"Vinewood"}')$$,
+  'suggestion : carte vérifiée exigée aussi', '42501');
+select tests.logout();
+select tests.login((select cit from u));
 insert into k select 'sg', public.demarche_submit('suggestion', '{"titre":"Course de caisses à savon","type":"course","description":"Une course dans les rues en pente du quartier nord.","lieu":"Vinewood"}');
 select tests.ok((select status = 'deposee' and ref like 'SG-%' and data->>'lieu' = 'Vinewood' and requester_label <> '' from public.citizen_demarches where id = (select id from k where name = 'sg')),
-  'suggestion déposée sans carte (compte Discord suffisant)');
+  'suggestion déposée avec carte vérifiée');
 select tests.logout();
 
 select tests.login((select cit from u));
@@ -38,7 +42,7 @@ insert into k select 'ev', public.demarche_submit('evenement', jsonb_build_objec
 select tests.ok((select data->'besoins' = '["police", "secours"]'::jsonb or data->'besoins' = '["secours", "police"]'::jsonb from public.citizen_demarches where id = (select id from k where name = 'ev')),
   'besoins filtrés et dédoublonnés');
 select tests.throws($$select public.demarche_submit('autre', '{}')$$, 'type inconnu refusé', '22023');
-select tests.ok((select count(*) from public.citizen_demarches) = 2, 'la citoyenne ne voit que ses démarches');
+select tests.ok((select count(*) from public.citizen_demarches) = 3, 'la citoyenne ne voit que ses démarches');
 select tests.logout();
 
 -- Préfecture

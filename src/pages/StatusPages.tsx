@@ -41,13 +41,31 @@ function Shell({ title, icon, tone, children }: { title: string; icon: React.Rea
 export function PendingPage() {
   const { loading, session, profile, companies, associations, budgetAccounts, convoys, refresh } = useAuth();
   const [editing, setEditing] = useState(false);
+  const [requesting, setRequesting] = useState(false);
   if (loading) return <FullPageSpinner />;
   if (!session) return <Navigate to="/connexion" replace />;
   if (profile && (profile.status !== 'pending' || companies.length > 0 || associations.length > 0 || budgetAccounts.length > 0 || convoys.length > 0)) return <Navigate to="/" replace />;
+  // Citoyen : pas de demande d'accès, l'espace citoyen suffit (contact, démarches, rendez-vous).
+  if (profile && profile.access_kind === 'citoyen' && !profile.requested_at && !editing) return <Navigate to="/citoyens" replace />;
+  if (profile && !profile.requested_at && !editing && !requesting) {
+    return (
+      <Shell title="Bienvenue" icon={<Send />} tone="info">
+        <p className="text-sm text-muted">Votre compte Discord est reconnu. Que souhaitez-vous faire ?</p>
+        <Link to="/citoyens/contact" className="block rounded-xl border-2 border-primary bg-primary-soft/40 p-4 hover:bg-primary-soft">
+          <p className="flex items-center gap-2 font-semibold"><Landmark className="h-5 w-5 text-primary" /> Je suis un citoyen</p>
+          <p className="mt-1 text-sm text-muted">Écrire à la Préfecture, faire une démarche ou prendre rendez-vous. Aucune demande d’accès : il suffit d’envoyer la carte d’identité de votre personnage.</p>
+        </Link>
+        <button type="button" onClick={() => setRequesting(true)} className="block w-full rounded-xl border border-border p-4 text-left hover:bg-surface-2">
+          <p className="flex items-center gap-2 font-semibold"><ShieldCheck className="h-5 w-5 text-muted" /> Personnel, entreprise ou service public</p>
+          <p className="mt-1 text-sm text-muted">Agent de la Préfecture, dirigeant d’entreprise ou membre d’un service public : faire une demande d’accès.</p>
+        </button>
+      </Shell>
+    );
+  }
   if (profile && (!profile.requested_at || editing)) {
     return (
       <Shell title="Demande d’accès" icon={<Send />} tone="info">
-        <RequestForm initial={profile} onDone={async () => { setEditing(false); await refresh(); }} onCancel={profile.requested_at ? () => setEditing(false) : undefined} />
+        <RequestForm initial={profile} onDone={async () => { setEditing(false); await refresh(); }} onCancel={profile.requested_at ? () => setEditing(false) : () => setRequesting(false)} />
       </Shell>
     );
   }

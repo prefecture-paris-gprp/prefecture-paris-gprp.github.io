@@ -189,7 +189,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     can: (check) => profile?.status === 'approved' && satisfies(permissions, check),
     refresh: () => load(session),
     signIn: async (returnTo?: string) => {
-      try { if (returnTo) sessionStorage.setItem(RETURN_KEY, returnTo); else sessionStorage.removeItem(RETURN_KEY); } catch { /* stockage indisponible */ }
+      // Gardé dans localStorage (avec l'heure) : la connexion Discord peut revenir dans un autre onglet, surtout sur téléphone.
+      try { if (returnTo) localStorage.setItem(RETURN_KEY, JSON.stringify({ to: returnTo, at: Date.now() })); else localStorage.removeItem(RETURN_KEY); } catch { /* stockage indisponible */ }
       const redirectTo = `${window.location.origin}${import.meta.env.BASE_URL}`;
       const { error: e } = await supabase.auth.signInWithOAuth({ provider: 'discord', options: { redirectTo, scopes: 'identify guilds.members.read' } });
       if (e) setError(e.message);

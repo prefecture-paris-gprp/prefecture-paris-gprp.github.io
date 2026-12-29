@@ -19,7 +19,7 @@ export const KINDS: Record<DemarcheKind, { label: string; short: string; text: s
   evenement: { label: 'Demande d’organisation d’événement', short: 'Organisation d’événement',
     text: 'Concert, course, rassemblement, festival… Déclarez votre événement et ses besoins (police, secours, voirie).', identity: true },
   suggestion: { label: 'Suggestion d’événement', short: 'Suggestion d’événement',
-    text: 'Une idée d’événement pour la ville ? Proposez-la à la Préfecture.', identity: false },
+    text: 'Une idée d’événement pour la ville ? Proposez-la à la Préfecture.', identity: true },
 };
 export const KIND_LIST: DemarcheKind[] = ['association', 'evenement', 'suggestion'];
 

@@ -13,11 +13,16 @@ insert into public.company_access(company_id, discord_id, role)
 insert into public.budget_accounts(code, name, kind) values ('police-ct78', 'Police Contact', 'service');
 insert into public.budget_account_members(account_id, discord_id, name, role) select id, '700000000000000101', 'Chef Police', 'responsable' from public.budget_accounts where code = 'police-ct78';
 insert into public.services(code, name) values ('accueil-ct78', 'Accueil test 78');
+insert into public.citizen_identities(profile_id, last_name, first_name, birth_date, id_number, image_path, status)
+values ((select citizen from u), 'CONTACT', 'Citoyen', '1990-01-01', 'CNI0000781', 'x', 'verifie');
 create temp table k(c1 uuid, c2 uuid, c3 uuid, agent uuid, rdv uuid, conv uuid, bot uuid);
 grant all on k to authenticated, service_role;
 insert into k default values;
 
 -- Citoyen
+select tests.login((select other from u));
+select tests.throws($$select public.contact_send('citoyen', null, null, 'Sans carte', 'Bonjour')$$, 'citoyen sans carte d''identité vérifiée : message refusé', '42501');
+select tests.logout();
 select tests.login((select citizen from u));
 select tests.ok(jsonb_array_length(public.contact_identities()) = 1, 'citoyen : une seule identité');
 select tests.ok(exists (select 1 from public.contact_services() where name = 'Accueil test 78'), 'services destinataires listés');

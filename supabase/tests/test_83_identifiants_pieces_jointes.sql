@@ -3,6 +3,8 @@ create temp table u as select tests.create_user('Accueil PJ', '10000000000000011
   tests.create_user('Citoyen PJ', '500000000000000111') as citizen, tests.create_user('Curieux PJ', '500000000000000112') as other,
   tests.create_user('Asso PJ', '100000000000000113') as mgr;
 grant select on u to authenticated;
+insert into public.citizen_identities(profile_id, last_name, first_name, birth_date, id_number, image_path, status)
+values ((select citizen from u), 'PJ', 'Citoyen', '1990-01-01', 'CNI0000831', 'x', 'verifie');
 select tests.approve((select staff from u), array['contact.manage']);
 select tests.approve((select mgr from u), array['associations.manage']);
 insert into public.services(code, name) values ('accueil-pj83', 'Accueil test 83');
