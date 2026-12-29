@@ -13,6 +13,7 @@ import { NAVIGATION } from './navigation';
 import { TourButton } from '@/features/tutorial/TourButton';
 import { TourProvider } from '@/features/tutorial/TourProvider';
 import { GlobalSearch, type SearchPage } from '@/components/search/GlobalSearch';
+import { useNavBadges } from './navBadges';
 import { useNotifications } from '@/features/notifications/useNotifications';
 import { Avatar } from '@/components/ui/Avatar';
 
@@ -137,6 +138,13 @@ function Shell() {
     { to: '/citoyens/arretes', label: 'Arrêtés en vigueur', group: 'Citoyens', icon: Landmark },
   ];
 
+  const navTargets = [...groups.flatMap((g) => g.items.map((i) => i.to)), ...companies.map((c) => `/entreprise/${c.company_id}`),
+    ...companies.filter((c) => c.convoyeur).map((c) => `/convoyage/${c.company_id}`), ...associations.map((a) => `/association/${a.association_id}`),
+    ...convoys.map((c) => `/convoyage/${c.company_id}`), ...budgetAccounts.map((b) => `/budget/compte/${b.account_id}`),
+    ...crises.map((c) => `/crise/${c.dispositif_id}/service/${c.account_id}`)];
+  const badgeOf = useNavBadges(navTargets, location.pathname, unread);
+  const badge = (to: string) => { const n = badgeOf(to); return n > 0 ? <span className="ml-auto shrink-0 rounded-full bg-tricolor px-1.5 text-[11px] font-semibold text-white" aria-label={`${n} nouveauté${n > 1 ? 's' : ''}`}>{n > 99 ? '99+' : n}</span> : null; };
+
   const linkCls = ({ isActive }: { isActive: boolean }) =>
     `fx-nav group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
       isActive ? 'bg-sidebar-active text-white shadow-sm' : 'text-sidebar-ink/80 hover:bg-sidebar-hover hover:text-white'}`;
@@ -158,6 +166,7 @@ function Shell() {
                   <span className="truncate">{i.label}</span>
                   {i.to === '/crise' && activeCrises > 0 && <span className="ml-auto flex items-center gap-1 rounded-full bg-red-600 px-1.5 text-[11px] font-bold text-white"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white motion-reduce:animate-none" />{activeCrises} actif{activeCrises > 1 ? 's' : ''}</span>}
                   {i.to === '/notifications' && unread > 0 && <span className="ml-auto rounded-full bg-tricolor px-1.5 text-[11px] font-semibold text-white">{unread}</span>}
+                  {i.to !== '/notifications' && i.to !== '/crise' && badge(i.to)}
                 </NavLink>))}
             </div>
           </div>
@@ -168,11 +177,11 @@ function Shell() {
             <div className="space-y-0.5">
               {companies.map((c) => (
                 <NavLink key={c.company_id} to={`/entreprise/${c.company_id}`} className={linkCls} data-tour="nav-company">
-                  <Building2 className="h-[18px] w-[18px] shrink-0" aria-hidden /><span className="truncate">{c.name}</span>
+                  <Building2 className="h-[18px] w-[18px] shrink-0" aria-hidden /><span className="truncate">{c.name}</span>{badge(`/entreprise/${c.company_id}`)}
                 </NavLink>))}
               {companies.filter((c) => c.convoyeur).map((c) => (
                 <NavLink key={`cv-${c.company_id}`} to={`/convoyage/${c.company_id}`} className={linkCls}>
-                  <Truck className="h-[18px] w-[18px] shrink-0" aria-hidden /><span className="truncate">Convoyage de fonds</span>
+                  <Truck className="h-[18px] w-[18px] shrink-0" aria-hidden /><span className="truncate">Convoyage de fonds</span>{badge(`/convoyage/${c.company_id}`)}
                 </NavLink>))}
             </div>
           </div>
@@ -183,7 +192,7 @@ function Shell() {
             <div className="space-y-0.5">
               {associations.map((a) => (
                 <NavLink key={a.association_id} to={`/association/${a.association_id}`} className={linkCls}>
-                  <HandHeart className="h-[18px] w-[18px] shrink-0" aria-hidden /><span className="truncate">{a.name}</span>
+                  <HandHeart className="h-[18px] w-[18px] shrink-0" aria-hidden /><span className="truncate">{a.name}</span>{badge(`/association/${a.association_id}`)}
                 </NavLink>))}
             </div>
           </div>
@@ -194,7 +203,7 @@ function Shell() {
             <div className="space-y-0.5">
               {convoys.map((c) => (
                 <NavLink key={`ag-${c.company_id}`} to={`/convoyage/${c.company_id}`} className={linkCls}>
-                  <Truck className="h-[18px] w-[18px] shrink-0" aria-hidden /><span className="truncate">Convoyage — {c.name}</span>
+                  <Truck className="h-[18px] w-[18px] shrink-0" aria-hidden /><span className="truncate">Convoyage — {c.name}</span>{badge(`/convoyage/${c.company_id}`)}
                 </NavLink>))}
             </div>
           </div>
@@ -212,7 +221,7 @@ function Shell() {
                 </NavLink>))}
               {budgetAccounts.map((b) => (
                 <NavLink key={b.account_id} to={`/budget/compte/${b.account_id}`} className={linkCls}>
-                  <Landmark className="h-[18px] w-[18px] shrink-0" aria-hidden /><span className="truncate">{b.name}</span>
+                  <Landmark className="h-[18px] w-[18px] shrink-0" aria-hidden /><span className="truncate">{b.name}</span>{badge(`/budget/compte/${b.account_id}`)}
                 </NavLink>))}
               <NavLink to="/budget/manuel" className={linkCls}>
                 <BookOpen className="h-[18px] w-[18px] shrink-0" aria-hidden /><span className="truncate">Manuel du service</span>
