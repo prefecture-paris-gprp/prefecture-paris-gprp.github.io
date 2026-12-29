@@ -1,4 +1,4 @@
-import { applyValues, compare, defaultClasse, nameKey, parseDate, parseMontant, parseReleve } from './releve';
+import { applyValues, compare, defaultClasse, nameKey, parseDate, parseMontant, parseReleve, salairesLeDeNote } from './releve';
 
 const MD = `| Date             | Sens   | Source | Catégorie | Libellé | Contrepartie | Montant | Pris en compte |
 | ---------------- | ------ | ------ | --------- | ------- | ------------ | ------- | -------------- |
@@ -63,7 +63,7 @@ describe('relevé bancaire collé', () => {
 describe('applyValues', () => {
   it('reprend CA, charges et salariés payés du relevé', () => {
     const cmp = {
-      dansPeriode: [], horsPeriode: [], nonPrises: [], groupes: [],
+      dansPeriode: [], horsPeriode: [], nonPrises: [], salairesHorsSemaine: [], groupes: [],
       totaux: { ca: 350000, charges: 180000, salaires: 200000, retrait: 0, impots: 20000, ignore: 0 },
       salaries: [
         { nom: 'Alice MARTIN', declare: 90000, verse: 90000, lignes: 1 },
@@ -80,5 +80,29 @@ describe('applyValues', () => {
     ]);
     expect(v.note).toContain('du 07/12/2026 au 13/12/2026');
     expect(applyValues({ ...cmp, totaux: { ...cmp.totaux, charges: -5 } }, null, null).charges).toBe(0);
+  });
+  it('date de versement des salaires : semaine même ou semaine suivante', () => {
+    const { lignes } = parseReleve([
+      'Date\tCatégorie\tContrepartie\tMontant',
+      '08/12/2026\tPaie\tHugo DELPORTE\t-5000',
+      '15/12/2026\tPaie\tHugo DELPORTE\t-5200',
+      '15/12/2026\tPaie\tLéa MARTIN\t-3000',
+      '15/12/2026\tVente\t\t9000',
+      '10/12/2026\tVente\t\t4000',
+    ].join('\n'));
+    const week = { debut: '2026-12-07', fin: '2026-12-13' };
+    const meme = compare(lignes, week, {}, []);
+    expect(meme.totaux.salaires).toBe(5000);
+    expect(meme.salairesHorsSemaine).toEqual([]);
+    const apres = compare(lignes, week, {}, [{ nom: 'Léa Martin', salaire: 3000 }], '2026-12-15');
+    expect(apres.totaux.salaires).toBe(8200);  // paies du 15 seulement ; celle du 08 (semaine précédente) écartée
+    expect(apres.totaux.ca).toBe(4000);  // le reste suit la semaine déclarée
+    expect(apres.salairesHorsSemaine).toHaveLength(2);
+    expect(apres.salaries.find((s) => s.nom === 'Léa Martin')?.verse).toBe(3000);
+    expect(compare(lignes, week, {}, [], '2026-12-30').totaux.salaires).toBe(5000);  // date hors limite : ignorée
+    const v = applyValues(apres, week.debut, week.fin, 'declaration', '2026-12-15');
+    expect(v.note).toContain('Salaires versés le 15/12/2026.');
+    expect(salairesLeDeNote(v.note)).toBe('2026-12-15');
+    expect(salairesLeDeNote('rien')).toBeNull();
   });
 });

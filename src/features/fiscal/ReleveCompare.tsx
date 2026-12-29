@@ -2,12 +2,12 @@ import { useMemo, useState } from 'react';
 import { ClipboardCopy, FilePenLine, Scale } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
-import { TextArea } from '@/components/ui/Field';
+import { TextArea, TextField } from '@/components/ui/Field';
 import { Alert, Badge } from '@/components/ui/Feedback';
 import { useToast } from '@/components/ui/Toast';
 import { formatEuro, periodDays } from '@/lib/format';
 import type { Declaration } from '@/types/db';
-import { applyValues, CLASSES, compare, parseReleve, type Classe, type Comparaison, type ReleveApply } from './releve';
+import { addDays, applyValues, CLASSES, compare, parseReleve, salairesLeDeNote, type Classe, type Comparaison, type ReleveApply } from './releve';
 
 const storeKey = (company: string) => `releve-classes-${company}`;
 function loadClasses(company: string): Record<string, Classe> {
@@ -25,15 +25,29 @@ function weekOf(d: Pick<Declaration, 'period' | 'period_start' | 'period_end'>) 
 }
 const frDay = (iso: string) => iso.split('-').reverse().join('/');
 
+/** Date de versement des salaires : la semaine même ou la semaine suivante. */
+function PaieDate({ week, value, onChange }: { week: { debut: string; fin: string }; value: string; onChange: (v: string) => void }) {
+  const fin = addDays(week.fin, 7);
+  const hors = value && (value < week.debut || value > fin);
+  return (
+    <TextField label="Salaires de la semaine versés le" type="date" min={week.debut} max={fin} value={value} onChange={(e) => onChange(e.target.value)}
+      error={hors ? `Choisissez une date entre le ${frDay(week.debut)} et le ${frDay(fin)}` : undefined}
+      hint={value && !hors
+        ? <>Seules les paies du relevé faites le {frDay(value)} comptent comme salaires de la semaine{value > week.fin ? ' (versés la semaine suivante)' : ''}. <button type="button" className="underline" onClick={() => onChange('')}>Effacer</button></>
+        : 'Laissez vide si les salaires ont été versés pendant la semaine. Versés la semaine d’après : indiquez le jour du versement.'} />
+  );
+}
+
 /** Comparaison d'une déclaration avec le relevé bancaire collé depuis Excel (calcul local, rien n'est envoyé). */
 export function ReleveCompareModal({ d, onClose, onApply }: { d: Declaration; onClose: () => void; onApply?: (v: ReleveApply) => void }) {
   const toast = useToast();
   const [text, setText] = useState('');
   const [onlyWeek, setOnlyWeek] = useState(true);
+  const [paieLe, setPaieLe] = useState(() => salairesLeDeNote(d.note) ?? '');
   const [classes, setClasses] = useState<Record<string, Classe>>(() => loadClasses(d.company_id));
   const week = useMemo(() => weekOf(d), [d]);
   const parsed = useMemo(() => parseReleve(text), [text]);
-  const cmp = useMemo(() => compare(parsed.lignes, onlyWeek ? week : null, classes, d.salaries), [parsed, onlyWeek, week, classes, d.salaries]);
+  const cmp = useMemo(() => compare(parsed.lignes, onlyWeek ? week : null, classes, d.salaries, paieLe || null), [parsed, onlyWeek, week, classes, d.salaries, paieLe]);
   const setClasse = (g: string, c: Classe) => setClasses((cur) => { const next = { ...cur, [g]: c }; saveClasses(d.company_id, next); return next; });
   const has = parsed.lignes.length > 0;
 
@@ -45,7 +59,7 @@ export function ReleveCompareModal({ d, onClose, onApply }: { d: Declaration; on
   return (
     <Modal open size="lg" title={`Relevé bancaire / déclaration ${d.ref}`} onClose={onClose} footer={<>
       {has && <Button variant="secondary" onClick={() => void copy()}><ClipboardCopy /> Copier le résumé</Button>}
-      {has && onApply && <Button onClick={() => onApply(applyValues(cmp, onlyWeek ? week.debut : null, onlyWeek ? week.fin : null))}><FilePenLine /> Appliquer (rectificative)</Button>}
+      {has && onApply && <Button onClick={() => onApply(applyValues(cmp, onlyWeek ? week.debut : null, onlyWeek ? week.fin : null, 'rectification', onlyWeek ? paieLe || null : null))}><FilePenLine /> Appliquer (rectificative)</Button>}
       <Button variant={has && onApply ? 'secondary' : 'primary'} onClick={onClose}>Fermer</Button>
     </>}>
       <div className="space-y-4">
@@ -57,12 +71,14 @@ export function ReleveCompareModal({ d, onClose, onApply }: { d: Declaration; on
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
             <span>{parsed.lignes.length} ligne{parsed.lignes.length > 1 ? 's' : ''} lue{parsed.lignes.length > 1 ? 's' : ''}</span>
             {onlyWeek && <span>{cmp.dansPeriode.length} dans la semaine</span>}
+            {cmp.salairesHorsSemaine.length > 0 && <span>{cmp.salairesHorsSemaine.length} salaire{cmp.salairesHorsSemaine.length > 1 ? 's' : ''} versé{cmp.salairesHorsSemaine.length > 1 ? 's' : ''} le {frDay(cmp.salairesHorsSemaine[0]!.date!)} (compté{cmp.salairesHorsSemaine.length > 1 ? 's' : ''})</span>}
             {cmp.horsPeriode.length > 0 && <span>{cmp.horsPeriode.length} hors semaine</span>}
             {cmp.nonPrises.length > 0 && <span>{cmp.nonPrises.length} non prise{cmp.nonPrises.length > 1 ? 's' : ''} en compte</span>}
             {parsed.ignorees > 0 && <span>{parsed.ignorees} illisible{parsed.ignorees > 1 ? 's' : ''}</span>}
           </div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={onlyWeek} onChange={(e) => setOnlyWeek(e.target.checked)} />
             Seulement la semaine déclarée (du {frDay(week.debut)} au {frDay(week.fin)})</label>
+          {onlyWeek && <PaieDate week={week} value={paieLe} onChange={setPaieLe} />}
           <Ecarts d={d} cmp={cmp} />
           <section>
             <h3 className="mb-1 text-sm font-semibold">Classement des opérations</h3>
@@ -179,18 +195,20 @@ export function ReleveFillModal({ companyId, week, onClose, onApply }: {
 }) {
   const [text, setText] = useState('');
   const [classes, setClasses] = useState<Record<string, Classe>>(() => loadClasses(companyId));
+  const [paieLe, setPaieLe] = useState('');
   const parsed = useMemo(() => parseReleve(text), [text]);
-  const cmp = useMemo(() => compare(parsed.lignes, week, classes, []), [parsed, week, classes]);
+  const cmp = useMemo(() => compare(parsed.lignes, week, classes, [], paieLe || null), [parsed, week, classes, paieLe]);
   const setClasse = (g: string, c: Classe) => setClasses((cur) => { const next = { ...cur, [g]: c }; saveClasses(companyId, next); return next; });
   const has = parsed.lignes.length > 0;
   const t = cmp.totaux;
   return (
     <Modal open size="lg" title="Remplir avec le relevé bancaire" onClose={onClose} footer={<>
       <Button variant="secondary" onClick={onClose}>Annuler</Button>
-      <Button disabled={!has || cmp.dansPeriode.length === 0} onClick={() => onApply(applyValues(cmp, week.debut, week.fin, 'declaration'))}><FilePenLine /> Remplir la déclaration</Button>
+      <Button disabled={!has || cmp.dansPeriode.length === 0} onClick={() => onApply(applyValues(cmp, week.debut, week.fin, 'declaration', paieLe || null))}><FilePenLine /> Remplir la déclaration</Button>
     </>}>
       <div className="space-y-4">
         <Alert tone="info">Collez votre relevé : seules les opérations du {frDay(week.debut)} au {frDay(week.fin)} (semaine déclarée) sont retenues.
+          Salaires versés la semaine d’après : indiquez la date du versement.
           Vérifiez le classement puis « Remplir la déclaration » ; vous pourrez encore tout corriger avant le dépôt.</Alert>
         <TextArea label="Relevé bancaire" rows={has ? 4 : 9} value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} autoFocus
           placeholder={'Collez ici les lignes du relevé, copiées depuis Excel, Google Sheets ou le tableau de la banque.\nColonnes reconnues : Date, Sens, Catégorie, Libellé, Contrepartie, Montant (ou Débit / Crédit), Pris en compte.'}
@@ -200,9 +218,11 @@ export function ReleveFillModal({ companyId, week, onClose, onApply }: {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
             <span>{parsed.lignes.length} ligne{parsed.lignes.length > 1 ? 's' : ''} lue{parsed.lignes.length > 1 ? 's' : ''}</span>
             <span className="font-medium text-ink">{cmp.dansPeriode.length} dans la semaine</span>
+            {cmp.salairesHorsSemaine.length > 0 && <span>{cmp.salairesHorsSemaine.length} salaire{cmp.salairesHorsSemaine.length > 1 ? 's' : ''} versé{cmp.salairesHorsSemaine.length > 1 ? 's' : ''} le {frDay(cmp.salairesHorsSemaine[0]!.date!)} (compté{cmp.salairesHorsSemaine.length > 1 ? 's' : ''})</span>}
             {cmp.horsPeriode.length > 0 && <span>{cmp.horsPeriode.length} hors semaine (ignorée{cmp.horsPeriode.length > 1 ? 's' : ''})</span>}
             {cmp.nonPrises.length > 0 && <span>{cmp.nonPrises.length} non prise{cmp.nonPrises.length > 1 ? 's' : ''} en compte</span>}
           </div>
+          <PaieDate week={week} value={paieLe} onChange={setPaieLe} />
           {cmp.dansPeriode.length === 0 && <Alert tone="warning">Aucune opération du relevé ne tombe dans la semaine déclarée. Vérifiez la semaine choisie dans le formulaire.</Alert>}
           {cmp.dansPeriode.length > 0 && (
             <div className="grid grid-cols-3 gap-2 text-center text-sm">

@@ -24,6 +24,7 @@ export const SYSTEM_PROMPT = [
   'Contexte du jeu, à NE PAS signaler :',
   '- L’économie RP manipule de gros montants : des salaires hebdomadaires jusqu’à 120 000 €, des chiffres d’affaires de plusieurs millions, des charges importantes sont normaux.',
   '- Les salaires élevés des dirigeants, une masse salariale concentrée sur quelques personnes, des salariés à 0 € (absents, non payés cette semaine) sont normaux.',
+  '- Les salaires peuvent être versés la semaine suivante : une paie qui apparaît la semaine d’après (ou un salarié payé deux fois une semaine, rien la suivante) est normale.',
   '- Les variations d’une semaine à l’autre, même fortes (hausse ou baisse de 50 % ou plus), sont normales : activité des joueurs irrégulière.',
   '- Un écart avec la médiane du secteur n’est pas une anomalie : le secteur compte peu d’entreprises et les tailles varient beaucoup.',
   '- Un déficit, des charges proches ou supérieures au CA, un résultat négatif ne sont pas suspects en soi.',
