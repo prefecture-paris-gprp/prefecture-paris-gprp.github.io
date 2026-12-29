@@ -2,13 +2,14 @@
 // une déclaration hebdomadaire. Tout est calculé dans le navigateur : rien
 // n'est envoyé ni enregistré.
 
-export type Classe = 'ca' | 'charges' | 'salaires' | 'retrait' | 'impots' | 'ignore';
+export type Classe = 'ca' | 'charges' | 'salaires' | 'retrait' | 'impots' | 'don' | 'ignore';
 export const CLASSES: { value: Classe; label: string; help: string }[] = [
   { value: 'ca', label: 'Chiffre d’affaires', help: 'Encaissements de l’activité (factures, compensations…)' },
   { value: 'charges', label: 'Charges', help: 'Dépenses déductibles (achats, fournitures…)' },
   { value: 'salaires', label: 'Salaires', help: 'Paies versées aux salariés' },
   { value: 'retrait', label: 'Retrait (informatif)', help: 'Retraits d’espèces : affichés à part, comptés nulle part' },
   { value: 'impots', label: 'Impôts payés', help: 'Paiement des impôts : ni CA ni charge' },
+  { value: 'don', label: 'Don (non compté)', help: 'Dons reçus ou versés : ni CA ni charge' },
   { value: 'ignore', label: 'Ignorer', help: 'Ligne sans rapport avec l’activité' },
 ];
 
@@ -113,19 +114,23 @@ export function parseReleve(text: string): { lignes: Ligne[]; ignorees: number }
 export function defaultClasse(l: Pick<Ligne, 'sens' | 'categorie' | 'libelle'>): Classe {
   const t = norm(`${l.categorie} ${l.libelle}`);
   if (/impot|impots|taxe|amende|sac d.impot/.test(t)) return 'impots';
+  if (/\bdons?\b|donation/.test(t)) return 'don';
   if (/paie|salaire|prime|remuneration/.test(t)) return 'salaires';
   if (l.sens === 'entree') return 'ca';
   if (/retrait|especes/.test(t)) return 'retrait';
   return 'charges';
 }
 
-export interface Totaux { ca: number; charges: number; salaires: number; retrait: number; impots: number; ignore: number }
+export interface Totaux { ca: number; charges: number; salaires: number; retrait: number; impots: number; don: number; ignore: number }
 export interface Comparaison {
   dansPeriode: Ligne[]; horsPeriode: Ligne[]; nonPrises: Ligne[];
   totaux: Totaux;
-  groupes: { groupe: string; classe: Classe; nombre: number; total: number }[];
+  groupes: { groupe: string; classe: Classe; nombre: number; total: number; lignes: Ligne[] }[];
   salaries: { nom: string; declare: number | null; verse: number; lignes: number }[];
 }
+
+/** Clé d'une ligne pour un classement à part (date, heure, montant, libellé). */
+export const lineKey = (l: Pick<Ligne, 'date' | 'heure' | 'montant' | 'groupe'>) => `ligne|${l.date}|${l.heure}|${l.montant}|${l.groupe}`;
 
 /** Clé de comparaison des noms : « DELPORTE Hugo » = « Hugo Delporte ». */
 export const nameKey = (s: string) => norm(s).replace(/[^a-z ]/g, ' ').split(' ').filter(Boolean).sort().join(' ');
@@ -137,15 +142,17 @@ export function compare(lignes: Ligne[], semaine: { debut: string; fin: string }
   const prises = lignes.filter((l) => l.prisEnCompte);
   const dans = semaine ? prises.filter((l) => l.date! >= semaine.debut && l.date! <= semaine.fin) : prises;
   const hors = semaine ? prises.filter((l) => l.date! < semaine.debut || l.date! > semaine.fin) : [];
-  const totaux: Totaux = { ca: 0, charges: 0, salaires: 0, retrait: 0, impots: 0, ignore: 0 };
-  const groupes = new Map<string, { groupe: string; classe: Classe; nombre: number; total: number }>();
+  const totaux: Totaux = { ca: 0, charges: 0, salaires: 0, retrait: 0, impots: 0, don: 0, ignore: 0 };
+  const groupes = new Map<string, { groupe: string; classe: Classe; nombre: number; total: number; lignes: Ligne[] }>();
   const verse = new Map<string, { nom: string; verse: number; lignes: number }>();
   for (const l of dans) {
-    const c = classes[l.groupe] ?? defaultClasse(l);
+    const cg = classes[l.groupe] ?? defaultClasse(l);
+    // Une ligne peut être classée à part (ex. un don au milieu de factures du même libellé).
+    const c = classes[lineKey(l)] ?? cg;
     // CA : entrées comptées positivement (un remboursement sortant le diminue) ; dépenses en valeur absolue.
-    totaux[c] += c === 'ca' ? l.montant : -l.montant;
-    const g = groupes.get(l.groupe) ?? { groupe: l.groupe, classe: c, nombre: 0, total: 0 };
-    g.nombre += 1; g.total += l.montant; groupes.set(l.groupe, g);
+    totaux[c] += c === 'ca' || c === 'don' ? l.montant : -l.montant;
+    const g = groupes.get(l.groupe) ?? { groupe: l.groupe, classe: cg, nombre: 0, total: 0, lignes: [] };
+    g.nombre += 1; g.total += l.montant; g.lignes.push(l); groupes.set(l.groupe, g);
     if (c === 'salaires') {
       const k = nameKey(l.contrepartie || '?');
       const v = verse.get(k) ?? { nom: l.contrepartie || '(sans nom)', verse: 0, lignes: 0 };

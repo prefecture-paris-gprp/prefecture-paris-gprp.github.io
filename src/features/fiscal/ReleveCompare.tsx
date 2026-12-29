@@ -7,7 +7,7 @@ import { Alert, Badge } from '@/components/ui/Feedback';
 import { useToast } from '@/components/ui/Toast';
 import { formatEuro, periodDays } from '@/lib/format';
 import type { Declaration } from '@/types/db';
-import { applyValues, CLASSES, compare, parseReleve, type Classe, type Comparaison, type ReleveApply } from './releve';
+import { applyValues, CLASSES, compare, lineKey, parseReleve, type Classe, type Comparaison, type ReleveApply } from './releve';
 
 const storeKey = (company: string) => `releve-classes-${company}`;
 function loadClasses(company: string): Record<string, Classe> {
@@ -34,7 +34,7 @@ export function ReleveCompareModal({ d, onClose, onApply }: { d: Declaration; on
   const week = useMemo(() => weekOf(d), [d]);
   const parsed = useMemo(() => parseReleve(text), [text]);
   const cmp = useMemo(() => compare(parsed.lignes, onlyWeek ? week : null, classes, d.salaries), [parsed, onlyWeek, week, classes, d.salaries]);
-  const setClasse = (g: string, c: Classe) => setClasses((cur) => { const next = { ...cur, [g]: c }; saveClasses(d.company_id, next); return next; });
+  const setClasse = (g: string, c: Classe | null) => setClasses((cur) => { const next = { ...cur }; if (c) next[g] = c; else delete next[g]; saveClasses(d.company_id, next); return next; });
   const has = parsed.lignes.length > 0;
 
   const copy = async () => {
@@ -67,15 +67,7 @@ export function ReleveCompareModal({ d, onClose, onApply }: { d: Declaration; on
           <section>
             <h3 className="mb-1 text-sm font-semibold">Classement des opérations</h3>
             <p className="mb-2 text-xs text-muted">Chaque type d’opération est classé automatiquement ; corrigez si besoin (le choix est retenu pour cette entreprise).</p>
-            <div className="space-y-2">{cmp.groupes.map((g) => (
-              <div key={g.groupe} className="flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm">
-                <span className="w-full min-w-0 break-words sm:w-auto sm:flex-1">{g.groupe} <span className="text-muted">({g.nombre})</span></span>
-                <span className="tabular flex-1 font-medium sm:flex-none">{formatEuro(g.total)}</span>
-                <select aria-label={`Classement : ${g.groupe}`} className="field-input w-auto py-1 text-sm" value={classes[g.groupe] ?? g.classe}
-                  onChange={(e) => setClasse(g.groupe, e.target.value as Classe)}>
-                  {CLASSES.map((c) => <option key={c.value} value={c.value} title={c.help}>{c.label}</option>)}
-                </select>
-              </div>))}
+            <div className="space-y-2"><Groupes cmp={cmp} classes={classes} setClasse={setClasse} />
               {cmp.groupes.length === 0 && <p className="text-sm text-muted">Aucune opération dans la semaine déclarée.</p>}
             </div>
           </section>
@@ -89,6 +81,40 @@ export function ReleveCompareModal({ d, onClose, onApply }: { d: Declaration; on
       </div>
     </Modal>
   );
+}
+
+/** Types d'opérations et leur classement ; chaque ligne peut aussi être classée à part (ex. un don). */
+function Groupes({ cmp, classes, setClasse }: { cmp: Comparaison; classes: Record<string, Classe>; setClasse: (k: string, c: Classe | null) => void }) {
+  return <>{cmp.groupes.map((g) => {
+    const gc = classes[g.groupe] ?? g.classe;
+    const apart = g.lignes.filter((l) => classes[lineKey(l)]).length;
+    return (
+      <div key={g.groupe} className="rounded-lg border border-border px-3 py-2 text-sm">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="w-full min-w-0 break-words sm:w-auto sm:flex-1">{g.groupe} <span className="text-muted">({g.nombre})</span></span>
+          <span className="tabular flex-1 font-medium sm:flex-none">{formatEuro(g.total)}</span>
+          <select aria-label={`Classement : ${g.groupe}`} className="field-input w-auto py-1 text-sm" value={gc} onChange={(e) => setClasse(g.groupe, e.target.value as Classe)}>
+            {CLASSES.map((c) => <option key={c.value} value={c.value} title={c.help}>{c.label}</option>)}
+          </select>
+        </div>
+        <details className="mt-1" open={apart > 0}>
+          <summary className="cursor-pointer text-xs text-muted">Classer une ligne à part{apart ? ` (${apart} classée${apart > 1 ? 's' : ''} à part)` : ''}</summary>
+          <ul className="mt-1 space-y-1">{g.lignes.map((l) => {
+            const k = lineKey(l);
+            return (
+              <li key={l.n} className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="flex-1">{frDay(l.date!)} {l.heure}{l.contrepartie && ` · ${l.contrepartie}`}</span>
+                <span className="tabular font-medium">{formatEuro(l.montant)}</span>
+                <select aria-label={`Classement de la ligne du ${frDay(l.date!)} ${l.heure}`} className="field-input w-auto py-0.5 text-xs" value={classes[k] ?? ''}
+                  onChange={(e) => setClasse(k, (e.target.value || null) as Classe | null)}>
+                  <option value="">Comme le groupe</option>
+                  {CLASSES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+                </select>
+              </li>);
+          })}</ul>
+        </details>
+      </div>);
+  })}</>;
 }
 
 type Tone = 'success' | 'warning' | 'danger' | 'neutral';
@@ -126,7 +152,7 @@ function Ecarts({ d, cmp }: { d: Declaration; cmp: Comparaison }) {
         </table>
       </div>
       <p className="mt-2 text-xs text-muted">
-        Hors comparaison : retraits {formatEuro(cmp.totaux.retrait)} · impôts payés {formatEuro(cmp.totaux.impots)}
+        Hors comparaison : retraits {formatEuro(cmp.totaux.retrait)} · impôts payés {formatEuro(cmp.totaux.impots)}{cmp.totaux.don ? ` · dons ${formatEuro(cmp.totaux.don)}` : ''}
         {cmp.totaux.ignore ? ` · ignoré ${formatEuro(cmp.totaux.ignore)}` : ''}. Classez les retraits en « Charges » s’ils correspondent à des achats.
       </p>
     </section>
@@ -168,7 +194,7 @@ function summaryText(d: Declaration, cmp: Comparaison, week: { debut: string; fi
     line('charges', 'Charges', d.charges, cmp.totaux.charges),
     line('salaires', 'Salaires', d.masse, cmp.totaux.salaires),
     ...(sal.length ? ['- Écarts par salarié :', ...sal] : []),
-    `- Hors comparaison : retraits ${e(cmp.totaux.retrait)}, impôts payés ${e(cmp.totaux.impots)}.`,
+    `- Hors comparaison : retraits ${e(cmp.totaux.retrait)}, impôts payés ${e(cmp.totaux.impots)}${cmp.totaux.don ? `, dons ${e(cmp.totaux.don)}` : ''}.`,
   ].join('\n');
 }
 
@@ -181,7 +207,7 @@ export function ReleveFillModal({ companyId, week, onClose, onApply }: {
   const [classes, setClasses] = useState<Record<string, Classe>>(() => loadClasses(companyId));
   const parsed = useMemo(() => parseReleve(text), [text]);
   const cmp = useMemo(() => compare(parsed.lignes, week, classes, []), [parsed, week, classes]);
-  const setClasse = (g: string, c: Classe) => setClasses((cur) => { const next = { ...cur, [g]: c }; saveClasses(companyId, next); return next; });
+  const setClasse = (g: string, c: Classe | null) => setClasses((cur) => { const next = { ...cur }; if (c) next[g] = c; else delete next[g]; saveClasses(companyId, next); return next; });
   const has = parsed.lignes.length > 0;
   const t = cmp.totaux;
   return (
@@ -212,15 +238,7 @@ export function ReleveFillModal({ companyId, week, onClose, onApply }: {
           <section>
             <h3 className="mb-1 text-sm font-semibold">Classement des opérations</h3>
             <p className="mb-2 text-xs text-muted">Classement automatique ; corrigez si besoin (le choix est retenu pour votre entreprise).</p>
-            <div className="space-y-2">{cmp.groupes.map((g) => (
-              <div key={g.groupe} className="flex flex-wrap items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm">
-                <span className="w-full min-w-0 break-words sm:w-auto sm:flex-1">{g.groupe} <span className="text-muted">({g.nombre})</span></span>
-                <span className="tabular flex-1 font-medium sm:flex-none">{formatEuro(g.total)}</span>
-                <select aria-label={`Classement : ${g.groupe}`} className="field-input w-auto py-1 text-sm" value={classes[g.groupe] ?? g.classe}
-                  onChange={(e) => setClasse(g.groupe, e.target.value as Classe)}>
-                  {CLASSES.map((c) => <option key={c.value} value={c.value} title={c.help}>{c.label}</option>)}
-                </select>
-              </div>))}</div>
+            <div className="space-y-2"><Groupes cmp={cmp} classes={classes} setClasse={setClasse} /></div>
           </section>
           {cmp.salaries.length > 0 && (
             <section>
@@ -228,7 +246,7 @@ export function ReleveFillModal({ companyId, week, onClose, onApply }: {
               <ul className="divide-y divide-border text-sm">{cmp.salaries.filter((s) => s.verse > 0).map((s) => (
                 <li key={s.nom} className="flex justify-between py-1"><span>{s.nom}</span><span className="tabular">{formatEuro(Math.round(s.verse))}</span></li>))}</ul>
             </section>)}
-          <p className="text-xs text-muted">Hors déclaration : retraits {formatEuro(t.retrait)} · impôts payés {formatEuro(t.impots)}. Classez les retraits en « Charges » s’ils correspondent à des achats.</p>
+          <p className="text-xs text-muted">Hors déclaration : retraits {formatEuro(t.retrait)} · impôts payés {formatEuro(t.impots)}{t.don ? ` · dons ${formatEuro(t.don)}` : ''}. Classez les retraits en « Charges » s’ils correspondent à des achats.</p>
         </>}
       </div>
     </Modal>
