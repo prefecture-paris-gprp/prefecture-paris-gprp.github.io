@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ClipboardCopy, FilePenLine, Scale } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
@@ -7,7 +7,7 @@ import { Alert, Badge } from '@/components/ui/Feedback';
 import { useToast } from '@/components/ui/Toast';
 import { formatEuro, periodDays } from '@/lib/format';
 import type { Declaration } from '@/types/db';
-import { addDays, applyValues, CLASSES, compare, parseReleve, salairesLeDeNote, type Classe, type Comparaison, type ReleveApply } from './releve';
+import { addDays, applyValues, CLASSES, compare, datePaieProposee, joursDePaie, parseReleve, salairesLeDeNote, type Classe, type Comparaison, type ReleveApply } from './releve';
 
 const storeKey = (company: string) => `releve-classes-${company}`;
 function loadClasses(company: string): Record<string, Classe> {
@@ -25,16 +25,34 @@ function weekOf(d: Pick<Declaration, 'period' | 'period_start' | 'period_end'>) 
 }
 const frDay = (iso: string) => iso.split('-').reverse().join('/');
 
-/** Date de versement des salaires : la semaine même ou la semaine suivante. */
-function PaieDate({ week, value, onChange }: { week: { debut: string; fin: string }; value: string; onChange: (v: string) => void }) {
+/** Date de versement des salaires : la semaine même ou la semaine suivante. Les jours de paie
+ *  trouvés dans le relevé sont proposés ; un seul jour trouvé est repris automatiquement. */
+function PaieDate({ week, value, onChange, jours }: {
+  week: { debut: string; fin: string }; value: string; onChange: (v: string) => void; jours: { date: string; nombre: number; total: number }[];
+}) {
   const fin = addDays(week.fin, 7);
   const hors = value && (value < week.debut || value > fin);
+  const touched = useRef(false);
+  const auto = datePaieProposee(jours);
+  useEffect(() => { if (!touched.current && auto && !value) onChange(auto); }, [auto, value, onChange]);
+  const set = (v: string) => { touched.current = true; onChange(v); };
   return (
-    <TextField label="Salaires de la semaine versés le" type="date" min={week.debut} max={fin} value={value} onChange={(e) => onChange(e.target.value)}
-      error={hors ? `Choisissez une date entre le ${frDay(week.debut)} et le ${frDay(fin)}` : undefined}
-      hint={value && !hors
-        ? <>Seules les paies du relevé faites le {frDay(value)} comptent comme salaires de la semaine{value > week.fin ? ' (versés la semaine suivante)' : ''}. <button type="button" className="underline" onClick={() => onChange('')}>Effacer</button></>
-        : 'Laissez vide si les salaires ont été versés pendant la semaine. Versés la semaine d’après : indiquez le jour du versement.'} />
+    <div className="space-y-1.5">
+      <TextField label="Salaires de la semaine versés le" type="date" min={week.debut} max={fin} value={value} onChange={(e) => set(e.target.value)}
+        error={hors ? `Choisissez une date entre le ${frDay(week.debut)} et le ${frDay(fin)}` : undefined}
+        hint={value && !hors
+          ? <>Seules les paies du relevé faites le {frDay(value)} comptent comme salaires de la semaine{value > week.fin ? ' (versés la semaine suivante)' : ''}. <button type="button" className="underline" onClick={() => set('')}>Effacer</button></>
+          : 'Laissez vide si les salaires ont été versés pendant la semaine. Versés la semaine d’après : indiquez le jour du versement.'} />
+      {jours.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="text-muted">{jours.length > 1 ? 'Jours de paie trouvés dans le relevé, choisissez celui de cette semaine :' : 'Jour de paie trouvé dans le relevé :'}</span>
+          {jours.map((j) => (
+            <button key={j.date} type="button" onClick={() => set(j.date)}
+              className={`rounded-full border px-2 py-0.5 ${value === j.date ? 'border-primary bg-primary-soft font-medium text-primary' : 'border-border hover:bg-surface-2'}`}>
+              {frDay(j.date)}{j.date > week.fin ? ' (sem. suivante)' : ''} · {j.nombre} paie{j.nombre > 1 ? 's' : ''} · {formatEuro(Math.round(j.total))}
+            </button>))}
+        </div>)}
+    </div>
   );
 }
 
@@ -47,6 +65,7 @@ export function ReleveCompareModal({ d, onClose, onApply }: { d: Declaration; on
   const [classes, setClasses] = useState<Record<string, Classe>>(() => loadClasses(d.company_id));
   const week = useMemo(() => weekOf(d), [d]);
   const parsed = useMemo(() => parseReleve(text), [text]);
+  const jours = useMemo(() => joursDePaie(parsed.lignes, week, classes), [parsed, week, classes]);
   const cmp = useMemo(() => compare(parsed.lignes, onlyWeek ? week : null, classes, d.salaries, paieLe || null), [parsed, onlyWeek, week, classes, d.salaries, paieLe]);
   const setClasse = (g: string, c: Classe) => setClasses((cur) => { const next = { ...cur, [g]: c }; saveClasses(d.company_id, next); return next; });
   const has = parsed.lignes.length > 0;
@@ -78,7 +97,7 @@ export function ReleveCompareModal({ d, onClose, onApply }: { d: Declaration; on
           </div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={onlyWeek} onChange={(e) => setOnlyWeek(e.target.checked)} />
             Seulement la semaine déclarée (du {frDay(week.debut)} au {frDay(week.fin)})</label>
-          {onlyWeek && <PaieDate week={week} value={paieLe} onChange={setPaieLe} />}
+          {onlyWeek && <PaieDate week={week} value={paieLe} onChange={setPaieLe} jours={jours} />}
           <Ecarts d={d} cmp={cmp} />
           <section>
             <h3 className="mb-1 text-sm font-semibold">Classement des opérations</h3>
@@ -197,6 +216,7 @@ export function ReleveFillModal({ companyId, week, onClose, onApply }: {
   const [classes, setClasses] = useState<Record<string, Classe>>(() => loadClasses(companyId));
   const [paieLe, setPaieLe] = useState('');
   const parsed = useMemo(() => parseReleve(text), [text]);
+  const jours = useMemo(() => joursDePaie(parsed.lignes, week, classes), [parsed, week, classes]);
   const cmp = useMemo(() => compare(parsed.lignes, week, classes, [], paieLe || null), [parsed, week, classes, paieLe]);
   const setClasse = (g: string, c: Classe) => setClasses((cur) => { const next = { ...cur, [g]: c }; saveClasses(companyId, next); return next; });
   const has = parsed.lignes.length > 0;
@@ -222,7 +242,7 @@ export function ReleveFillModal({ companyId, week, onClose, onApply }: {
             {cmp.horsPeriode.length > 0 && <span>{cmp.horsPeriode.length} hors semaine (ignorée{cmp.horsPeriode.length > 1 ? 's' : ''})</span>}
             {cmp.nonPrises.length > 0 && <span>{cmp.nonPrises.length} non prise{cmp.nonPrises.length > 1 ? 's' : ''} en compte</span>}
           </div>
-          <PaieDate week={week} value={paieLe} onChange={setPaieLe} />
+          <PaieDate week={week} value={paieLe} onChange={setPaieLe} jours={jours} />
           {cmp.dansPeriode.length === 0 && <Alert tone="warning">Aucune opération du relevé ne tombe dans la semaine déclarée. Vérifiez la semaine choisie dans le formulaire.</Alert>}
           {cmp.dansPeriode.length > 0 && (
             <div className="grid grid-cols-3 gap-2 text-center text-sm">

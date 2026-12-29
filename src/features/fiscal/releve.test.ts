@@ -1,4 +1,4 @@
-import { applyValues, compare, defaultClasse, nameKey, parseDate, parseMontant, parseReleve, salairesLeDeNote } from './releve';
+import { applyValues, compare, defaultClasse, nameKey, parseDate, parseMontant, parseReleve, salairesLeDeNote, joursDePaie, datePaieProposee } from './releve';
 
 const MD = `| Date             | Sens   | Source | Catégorie | Libellé | Contrepartie | Montant | Pris en compte |
 | ---------------- | ------ | ------ | --------- | ------- | ------------ | ------- | -------------- |
@@ -104,5 +104,20 @@ describe('applyValues', () => {
     expect(v.note).toContain('Salaires versés le 15/12/2026.');
     expect(salairesLeDeNote(v.note)).toBe('2026-12-15');
     expect(salairesLeDeNote('rien')).toBeNull();
+  });
+  it('jours de paie trouvés dans le relevé ; date proposée seulement s’il n’y en a qu’un', () => {
+    const { lignes } = parseReleve([
+      'Date\tCatégorie\tContrepartie\tMontant',
+      '08/12/2026\tPaie\tHugo DELPORTE\t-5000',
+      '15/12/2026\tPaie\tHugo DELPORTE\t-5200',
+      '15/12/2026\tPaie\tLéa MARTIN\t-3000',
+      '01/12/2026\tPaie\tLéa MARTIN\t-2000',
+      '15/12/2026\tVente\t\t9000',
+    ].join('\n'));
+    const week = { debut: '2026-12-07', fin: '2026-12-13' };
+    const j = joursDePaie(lignes, week, {});
+    expect(j).toEqual([{ date: '2026-12-08', nombre: 1, total: 5000 }, { date: '2026-12-15', nombre: 2, total: 8200 }]);
+    expect(datePaieProposee(j)).toBeNull();
+    expect(datePaieProposee([j[1]!])).toBe('2026-12-15');
   });
 });

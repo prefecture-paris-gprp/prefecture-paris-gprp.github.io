@@ -191,3 +191,22 @@ export function salairesLeDeNote(note: string | null | undefined): string | null
   const m = /Salaires versés le (\d{2})\/(\d{2})\/(\d{4})/.exec(note ?? '');
   return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
 }
+
+/** Jours de paie trouvés dans le relevé, de la semaine déclarée aux 7 jours qui suivent. */
+export function joursDePaie(lignes: Ligne[], semaine: { debut: string; fin: string }, classes: Record<string, Classe>): { date: string; nombre: number; total: number }[] {
+  const fin = addDays(semaine.fin, 7);
+  const m = new Map<string, { date: string; nombre: number; total: number }>();
+  for (const l of lignes) {
+    if (!l.prisEnCompte || !l.date || l.date < semaine.debut || l.date > fin) continue;
+    if ((classes[l.groupe] ?? defaultClasse(l)) !== 'salaires') continue;
+    const j = m.get(l.date) ?? { date: l.date, nombre: 0, total: 0 };
+    j.nombre += 1; j.total += -l.montant; m.set(l.date, j);
+  }
+  return [...m.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Date proposée : le seul jour de paie trouvé ; plusieurs jours (paie de la semaine précédente
+ *  et de celle-ci) : aucun choix automatique, l'entreprise choisit. */
+export function datePaieProposee(jours: { date: string }[]): string | null {
+  return jours.length === 1 ? jours[0]!.date : null;
+}
