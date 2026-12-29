@@ -81,4 +81,20 @@ describe('applyValues', () => {
     expect(v.note).toContain('du 07/12/2026 au 13/12/2026');
     expect(applyValues({ ...cmp, totaux: { ...cmp.totaux, charges: -5 } }, null, null).charges).toBe(0);
   });
+  it('salaires versés la semaine suivante : rattachés à la semaine déclarée, sans double compte', () => {
+    const { lignes } = parseReleve([
+      'Date\tCatégorie\tContrepartie\tMontant',
+      '08/12/2026\tPaie\tHugo DELPORTE\t-5000',
+      '14/12/2026\tPaie\tHugo DELPORTE\t-5200',
+      '15/12/2026\tPaie\tLéa MARTIN\t-3000',
+      '22/12/2026\tPaie\tSam PETIT\t-1000',
+      '15/12/2026\tVente\t\t9000',
+    ].join('\n'));
+    const c = compare(lignes, { debut: '2026-12-07', fin: '2026-12-13' }, {}, [{ nom: 'Léa Martin', salaire: 3000 }]);
+    expect(c.salairesSuivante.map((l) => l.contrepartie)).toEqual(['Léa MARTIN']);
+    expect(c.totaux.salaires).toBe(8000);  // Hugo payé dans la semaine (paie du 14 non rattachée), Léa le 15
+    expect(c.totaux.ca).toBe(0);  // la vente du 15 reste hors semaine
+    expect(c.salaries.find((s) => s.nom === 'Léa Martin')?.verse).toBe(3000);
+    expect(c.horsPeriode.some((l) => l.contrepartie === 'Sam PETIT')).toBe(true);  // au-delà de 7 jours
+  });
 });

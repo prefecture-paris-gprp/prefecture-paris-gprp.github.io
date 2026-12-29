@@ -122,6 +122,8 @@ export function defaultClasse(l: Pick<Ligne, 'sens' | 'categorie' | 'libelle'>):
 export interface Totaux { ca: number; charges: number; salaires: number; retrait: number; impots: number; ignore: number }
 export interface Comparaison {
   dansPeriode: Ligne[]; horsPeriode: Ligne[]; nonPrises: Ligne[];
+  /** Salaires versés la semaine suivante, rattachés à la semaine déclarée (compris dans dansPeriode). */
+  salairesSuivante: Ligne[];
   totaux: Totaux;
   groupes: { groupe: string; classe: Classe; nombre: number; total: number }[];
   salaries: { nom: string; declare: number | null; verse: number; lignes: number }[];
@@ -130,13 +132,27 @@ export interface Comparaison {
 /** Clé de comparaison des noms : « DELPORTE Hugo » = « Hugo Delporte ». */
 export const nameKey = (s: string) => norm(s).replace(/[^a-z ]/g, ' ').split(' ').filter(Boolean).sort().join(' ');
 
-/** Lignes de la semaine (lundi → dimanche) classées, totaux et paies par salarié. */
+const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+
+/** Lignes de la semaine (lundi → dimanche) classées, totaux et paies par salarié.
+ *  Les salaires peuvent être versés la semaine suivante : la paie d'un salarié non payé pendant
+ *  la semaine déclarée, versée dans les 7 jours qui suivent, est rattachée à la semaine. */
 export function compare(lignes: Ligne[], semaine: { debut: string; fin: string } | null, classes: Record<string, Classe>,
   declares: { nom: string; salaire: number }[]): Comparaison {
   const nonPrises = lignes.filter((l) => !l.prisEnCompte);
   const prises = lignes.filter((l) => l.prisEnCompte);
   const dans = semaine ? prises.filter((l) => l.date! >= semaine.debut && l.date! <= semaine.fin) : prises;
-  const hors = semaine ? prises.filter((l) => l.date! < semaine.debut || l.date! > semaine.fin) : [];
+  let hors = semaine ? prises.filter((l) => l.date! < semaine.debut || l.date! > semaine.fin) : [];
+  const salairesSuivante: Ligne[] = [];
+  if (semaine) {
+    const classeOf = (l: Ligne) => classes[l.groupe] ?? defaultClasse(l);
+    const payes = new Set(dans.filter((l) => classeOf(l) === 'salaires').map((l) => nameKey(l.contrepartie || '?')));
+    const limite = addDays(semaine.fin, 7);
+    for (const l of hors) {
+      if (l.date! > semaine.fin && l.date! <= limite && classeOf(l) === 'salaires' && !payes.has(nameKey(l.contrepartie || '?'))) salairesSuivante.push(l);
+    }
+    if (salairesSuivante.length) { hors = hors.filter((l) => !salairesSuivante.includes(l)); dans.push(...salairesSuivante); }
+  }
   const totaux: Totaux = { ca: 0, charges: 0, salaires: 0, retrait: 0, impots: 0, ignore: 0 };
   const groupes = new Map<string, { groupe: string; classe: Classe; nombre: number; total: number }>();
   const verse = new Map<string, { nom: string; verse: number; lignes: number }>();
@@ -160,7 +176,7 @@ export function compare(lignes: Ligne[], semaine: { debut: string; fin: string }
     salaries.push({ nom: d.nom, declare: d.salaire, verse: v?.verse ?? 0, lignes: v?.lignes ?? 0 });
   }
   for (const [k, v] of verse) if (!vus.has(k)) salaries.push({ nom: v.nom, declare: null, verse: v.verse, lignes: v.lignes });
-  return { dansPeriode: dans, horsPeriode: hors, nonPrises, totaux, groupes: [...groupes.values()].sort((a, b) => Math.abs(b.total) - Math.abs(a.total)), salaries };
+  return { dansPeriode: dans, horsPeriode: hors, nonPrises, salairesSuivante, totaux, groupes: [...groupes.values()].sort((a, b) => Math.abs(b.total) - Math.abs(a.total)), salaries };
 }
 
 /** Valeurs d'une déclaration rectificative établie d'après le relevé :

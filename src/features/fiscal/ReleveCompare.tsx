@@ -57,12 +57,13 @@ export function ReleveCompareModal({ d, onClose, onApply }: { d: Declaration; on
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
             <span>{parsed.lignes.length} ligne{parsed.lignes.length > 1 ? 's' : ''} lue{parsed.lignes.length > 1 ? 's' : ''}</span>
             {onlyWeek && <span>{cmp.dansPeriode.length} dans la semaine</span>}
+            {cmp.salairesSuivante.length > 0 && <span>{cmp.salairesSuivante.length} salaire{cmp.salairesSuivante.length > 1 ? 's' : ''} versé{cmp.salairesSuivante.length > 1 ? 's' : ''} la semaine suivante (compté{cmp.salairesSuivante.length > 1 ? 's' : ''})</span>}
             {cmp.horsPeriode.length > 0 && <span>{cmp.horsPeriode.length} hors semaine</span>}
             {cmp.nonPrises.length > 0 && <span>{cmp.nonPrises.length} non prise{cmp.nonPrises.length > 1 ? 's' : ''} en compte</span>}
             {parsed.ignorees > 0 && <span>{parsed.ignorees} illisible{parsed.ignorees > 1 ? 's' : ''}</span>}
           </div>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={onlyWeek} onChange={(e) => setOnlyWeek(e.target.checked)} />
-            Seulement la semaine déclarée (du {frDay(week.debut)} au {frDay(week.fin)})</label>
+            Seulement la semaine déclarée (du {frDay(week.debut)} au {frDay(week.fin)}, salaires versés la semaine suivante compris)</label>
           <Ecarts d={d} cmp={cmp} />
           <section>
             <h3 className="mb-1 text-sm font-semibold">Classement des opérations</h3>
@@ -190,7 +191,8 @@ export function ReleveFillModal({ companyId, week, onClose, onApply }: {
       <Button disabled={!has || cmp.dansPeriode.length === 0} onClick={() => onApply(applyValues(cmp, week.debut, week.fin, 'declaration'))}><FilePenLine /> Remplir la déclaration</Button>
     </>}>
       <div className="space-y-4">
-        <Alert tone="info">Collez votre relevé : seules les opérations du {frDay(week.debut)} au {frDay(week.fin)} (semaine déclarée) sont retenues.
+        <Alert tone="info">Collez votre relevé : seules les opérations du {frDay(week.debut)} au {frDay(week.fin)} (semaine déclarée) sont retenues,
+          ainsi que les salaires versés la semaine suivante.
           Vérifiez le classement puis « Remplir la déclaration » ; vous pourrez encore tout corriger avant le dépôt.</Alert>
         <TextArea label="Relevé bancaire" rows={has ? 4 : 9} value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} autoFocus
           placeholder={'Collez ici les lignes du relevé, copiées depuis Excel, Google Sheets ou le tableau de la banque.\nColonnes reconnues : Date, Sens, Catégorie, Libellé, Contrepartie, Montant (ou Débit / Crédit), Pris en compte.'}
@@ -200,6 +202,7 @@ export function ReleveFillModal({ companyId, week, onClose, onApply }: {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
             <span>{parsed.lignes.length} ligne{parsed.lignes.length > 1 ? 's' : ''} lue{parsed.lignes.length > 1 ? 's' : ''}</span>
             <span className="font-medium text-ink">{cmp.dansPeriode.length} dans la semaine</span>
+            {cmp.salairesSuivante.length > 0 && <span>{cmp.salairesSuivante.length} salaire{cmp.salairesSuivante.length > 1 ? 's' : ''} versé{cmp.salairesSuivante.length > 1 ? 's' : ''} la semaine suivante (compté{cmp.salairesSuivante.length > 1 ? 's' : ''})</span>}
             {cmp.horsPeriode.length > 0 && <span>{cmp.horsPeriode.length} hors semaine (ignorée{cmp.horsPeriode.length > 1 ? 's' : ''})</span>}
             {cmp.nonPrises.length > 0 && <span>{cmp.nonPrises.length} non prise{cmp.nonPrises.length > 1 ? 's' : ''} en compte</span>}
           </div>
