@@ -1,5 +1,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { popupNonce } from './framed';
+import { isPortable, PORTABLE_STORAGE_KEY } from './portableMode';
+
+const portable = isPortable();
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -28,7 +31,9 @@ export async function tabLock<R>(name: string, _acquireTimeout: number, fn: () =
 }
 
 export const supabase: SupabaseClient = createClient(url ?? 'http://invalid.local', anonKey ?? 'invalid', {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: !popupNonce(), flowType: 'pkce', lock: tabLock },
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: !popupNonce() && !portable, flowType: 'pkce', lock: tabLock,
+    // Version portable : session distincte de celle du site principal.
+    ...(portable ? { storageKey: PORTABLE_STORAGE_KEY } : {}) },
   global: { fetch: timedFetch },
 });
 
@@ -37,7 +42,7 @@ export const supabase: SupabaseClient = createClient(url ?? 'http://invalid.loca
 function timedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const target = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
   if (init?.signal || !(target.includes('/rest/v1/') || target.includes('/auth/v1/'))) return viewAsFetch(input, init);
-  return viewAsFetch(input, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+  return viewAsFetch(input, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }).then(portableCheck);
 }
 
 // -----------------------------------------------------------------------------
@@ -70,6 +75,18 @@ async function viewAsFetch(input: RequestInfo | URL, init?: RequestInit): Promis
     // Aperçu expiré ou fermé ailleurs : retour à son propre compte.
     const body = await res.clone().text().catch(() => '');
     if (body.includes('VIEW_AS_ENDED')) { setViewAs(null); window.location.reload(); }
+  }
+  return res;
+}
+
+/** Appareil portable révoqué (ou accès retiré) : la session est oubliée et l'écran de code réaffiché. */
+async function portableCheck(res: Response): Promise<Response> {
+  if (portable && (res.status === 401 || res.status === 403)) {
+    const body = await res.clone().text().catch(() => '');
+    if (body.includes('PORTABLE_REVOKED')) {
+      try { localStorage.removeItem(PORTABLE_STORAGE_KEY); } catch { /* stockage indisponible */ }
+      window.location.reload();
+    }
   }
   return res;
 }
