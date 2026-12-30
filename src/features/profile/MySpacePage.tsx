@@ -1,3 +1,4 @@
+import { PortableCards } from '@/features/portable/PortableDevicesPage';
 import { MySignatureCard } from '@/features/signature/SignatureCard';
 import { DevelopmentCards } from '@/features/mgmt/HrDevPages';
 import { useRef, useState } from 'react';
@@ -79,7 +80,7 @@ function PhotoCard() {
 }
 
 export function MySpacePage() {
-  const { profile, gradeName, serviceName, permissions } = useAuth();
+  const { profile, gradeName, serviceName, permissions, can } = useAuth();
   const approved = profile?.status === 'approved';
   const discordId = profile?.discord_id ?? null;
   const q = useQuery(async () => {
@@ -120,6 +121,7 @@ export function MySpacePage() {
             <dt className="text-muted">Accès accordé le</dt><dd>{formatDate(profile?.approved_at)}</dd>
           </dl>
         </Card>
+        {approved && can({ any: ['portable.access'] }) && <PortableCards />}
         {approved && <AsyncView state={q}>{(d) => <MySignatureCard agent={d.agent} profile={profile} gradeName={gradeName} />}</AsyncView>}
         {approved && (
           <AsyncView state={q}>{({ agent, perms }) => (<>

@@ -16,14 +16,28 @@ interface Device { id: string; user_id: string; user_name: string | null; label:
 
 export const PORTABLE_URL = `${window.location.origin}/portable/`;
 
-/** Version portable : code de connexion à usage unique et appareils connectés. */
+/** Administration : appareils portables de tous les comptes. */
 export function PortableDevicesPage() {
+  return (
+    <>
+      <PageHeader eyebrow="Administration" title="Appareils portables"
+        subtitle="Appareils connectés à la version portable (téléphone en jeu). Chaque agent génère son code depuis Mon espace." />
+      <PortableCards admin />
+    </>
+  );
+}
+
+/** Version portable : code de connexion à usage unique et appareils connectés (Mon espace). */
+export function PortableCards({ admin = false }: { admin?: boolean }) {
   const { can } = useAuth();
   const toast = useToast();
-  const canUse = can({ any: ['portable.access'] });
-  const isAdmin = can({ any: ['admin.users'] });
-  const [all, setAll] = useState(false);
-  const [code, setCode] = useState<{ code: string; expires_at: string } | null>(null);
+  const canUse = can({ any: ['portable.access'] }) && !admin;
+  const isAdmin = admin && can({ any: ['admin.users'] });
+  const [all, setAll] = useState(admin);
+  const [code, setCode] = useState<{ code: string; expires_at: string; max_uses: number } | null>(null);
+  const [multi, setMulti] = useState(false);
+  const [uses, setUses] = useState(3);
+  const [hours, setHours] = useState(24);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [revoke, setRevoke] = useState<Device | null>(null);
@@ -34,26 +48,39 @@ export function PortableDevicesPage() {
 
   const generate = async () => {
     setBusy(true);
-    try { setCode(unwrap(await supabase.rpc('portable_code_create')) as { code: string; expires_at: string }); setNow(Date.now()); }
+    try { setCode(unwrap(await supabase.rpc('portable_code_create', multi ? { p_uses: uses, p_hours: hours } : { p_uses: 1, p_hours: 0 })) as { code: string; expires_at: string; max_uses: number }); setNow(Date.now()); }
     catch (e) { toast('danger', errorMessage(e)); } finally { setBusy(false); }
   };
 
   return (
     <>
-      <PageHeader eyebrow="Mon espace" title="Version portable"
-        subtitle="Accès depuis le téléphone en jeu aux impôts, aux rétentions et suspensions et aux radiations. Même base que le site : chaque action est partagée et journalisée." />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+      <div className={admin ? 'grid gap-4' : 'contents'}>
         {canUse && (
-          <Card title="Connecter un appareil" icon={<KeyRound />}>
+          <Card title="Version portable" description="Impôts, rétentions et suspensions, radiations depuis le téléphone en jeu." icon={<KeyRound />}>
             <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm text-muted">
               <li>Sur le téléphone en jeu, ouvrez <span className="font-mono text-ink">{PORTABLE_URL}</span></li>
               <li>Générez un code ci-dessous et saisissez-le sur le téléphone.</li>
-              <li>Le code ne fonctionne qu’une fois, sur un seul appareil, pendant 10 minutes.</li>
+              <li>Chaque appareil connecté reste connecté jusqu’à ce que vous le déconnectiez ci-dessous.</li>
             </ol>
+            {!(code && left > 0) && (
+              <div className="mb-3 space-y-2 text-sm">
+                <label className="flex items-center gap-2"><input type="radio" checked={!multi} onChange={() => setMulti(false)} /> Un seul appareil (valable 10 minutes)</label>
+                <label className="flex items-center gap-2"><input type="radio" checked={multi} onChange={() => setMulti(true)} /> Plusieurs appareils</label>
+                {multi && (
+                  <div className="flex flex-wrap gap-3 pl-6">
+                    <label className="flex items-center gap-2">Appareils
+                      <select className="field-input w-auto py-1" value={uses} onChange={(e) => setUses(Number(e.target.value))}>
+                        {[2, 3, 5, 10, 20].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+                    <label className="flex items-center gap-2">Valable
+                      <select className="field-input w-auto py-1" value={hours} onChange={(e) => setHours(Number(e.target.value))}>
+                        <option value={1}>1 heure</option><option value={24}>24 heures</option><option value={168}>7 jours</option></select></label>
+                  </div>)}
+              </div>)}
             {code && left > 0 ? (
               <div className="rounded-xl border border-primary/40 bg-primary-soft p-4 text-center">
                 <p className="font-mono text-3xl font-bold tracking-[0.3em] text-primary">{code.code.slice(0, 4)} {code.code.slice(4)}</p>
-                <p className="mt-1 text-xs text-muted">Valable encore {Math.floor(left / 60)} min {String(left % 60).padStart(2, '0')} s · à usage unique</p>
+                <p className="mt-1 text-xs text-muted">Valable encore {left >= 3600 ? `${Math.floor(left / 3600)} h ${Math.floor((left % 3600) / 60)} min` : `${Math.floor(left / 60)} min ${String(left % 60).padStart(2, '0')} s`} · {code.max_uses > 1 ? `jusqu’à ${code.max_uses} appareils` : 'un seul appareil'}</p>
+                <p className="mt-1 text-xs text-muted">Notez-le maintenant : il ne sera plus affiché après avoir quitté la page.</p>
               </div>
             ) : (
               <Button loading={busy} onClick={() => void generate()}><KeyRound /> {code ? 'Code expiré : en générer un autre' : 'Générer un code'}</Button>
@@ -61,7 +88,7 @@ export function PortableDevicesPage() {
             {code && left > 0 && <Button className="mt-3" size="sm" variant="secondary" loading={busy} onClick={() => void generate()}>Nouveau code (annule celui-ci)</Button>}
           </Card>
         )}
-        <Card title="Appareils connectés" icon={<Smartphone />} actions={isAdmin && (
+        <Card title={admin ? 'Appareils connectés' : 'Mes appareils portables'} icon={<Smartphone />} actions={isAdmin && (
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Tous les comptes</label>)}>
           <AsyncView state={q}>{(rows) => rows.length === 0 ? <EmptyState icon={<Smartphone />} title="Aucun appareil connecté" /> : (
             <ul className="divide-y divide-border">{rows.map((d) => (
