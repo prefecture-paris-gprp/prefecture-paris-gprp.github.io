@@ -102,6 +102,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const userId = session ? (viewAs?.id ?? session.user.id) : null;
 
   const load = useCallback(async (s: Session | null) => {
+    try { await loadInner(s); } catch (e) { setError(String((e as Error)?.message ?? e)); setLoading(false); }
+  }, []);
+  const loadInner = async (s: Session | null) => {
     if (!s) {
       setProfile(null); setPermissions(new Set()); setRadiationAccess(false); setPermisDepot(false); setSiteManagerMode(null); setCompanies([]); setAssociations([]); setBudgetAccounts([]); setConvoys([]); setLoading(false);
       return;
@@ -146,7 +149,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLabels({ grade: (g.data as { name: string } | null)?.name ?? null, service: (sv.data as { name: string } | null)?.name ?? null });
     } else setLabels({ grade: null, service: null });
     setLoading(false);
-  }, []);
+  };
 
   // Lecture des rôles Discord par la fonction discord-roles, puis rechargement des droits.
   const readRoles = useCallback(async (pt: string, s: Session | null) => {
@@ -162,7 +165,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!supabaseConfigured) { setLoading(false); return; }
-    supabase.auth.getSession().then(({ data }) => { setSession(data.session); void load(data.session); });
+    // Lecture de la session bornée dans le temps : jamais d'écran de chargement sans fin.
+    const stuck = window.setTimeout(() => { setError('Le chargement prend trop de temps. Vérifiez votre connexion puis rechargez la page.'); setLoading(false); }, 30_000);
+    supabase.auth.getSession()
+      .then(({ data }) => { setSession(data.session); return load(data.session); })
+      .catch((e: unknown) => { setError(String((e as Error)?.message ?? e)); setLoading(false); })
+      .finally(() => window.clearTimeout(stuck));
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s);
       // Différé : éviter un appel Supabase à l'intérieur du callback d'auth.

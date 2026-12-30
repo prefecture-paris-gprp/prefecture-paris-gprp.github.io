@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { BadgeCheck, Ban, Check, IdCard, Search, X } from 'lucide-react';
+import { BadgeCheck, Ban, Check, IdCard, Pencil, Search, X } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { PageHeader } from '@/components/ui/Card';
 import { AsyncView } from '@/components/ui/AsyncView';
 import { Badge, EmptyState } from '@/components/ui/Feedback';
 import { Button } from '@/components/ui/Button';
-import { ConfirmDialog } from '@/components/ui/Modal';
+import { ConfirmDialog, Modal } from '@/components/ui/Modal';
+import { SelectField, TextField } from '@/components/ui/Field';
+import { errorMessage } from '@/lib/errors';
 import { useToast } from '@/components/ui/Toast';
 import { formatDate, formatDateTime } from '@/lib/format';
 import { IDENTITY_STATUS, reasonLabel, type IdentityStatus } from './api';
@@ -27,6 +29,7 @@ export function CitizenIdentitiesPage() {
   const focus = params.get('id');
   const [tab, setTab] = useState<'a_verifier' | 'tout'>('a_verifier');
   const [search, setSearch] = useState('');
+  const [edit, setEdit] = useState<Row | null>(null);
   const [act, setAct] = useState<{ r: Row; d: Decision } | null>(null);
   const q = useQuery(async () => {
     const rows = unwrap(await supabase.rpc('citizen_identities_list')) as Row[];
@@ -87,12 +90,14 @@ export function CitizenIdentitiesPage() {
                       {r.status !== 'verifie' && <Button size="sm" onClick={() => setAct({ r, d: 'verifier' })}><Check /> Valider</Button>}
                       {r.status === 'a_verifier' && <Button size="sm" variant="secondary" onClick={() => setAct({ r, d: 'refuser' })}><X /> Refuser</Button>}
                       {r.status === 'verifie' && <Button size="sm" variant="secondary" onClick={() => setAct({ r, d: 'retirer' })}><Ban /> Retirer la vérification</Button>}
+                      <Button size="sm" variant="ghost" onClick={() => setEdit(r)}><Pencil /> Corriger</Button>
                     </div>
                   </div>
                 </div>
               </li>);
           })}</ul>);
       }}</AsyncView>
+      {edit && <CorrectModal row={edit} onClose={() => setEdit(null)} onDone={async () => { setEdit(null); toast('success', 'Identité corrigée'); await q.reload(); }} />}
       <ConfirmDialog open={!!act} tone={act?.d === 'verifier' ? 'primary' : 'danger'} reason={act?.d === 'verifier' ? 'optional' : 'required'}
         title={act?.d === 'verifier' ? 'Valider l’identité' : act?.d === 'refuser' ? 'Refuser la carte' : 'Retirer la vérification'}
         confirmLabel={act?.d === 'verifier' ? 'Valider' : act?.d === 'refuser' ? 'Refuser' : 'Retirer'}
@@ -104,5 +109,44 @@ export function CitizenIdentitiesPage() {
           toast('success', act!.d === 'verifier' ? 'Identité validée' : 'C’est fait'); await q.reload();
         }} />
     </>
+  );
+}
+
+/** Correction à la main d'une lecture erronée (ex. lettre O lue à la place du chiffre 0). */
+function CorrectModal({ row, onClose, onDone }: { row: Row; onClose: () => void; onDone: () => Promise<void> }) {
+  const [v, setV] = useState({
+    last_name: row.last_name, first_name: row.first_name, birth_date: row.birth_date, sex: row.sex ?? '',
+    nationality: row.nationality ?? '', height_cm: row.height_cm ? String(row.height_cm) : '', id_number: row.id_number,
+  });
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV((x) => ({ ...x, [k]: e.target.value }));
+  const lu = (k: string) => (row.ocr[k] !== undefined && String(row.ocr[k]) !== String(v[k as keyof typeof v]) ? `Lu sur la carte : ${row.ocr[k] || '—'}` : undefined);
+  const save = async () => {
+    setBusy(true); setError(null);
+    try { unwrap(await supabase.rpc('citizen_identity_correct', { p_user: row.profile_id, p_fields: v, p_note: note || null })); await onDone(); }
+    catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
+  };
+  return (
+    <Modal open size="md" title="Corriger l’identité" onClose={() => !busy && onClose()} footer={<>
+      <Button variant="secondary" onClick={onClose}>Annuler</Button>
+      <Button loading={busy} disabled={!v.last_name.trim() || !v.first_name.trim() || !v.id_number.trim()} onClick={() => void save()}>Enregistrer</Button>
+    </>}>
+      <p className="mb-3 text-sm text-muted">Comparez avec la capture de la carte. Attention aux confusions de lecture : O (lettre) et 0 (zéro), I et 1, S et 5, B et 8.</p>
+      <div className="grid grid-cols-2 gap-x-3">
+        <div className="col-span-2"><TextField label="Nom" value={v.last_name} onChange={set('last_name')} hint={lu('last_name')} /></div>
+        <div className="col-span-2"><TextField label="Prénoms" value={v.first_name} onChange={set('first_name')} hint={lu('first_name')} /></div>
+        <TextField label="Date de naissance" type="date" value={v.birth_date} onChange={set('birth_date')} hint={lu('birth_date')} />
+        <SelectField label="Sexe" value={v.sex} onChange={set('sex')}>
+          <option value="">—</option><option value="M">M</option><option value="F">F</option><option value="X">X</option>
+        </SelectField>
+        <TextField label="Nationalité" value={v.nationality} onChange={set('nationality')} />
+        <TextField label="Taille (cm)" inputMode="numeric" value={v.height_cm} onChange={set('height_cm')} />
+        <div className="col-span-2"><TextField label="N° du document" value={v.id_number} onChange={(e) => setV((x) => ({ ...x, id_number: e.target.value.toUpperCase() }))} hint={lu('id_number')} /></div>
+        <div className="col-span-2"><TextField label="Motif de la correction (facultatif)" value={note} onChange={(e) => setNote(e.target.value)} /></div>
+      </div>
+      {error && <p className="mt-2 text-sm text-danger">{error}</p>}
+    </Modal>
   );
 }

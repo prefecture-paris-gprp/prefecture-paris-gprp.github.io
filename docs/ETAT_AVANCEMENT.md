@@ -6,7 +6,7 @@ Mis à jour le 02/12/2026 (tous les modules du cahier des charges). « Terminé 
 
 | Suite | Résultat |
 |---|---|
-| Tests SQL (141 migrations, RLS multi-comptes sur chaque module) | 1858 assertions ✔ |
+| Tests SQL (142 migrations, RLS multi-comptes sur chaque module) | 1858 assertions ✔ |
 | Retrait des effectifs (`admin.users`, fiche compte ou fiche agent) : sans révocation, le compte revient « en attente » avec une demande vierge (grade, service, permissions effacés), fiche RH retirée puis rétablie si la nouvelle demande est approuvée | ✔ |
 | Convoyage de fonds (`convoy.manage`) : entreprises désignées convoyeurs, ordre de collecte (à récupérer / à remettre) à chaque bulletin émis, disponibilités (créneaux + lieu) publiées par les entreprises et rendez-vous fixé par le convoyeur, validation du passage avec observations, « Valider la collecte » = date et heure de dépôt à la Préfecture notifiées, réception qui enregistre le paiement | ✔ |
 | Accueil : lecture de la carte d’identité (capture collée, déposée ou photographiée) dans le navigateur — nom, prénoms, date de naissance, sexe, nationalité, taille, n° du document pré-remplis, cadre de la carte détecté et ajustable, photo d’identité conservée (stockage privé) sur la fiche visiteur et le passage | ✔ |
@@ -64,6 +64,8 @@ Mis à jour le 02/12/2026 (tous les modules du cahier des charges). « Terminé 
 | Iframes : contenus intégrés (code <iframe> ou adresse YouTube) dans les informations, publications citoyennes et règlement, en cadre isolé ; site utilisable dans une iframe (connexion Discord par une fenêtre à part) | ✔ |
 | Relevé bancaire : date de versement des salaires (semaine même ou semaine suivante), jours de paie repérés dans le relevé (repris d'office s'il n'y en a qu'un) ; seules les paies de ce jour comptent, date reprise dans la note et relue au contrôle ; analyse IA informée | ✔ |
 | Tâches planifiées allégées : fonctions lancées seulement s'il y a du travail en attente, prévisions budgétaires toutes les 5 min, historique pg_cron purgé chaque jour | ✔ |
+| Appli sur téléphone : verrou de session propre à l'onglet (plus de blocage au retour d'arrière-plan), requêtes limitées à 25 s, bouton « Recharger » si le chargement dépasse 15 s | ✔ |
+| Identités citoyennes : correction à la main par un agent (lecture d'origine conservée, correction tracée) ; avertissement O/0 et I/1 sur le numéro lu | ✔ |
 | Discord : un événement déjà annoncé au rôle n'est plus réannoncé au rôle quand un nouvel envoi ne concerne qu'une personne (seule elle est mentionnée) | ✔ |
 | Comptes de gestion (hors RP) : ajoutés par ID Discord par un administrateur, toutes les permissions (y compris futures), approbation automatique, absents de l'annuaire, des destinataires et des notifications de travail ; bascule « mode administrateur » / « mode RP » depuis le menu du profil | ✔ |
 | Comparaison déclaration / relevé bancaire : coller le relevé (Excel, Sheets, tableau) depuis une déclaration, écarts CA / charges / salaires et par salarié, classement des opérations ajustable, résumé à copier (calcul local, rien n’est enregistré) ; bouton « Appliquer » ouvrant une déclaration rectificative pré-remplie avec les montants du relevé, à vérifier avant dépôt | ✔ |

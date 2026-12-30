@@ -118,7 +118,8 @@ export function IdCardReader({ onClose, onUse, title = 'Lire une carte d’ident
                 </SelectField>
                 <TextField label={LABELS.nationality} value={fields.nationality} onChange={set('nationality')} hint={hint('nationality')} />
                 <TextField label={LABELS.height_cm} inputMode="numeric" value={fields.height_cm} onChange={set('height_cm')} hint={hint('height_cm')} />
-                <div className="col-span-2"><TextField label={LABELS.id_number} value={fields.id_number} onChange={set('id_number')} hint={hint('id_number')} /></div>
+                <div className="col-span-2"><TextField label={LABELS.id_number} value={fields.id_number} onChange={(e) => set('id_number')({ target: { value: e.target.value.toUpperCase() } })}
+                  hint={hint('id_number') ?? (/[O0I1]/.test(fields.id_number) ? 'Vérifiez les O (lettre) et 0 (zéro), I et 1 : la lecture peut les confondre.' : undefined)} /></div>
               </div>
             </>)}
           </div>

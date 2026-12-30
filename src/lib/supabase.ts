@@ -9,10 +9,36 @@ export const supabaseConfigured = Boolean(url && anonKey);
 
 // La clé « anon » est publique par conception : la sécurité repose sur la RLS
 // et les fonctions serveur. Aucune clé privilégiée n'est présente côté client.
+/**
+ * Verrou de session propre à l'onglet. Le verrou du navigateur (Web Locks) utilisé par défaut
+ * peut rester pris quand le téléphone suspend l'appli en arrière-plan : au retour, la lecture
+ * de la session attend sans fin et l'écran de chargement ne disparaît plus. Ici, une opération
+ * qui ne rend pas la main en 15 s libère le verrou pour les suivantes.
+ */
+export const REQUEST_TIMEOUT_MS = 25_000;
+const tabLocks = new Map<string, Promise<unknown>>();
+export async function tabLock<R>(name: string, _acquireTimeout: number, fn: () => Promise<R>): Promise<R> {
+  const prev = tabLocks.get(name) ?? Promise.resolve();
+  const wait = Promise.race([prev.catch(() => undefined), new Promise((r) => setTimeout(r, 15_000))]);
+  const run = wait.then(fn);
+  const done = run.catch(() => undefined);
+  tabLocks.set(name, done);
+  void done.then(() => { if (tabLocks.get(name) === done) tabLocks.delete(name); });
+  return run;
+}
+
 export const supabase: SupabaseClient = createClient(url ?? 'http://invalid.local', anonKey ?? 'invalid', {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: !popupNonce(), flowType: 'pkce' },
-  global: { fetch: viewAsFetch },
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: !popupNonce(), flowType: 'pkce', lock: tabLock },
+  global: { fetch: timedFetch },
 });
+
+/** Délai maximal des requêtes de données et de connexion : une connexion mobile coupée
+ *  ou une requête perdue en arrière-plan ne doit pas bloquer l'appli indéfiniment. */
+function timedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const target = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  if (init?.signal || !(target.includes('/rest/v1/') || target.includes('/auth/v1/'))) return viewAsFetch(input, init);
+  return viewAsFetch(input, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+}
 
 // -----------------------------------------------------------------------------
 // Aperçu « Voir en tant que » (permission admin.view_as) : propre à l'onglet.
