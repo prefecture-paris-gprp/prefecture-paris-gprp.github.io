@@ -3,7 +3,8 @@ import { AnnouncementPopup } from '@/features/info/AnnouncementPopup';
 import { GyroBanner } from '@/features/security/GyroBanner';
 import { usePresence } from './usePresence';
 import { useActiveCrisisCount, useMyCrises } from './useMyCrises';
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { Spinner } from '@/components/ui/Spinner';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { BookOpen, Images, Bell, Siren, Building2, HandHeart, Landmark, ChevronDown, LogOut, Menu, Moon, Repeat, Send, Sun, Truck, UserRound, X } from 'lucide-react';
 import { useAuth } from '@/auth/AuthProvider';
@@ -265,7 +266,7 @@ function Shell() {
         </div>
       </header>
       <GyroBanner />
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8"><div key={location.pathname} className="fx-page">{needsIdentity ? <RoleIdentityForm /> : <Outlet />}</div></main>
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8"><div key={location.pathname} className="fx-page">{needsIdentity ? <RoleIdentityForm /> : <Suspense fallback={<div className="flex justify-center py-16"><Spinner /></div>}><Outlet /></Suspense>}</div></main>
       <AnnouncementPopup />
     </div>
   );
