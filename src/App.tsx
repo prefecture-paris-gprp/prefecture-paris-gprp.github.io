@@ -1,99 +1,114 @@
 import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { AuthProvider, RETURN_KEY, useAuth } from '@/auth/AuthProvider';
 import { RequirePermission, RequireSession } from '@/auth/guards';
 import { ToastProvider } from '@/components/ui/Toast';
+import { FullPageSpinner } from '@/components/ui/Spinner';
 import { AppShell } from '@/components/layout/AppShell';
 import { LoginPage } from '@/pages/LoginPage';
 import { BlockedPage, ExtraRequestPage, PendingPage } from '@/pages/StatusPages';
-import { ViewAsBanner, ViewAsPage } from '@/features/admin/ViewAsPage';
+import { ViewAsBanner } from '@/features/admin/ViewAsPage';
 import { NotFoundPage } from '@/pages/ForbiddenPage';
-import { SecurityAlertPage } from '@/features/security/SecurityAlertPage';
-import { DashboardPage } from '@/features/dashboard/DashboardPage';
-import { NotificationsPage } from '@/features/notifications/NotificationsPage';
-import { NotificationPreferencesPage } from '@/features/notifications/NotificationPreferencesPage';
-import { AccountsPage } from '@/features/admin/AccountsPage';
-import { AccountDetailPage } from '@/features/admin/AccountDetailPage';
-import { PermissionMatrixPage } from '@/features/admin/PermissionMatrixPage';
-import { ReferentialsPage } from '@/features/admin/ReferentialsPage';
-import { ImportBackupPage } from '@/features/admin/ImportBackupPage';
-import { ActivityPage } from '@/features/admin/ActivityPage';
-import { BudgetPage } from '@/features/budget/BudgetPage';
-import { AccountPage } from '@/features/budget/AccountPage';
-import { RequestPage } from '@/features/budget/RequestPage';
 import { ManualPage as BudgetManualPage } from '@/features/budget/ManualPage';
-import { CrisisPage } from '@/features/crise/CrisisPage';
-import { DispositifPage } from '@/features/crise/DispositifPage';
-import { FichePage } from '@/features/crise/FichePage';
-import { ServiceCrisisList, ServiceCrisisPage } from '@/features/crise/ServiceCrisisPage';
-import { CartesSettingsPage } from '@/features/crise/map/CartesSettingsPage';
-import { AuditPage } from '@/features/admin/AuditPage';
-import { DiscordOutboxPage } from '@/features/admin/DiscordOutboxPage';
-import { NotificationSettingsPage } from '@/features/admin/NotificationSettingsPage';
-import { CompaniesPage } from '@/features/companies/CompaniesPage';
-import { AssociationsPage } from '@/features/associations/AssociationsPage';
-import { AssociationPage } from '@/features/associations/AssociationPage';
-import { CompanyPage } from '@/features/companies/CompanyPage';
-import { ConvoyPage } from '@/features/convoy/ConvoyPage';
-import { ConvoyAdminPage } from '@/features/convoy/ConvoyAdminPage';
-import { DeclarationsPage } from '@/features/fiscal/DeclarationsPage';
-import { DeclarationAlertsPage } from '@/features/fiscal/DeclarationAlerts';
-import { DeclarationTrackingPage } from '@/features/fiscal/DeclarationTrackingPage';
-import { RecoveryTrackingPage } from '@/features/fiscal/RecoveryTrackingPage';
-import { GalleryPage } from '@/features/gallery/Gallery';
-import { GalleryAdminPage } from '@/features/gallery/GalleryAdminPage';
-import { TaxRulesEditorPage, TaxRulesPage } from '@/features/fiscal/TaxRulesPage';
-import { AgentsPage } from '@/features/rh/AgentsPage';
-import { AgentDetailPage } from '@/features/rh/AgentDetailPage';
-import { MySpacePage } from '@/features/profile/MySpacePage';
-import { ContractsPage } from '@/features/contracts/ContractsPage';
-import { ContractDetailPage } from '@/features/contracts/ContractDetailPage';
-import { ContractTemplatePage } from '@/features/contracts/ContractTemplatePage';
-import { ContractFileTemplatesPage } from '@/features/contracts/ContractFileTemplatesPage';
-import { PayrollPage } from '@/features/payroll/PayrollPage';
-import { PayRulesPage } from '@/features/payroll/PayRulesPage';
-import { MyPayslipsPage } from '@/features/payroll/MyPayslipsPage';
-import { CalendarPage } from '@/features/calendar/CalendarPage';
-import { AvailabilityPage } from '@/features/calendar/AvailabilityPage';
-import { RegistryPage } from '@/features/security/RegistryPage';
-import { WatchlistPage } from '@/features/security/WatchlistPage';
-import { IncidentsPage } from '@/features/security/IncidentsPage';
-import { PermisPage } from '@/features/permis/PermisPage';
-import { SiteManagersPage } from '@/features/admin/SiteManagersPage';
-import { PermisDepotPage } from '@/features/permis/PermisDepotPage';
-import { SuspensionsPage } from '@/features/permis/SuspensionsPage';
-import { RadiationsPage } from '@/features/radiations/RadiationsPage';
-import { RadiationPage } from '@/features/radiations/RadiationPage';
-import { VisitorPage } from '@/features/security/VisitorPage';
-import { MessagingPage } from '@/features/messaging/MessagingPage';
-import { DocumentsPage } from '@/features/documents/DocumentsPage';
-import { GeneratorPage } from '@/features/generator/GeneratorPage';
-import { OrgChartPage } from '@/features/org/OrgChartPage';
-import { RulesPage } from '@/features/rules/RulesPage';
-import { SignatureSettingsPage } from '@/features/signature/SignatureSettingsPage';
-import { InfoDetailPage, InfoListPage } from '@/features/info/InfoPages';
-import { GeneratedDocPage } from '@/features/generator/GeneratedDocPage';
-import { AiDocPage } from '@/features/generator/AiDocPage';
-import { DirectionPage } from '@/features/mgmt/DirectionPage';
-import { TasksPage } from '@/features/mgmt/TasksPage';
-import { CandidatureStandalone, RecruitmentPage } from '@/features/mgmt/RecruitmentPages';
-import { EvaluationsPage, TrainingsPage } from '@/features/mgmt/HrDevPages';
-import { LicencePage, LicencesPage } from '@/features/mgmt/LicencePages';
-import { BackupPage, ControlsPage, RankingPage } from '@/features/mgmt/FinanceExtraPages';
 
-import { CitizenLayout } from '@/features/citizen/CitizenLayout';
-import { CitizenArretesPage, CitizenHome, CitizenInfoPage } from '@/features/citizen/CitizenPages';
-import { CitizenAppointmentsPage } from '@/features/citizen/CitizenAppointments';
-import { CitizenAdminPage } from '@/features/citizen/CitizenAdminPage';
-import { CitizenInboxPage } from '@/features/citizen/CitizenInboxPage';
-import { CitizenContactPage, ContactPage } from '@/features/contact/ContactPages';
-import { ContactInboxPage } from '@/features/contact/ContactInboxPage';
-import { CitizenDemarchesPage, DemarchesInboxPage } from '@/features/demarches/DemarchesPages';
-import { CitizenIdentitiesPage } from '@/features/citizen/CitizenIdentitiesPage';
-import { AssistancePage } from '@/features/assistance/AssistancePage';
 import { ChatBubble } from '@/features/assistance/ChatBubble';
 import { JeanBinocle } from '@/features/jean-binocle/JeanBinocle';
+
+const ViewAsPage = lazy(() => import('@/features/admin/ViewAsPage').then((m) => ({ default: m.ViewAsPage })));
+const SecurityAlertPage = lazy(() => import('@/features/security/SecurityAlertPage').then((m) => ({ default: m.SecurityAlertPage })));
+const DashboardPage = lazy(() => import('@/features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })));
+const NotificationsPage = lazy(() => import('@/features/notifications/NotificationsPage').then((m) => ({ default: m.NotificationsPage })));
+const NotificationPreferencesPage = lazy(() => import('@/features/notifications/NotificationPreferencesPage').then((m) => ({ default: m.NotificationPreferencesPage })));
+const AccountsPage = lazy(() => import('@/features/admin/AccountsPage').then((m) => ({ default: m.AccountsPage })));
+const AccountDetailPage = lazy(() => import('@/features/admin/AccountDetailPage').then((m) => ({ default: m.AccountDetailPage })));
+const PermissionMatrixPage = lazy(() => import('@/features/admin/PermissionMatrixPage').then((m) => ({ default: m.PermissionMatrixPage })));
+const ReferentialsPage = lazy(() => import('@/features/admin/ReferentialsPage').then((m) => ({ default: m.ReferentialsPage })));
+const ImportBackupPage = lazy(() => import('@/features/admin/ImportBackupPage').then((m) => ({ default: m.ImportBackupPage })));
+const ActivityPage = lazy(() => import('@/features/admin/ActivityPage').then((m) => ({ default: m.ActivityPage })));
+const BudgetPage = lazy(() => import('@/features/budget/BudgetPage').then((m) => ({ default: m.BudgetPage })));
+const AccountPage = lazy(() => import('@/features/budget/AccountPage').then((m) => ({ default: m.AccountPage })));
+const RequestPage = lazy(() => import('@/features/budget/RequestPage').then((m) => ({ default: m.RequestPage })));
+const CrisisPage = lazy(() => import('@/features/crise/CrisisPage').then((m) => ({ default: m.CrisisPage })));
+const DispositifPage = lazy(() => import('@/features/crise/DispositifPage').then((m) => ({ default: m.DispositifPage })));
+const FichePage = lazy(() => import('@/features/crise/FichePage').then((m) => ({ default: m.FichePage })));
+const ServiceCrisisList = lazy(() => import('@/features/crise/ServiceCrisisPage').then((m) => ({ default: m.ServiceCrisisList })));
+const ServiceCrisisPage = lazy(() => import('@/features/crise/ServiceCrisisPage').then((m) => ({ default: m.ServiceCrisisPage })));
+const CartesSettingsPage = lazy(() => import('@/features/crise/map/CartesSettingsPage').then((m) => ({ default: m.CartesSettingsPage })));
+const AuditPage = lazy(() => import('@/features/admin/AuditPage').then((m) => ({ default: m.AuditPage })));
+const DiscordOutboxPage = lazy(() => import('@/features/admin/DiscordOutboxPage').then((m) => ({ default: m.DiscordOutboxPage })));
+const NotificationSettingsPage = lazy(() => import('@/features/admin/NotificationSettingsPage').then((m) => ({ default: m.NotificationSettingsPage })));
+const CompaniesPage = lazy(() => import('@/features/companies/CompaniesPage').then((m) => ({ default: m.CompaniesPage })));
+const AssociationsPage = lazy(() => import('@/features/associations/AssociationsPage').then((m) => ({ default: m.AssociationsPage })));
+const AssociationPage = lazy(() => import('@/features/associations/AssociationPage').then((m) => ({ default: m.AssociationPage })));
+const CompanyPage = lazy(() => import('@/features/companies/CompanyPage').then((m) => ({ default: m.CompanyPage })));
+const ConvoyPage = lazy(() => import('@/features/convoy/ConvoyPage').then((m) => ({ default: m.ConvoyPage })));
+const ConvoyAdminPage = lazy(() => import('@/features/convoy/ConvoyAdminPage').then((m) => ({ default: m.ConvoyAdminPage })));
+const DeclarationsPage = lazy(() => import('@/features/fiscal/DeclarationsPage').then((m) => ({ default: m.DeclarationsPage })));
+const DeclarationAlertsPage = lazy(() => import('@/features/fiscal/DeclarationAlerts').then((m) => ({ default: m.DeclarationAlertsPage })));
+const DeclarationTrackingPage = lazy(() => import('@/features/fiscal/DeclarationTrackingPage').then((m) => ({ default: m.DeclarationTrackingPage })));
+const RecoveryTrackingPage = lazy(() => import('@/features/fiscal/RecoveryTrackingPage').then((m) => ({ default: m.RecoveryTrackingPage })));
+const GalleryPage = lazy(() => import('@/features/gallery/Gallery').then((m) => ({ default: m.GalleryPage })));
+const GalleryAdminPage = lazy(() => import('@/features/gallery/GalleryAdminPage').then((m) => ({ default: m.GalleryAdminPage })));
+const TaxRulesEditorPage = lazy(() => import('@/features/fiscal/TaxRulesPage').then((m) => ({ default: m.TaxRulesEditorPage })));
+const TaxRulesPage = lazy(() => import('@/features/fiscal/TaxRulesPage').then((m) => ({ default: m.TaxRulesPage })));
+const AgentsPage = lazy(() => import('@/features/rh/AgentsPage').then((m) => ({ default: m.AgentsPage })));
+const AgentDetailPage = lazy(() => import('@/features/rh/AgentDetailPage').then((m) => ({ default: m.AgentDetailPage })));
+const MySpacePage = lazy(() => import('@/features/profile/MySpacePage').then((m) => ({ default: m.MySpacePage })));
+const ContractsPage = lazy(() => import('@/features/contracts/ContractsPage').then((m) => ({ default: m.ContractsPage })));
+const ContractDetailPage = lazy(() => import('@/features/contracts/ContractDetailPage').then((m) => ({ default: m.ContractDetailPage })));
+const ContractTemplatePage = lazy(() => import('@/features/contracts/ContractTemplatePage').then((m) => ({ default: m.ContractTemplatePage })));
+const ContractFileTemplatesPage = lazy(() => import('@/features/contracts/ContractFileTemplatesPage').then((m) => ({ default: m.ContractFileTemplatesPage })));
+const PayrollPage = lazy(() => import('@/features/payroll/PayrollPage').then((m) => ({ default: m.PayrollPage })));
+const PayRulesPage = lazy(() => import('@/features/payroll/PayRulesPage').then((m) => ({ default: m.PayRulesPage })));
+const MyPayslipsPage = lazy(() => import('@/features/payroll/MyPayslipsPage').then((m) => ({ default: m.MyPayslipsPage })));
+const CalendarPage = lazy(() => import('@/features/calendar/CalendarPage').then((m) => ({ default: m.CalendarPage })));
+const AvailabilityPage = lazy(() => import('@/features/calendar/AvailabilityPage').then((m) => ({ default: m.AvailabilityPage })));
+const RegistryPage = lazy(() => import('@/features/security/RegistryPage').then((m) => ({ default: m.RegistryPage })));
+const WatchlistPage = lazy(() => import('@/features/security/WatchlistPage').then((m) => ({ default: m.WatchlistPage })));
+const IncidentsPage = lazy(() => import('@/features/security/IncidentsPage').then((m) => ({ default: m.IncidentsPage })));
+const PermisPage = lazy(() => import('@/features/permis/PermisPage').then((m) => ({ default: m.PermisPage })));
+const SiteManagersPage = lazy(() => import('@/features/admin/SiteManagersPage').then((m) => ({ default: m.SiteManagersPage })));
+const PermisDepotPage = lazy(() => import('@/features/permis/PermisDepotPage').then((m) => ({ default: m.PermisDepotPage })));
+const SuspensionsPage = lazy(() => import('@/features/permis/SuspensionsPage').then((m) => ({ default: m.SuspensionsPage })));
+const RadiationsPage = lazy(() => import('@/features/radiations/RadiationsPage').then((m) => ({ default: m.RadiationsPage })));
+const RadiationPage = lazy(() => import('@/features/radiations/RadiationPage').then((m) => ({ default: m.RadiationPage })));
+const VisitorPage = lazy(() => import('@/features/security/VisitorPage').then((m) => ({ default: m.VisitorPage })));
+const MessagingPage = lazy(() => import('@/features/messaging/MessagingPage').then((m) => ({ default: m.MessagingPage })));
+const DocumentsPage = lazy(() => import('@/features/documents/DocumentsPage').then((m) => ({ default: m.DocumentsPage })));
+const GeneratorPage = lazy(() => import('@/features/generator/GeneratorPage').then((m) => ({ default: m.GeneratorPage })));
+const OrgChartPage = lazy(() => import('@/features/org/OrgChartPage').then((m) => ({ default: m.OrgChartPage })));
+const RulesPage = lazy(() => import('@/features/rules/RulesPage').then((m) => ({ default: m.RulesPage })));
+const SignatureSettingsPage = lazy(() => import('@/features/signature/SignatureSettingsPage').then((m) => ({ default: m.SignatureSettingsPage })));
+const InfoDetailPage = lazy(() => import('@/features/info/InfoPages').then((m) => ({ default: m.InfoDetailPage })));
+const InfoListPage = lazy(() => import('@/features/info/InfoPages').then((m) => ({ default: m.InfoListPage })));
+const GeneratedDocPage = lazy(() => import('@/features/generator/GeneratedDocPage').then((m) => ({ default: m.GeneratedDocPage })));
+const AiDocPage = lazy(() => import('@/features/generator/AiDocPage').then((m) => ({ default: m.AiDocPage })));
+const DirectionPage = lazy(() => import('@/features/mgmt/DirectionPage').then((m) => ({ default: m.DirectionPage })));
+const TasksPage = lazy(() => import('@/features/mgmt/TasksPage').then((m) => ({ default: m.TasksPage })));
+const CandidatureStandalone = lazy(() => import('@/features/mgmt/RecruitmentPages').then((m) => ({ default: m.CandidatureStandalone })));
+const RecruitmentPage = lazy(() => import('@/features/mgmt/RecruitmentPages').then((m) => ({ default: m.RecruitmentPage })));
+const EvaluationsPage = lazy(() => import('@/features/mgmt/HrDevPages').then((m) => ({ default: m.EvaluationsPage })));
+const TrainingsPage = lazy(() => import('@/features/mgmt/HrDevPages').then((m) => ({ default: m.TrainingsPage })));
+const LicencePage = lazy(() => import('@/features/mgmt/LicencePages').then((m) => ({ default: m.LicencePage })));
+const LicencesPage = lazy(() => import('@/features/mgmt/LicencePages').then((m) => ({ default: m.LicencesPage })));
+const BackupPage = lazy(() => import('@/features/mgmt/FinanceExtraPages').then((m) => ({ default: m.BackupPage })));
+const ControlsPage = lazy(() => import('@/features/mgmt/FinanceExtraPages').then((m) => ({ default: m.ControlsPage })));
+const RankingPage = lazy(() => import('@/features/mgmt/FinanceExtraPages').then((m) => ({ default: m.RankingPage })));
+const CitizenLayout = lazy(() => import('@/features/citizen/CitizenLayout').then((m) => ({ default: m.CitizenLayout })));
+const CitizenArretesPage = lazy(() => import('@/features/citizen/CitizenPages').then((m) => ({ default: m.CitizenArretesPage })));
+const CitizenHome = lazy(() => import('@/features/citizen/CitizenPages').then((m) => ({ default: m.CitizenHome })));
+const CitizenInfoPage = lazy(() => import('@/features/citizen/CitizenPages').then((m) => ({ default: m.CitizenInfoPage })));
+const CitizenAppointmentsPage = lazy(() => import('@/features/citizen/CitizenAppointments').then((m) => ({ default: m.CitizenAppointmentsPage })));
+const CitizenAdminPage = lazy(() => import('@/features/citizen/CitizenAdminPage').then((m) => ({ default: m.CitizenAdminPage })));
+const CitizenInboxPage = lazy(() => import('@/features/citizen/CitizenInboxPage').then((m) => ({ default: m.CitizenInboxPage })));
+const CitizenContactPage = lazy(() => import('@/features/contact/ContactPages').then((m) => ({ default: m.CitizenContactPage })));
+const ContactPage = lazy(() => import('@/features/contact/ContactPages').then((m) => ({ default: m.ContactPage })));
+const ContactInboxPage = lazy(() => import('@/features/contact/ContactInboxPage').then((m) => ({ default: m.ContactInboxPage })));
+const CitizenDemarchesPage = lazy(() => import('@/features/demarches/DemarchesPages').then((m) => ({ default: m.CitizenDemarchesPage })));
+const DemarchesInboxPage = lazy(() => import('@/features/demarches/DemarchesPages').then((m) => ({ default: m.DemarchesInboxPage })));
+const CitizenIdentitiesPage = lazy(() => import('@/features/citizen/CitizenIdentitiesPage').then((m) => ({ default: m.CitizenIdentitiesPage })));
+const AssistancePage = lazy(() => import('@/features/assistance/AssistancePage').then((m) => ({ default: m.AssistancePage })));
 
 /** Après le retour de Discord, rouvre la page demandée (ex. rendez-vous citoyen). */
 function ReturnAfterLogin() {
@@ -119,6 +134,7 @@ export function AppRoutes() {
     <ViewAsBanner />
     <ChatBubble />
     <JeanBinocle />
+    <Suspense fallback={<FullPageSpinner />}>
     <Routes>
       <Route path="/connexion" element={<LoginPage />} />
       {/* Espace citoyen : public, hors session (la prise de rendez-vous demande une connexion Discord, sans validation). */}
@@ -330,6 +346,7 @@ export function AppRoutes() {
         </Route>
       </Route>
     </Routes>
+    </Suspense>
     </>
   );
 }
