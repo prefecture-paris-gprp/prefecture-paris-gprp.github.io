@@ -112,14 +112,14 @@ export function PortableCards() {
 }
 
 interface GroupRow { id: string; name: string; override: boolean | null; members: number }
-interface Groups { categories: { service: boolean; entreprise: boolean }; services: GroupRow[]; companies: GroupRow[] }
+interface Groups { categories: { service: boolean; entreprise: boolean; retention: boolean }; retention_members: number; services: GroupRow[]; companies: GroupRow[] }
 
 /** Accès à la version portable par catégorie, puis service par service et entreprise par entreprise. */
 function GroupAccessModal({ onClose }: { onClose: () => void }) {
   const toast = useToast();
   const q = useQuery(async () => unwrap(await supabase.rpc('portable_groups_list')) as Groups, []);
   const [filter, setFilter] = useState('');
-  const set = async (kind: 'service' | 'entreprise', ref: string | null, enabled: boolean | null) => {
+  const set = async (kind: 'service' | 'entreprise' | 'retention', ref: string | null, enabled: boolean | null) => {
     try { unwrap(await supabase.rpc('portable_group_set', { p_kind: kind, p_ref: ref, p_enabled: enabled })); await q.reload(); }
     catch (e) { toast('danger', errorMessage(e)); }
   };
@@ -152,6 +152,11 @@ function GroupAccessModal({ onClose }: { onClose: () => void }) {
       <input className="field-input mb-4" placeholder="Rechercher un service ou une entreprise" value={filter} onChange={(e) => setFilter(e.target.value)} />
       <AsyncView state={q}>{(g) => (
         <div className="space-y-6">
+          <section className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2">
+            <div><p className="text-sm font-semibold">Rôles autorisés pour les rétentions</p>
+              <p className="text-xs text-muted">Rôles Discord du dépôt de permis · {g.retention_members} personne{g.retention_members > 1 ? 's' : ''}</p></div>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={g.categories.retention} onChange={(e) => void set('retention', null, e.target.checked)} /> Accès ouvert</label>
+          </section>
           {section('service', 'Services publics', 'Tous les services publics', g.services, g.categories.service)}
           {section('entreprise', 'Entreprises', 'Toutes les entreprises', g.companies, g.categories.entreprise)}
         </div>)}
