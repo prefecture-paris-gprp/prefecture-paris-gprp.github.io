@@ -252,7 +252,7 @@ export function AppRoutes() {
           <Route element={<RequirePermission check={{ all: ['finance.rules'] }} />}>
             <Route path="fiscalite/regles/modifier" element={<TaxRulesEditorPage />} />
           </Route>
-          <Route element={<RequirePermission check={{ any: ['portable.access', 'admin.users'] }} />}>
+          <Route element={<RequirePermission check={{ any: ['admin.users'] }} />}>
             <Route path="appareils-portables" element={<PortableDevicesPage />} />
           </Route>
           <Route element={<RequirePermission check={{ any: ['admin.users'] }} />}>

@@ -39,7 +39,7 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/permis/depot', label: 'Déposer un permis', icon: Mailbox, permisDepot: true },
     { to: '/permis/suspensions', label: 'Suspensions en cours', icon: CarFront, permisDepot: true },
     { to: '/demande-acces', label: 'Faire une demande d’accès', icon: Send, roleRequest: true },
-    { to: '/appareils-portables', label: 'Version portable', icon: Smartphone, check: { any: ['portable.access', 'admin.users'] } },
+    { to: '/appareils-portables', label: 'Appareils portables', icon: Smartphone, check: { any: ['admin.users'] } },
   ] },
   { label: 'Préfecture', items: [
     { to: '/calendrier', label: 'Calendrier', icon: CalendarDays, approvedOnly: true, agentOnly: true },
