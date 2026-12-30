@@ -65,7 +65,6 @@ import { PermisDepotPage } from '@/features/permis/PermisDepotPage';
 import { SuspensionsPage } from '@/features/permis/SuspensionsPage';
 import { RadiationsPage } from '@/features/radiations/RadiationsPage';
 import { RadiationPage } from '@/features/radiations/RadiationPage';
-import { PortableDevicesPage } from '@/features/portable/PortableDevicesPage';
 import { VisitorPage } from '@/features/security/VisitorPage';
 import { MessagingPage } from '@/features/messaging/MessagingPage';
 import { DocumentsPage } from '@/features/documents/DocumentsPage';
@@ -252,9 +251,7 @@ export function AppRoutes() {
           <Route element={<RequirePermission check={{ all: ['finance.rules'] }} />}>
             <Route path="fiscalite/regles/modifier" element={<TaxRulesEditorPage />} />
           </Route>
-          <Route element={<RequirePermission check={{ any: ['admin.users'] }} />}>
-            <Route path="appareils-portables" element={<PortableDevicesPage />} />
-          </Route>
+          <Route path="appareils-portables" element={<Navigate to="/mon-espace" replace />} />
           <Route element={<RequirePermission check={{ any: ['admin.users'] }} />}>
             <Route path="admin/comptes" element={<AccountsPage />} />
             <Route path="admin/comptes/:id" element={<AccountDetailPage />} />
