@@ -41,7 +41,7 @@ export function ChatBubble() {
     let alive = true;
     const load = () => chatConfig().then((c) => { if (alive) setConfig(c); }).catch(() => undefined);
     void load();
-    const t = window.setInterval(load, open ? 20000 : 60000);
+    const t = window.setInterval(() => { if (!document.hidden) void load(); }, open ? 20000 : 60000);
     return () => { alive = false; window.clearInterval(t); };
   }, [open, session]);
 
@@ -68,7 +68,7 @@ export function ChatBubble() {
   useEffect(() => {
     if (!config?.enabled || !userId) return;
     void refresh().catch(() => undefined);
-    const t = window.setInterval(() => { void refresh().catch(() => undefined); }, open ? 4000 : 30000);
+    const t = window.setInterval(() => { if (!document.hidden) void refresh().catch(() => undefined); }, open ? 4000 : 30000);
     return () => window.clearInterval(t);
   }, [config?.enabled, userId, open, refresh]);
 

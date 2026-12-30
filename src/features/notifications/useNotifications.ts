@@ -26,7 +26,7 @@ export function useNotifications(limit = 50) {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId ?? session.user.id}` },
         () => void load())
       .subscribe();
-    const t = window.setInterval(() => void load(), 60_000);
+    const t = window.setInterval(() => { if (!document.hidden) void load(); }, 60_000);
     return () => { void supabase.removeChannel(ch); window.clearInterval(t); };
   }, [load, session, userId]);
 

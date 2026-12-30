@@ -71,7 +71,7 @@ function Availability() {
     let alive = true;
     const beat = () => supabase.rpc('chat_heartbeat').then(({ data }) => { if (alive && data) setState(data as typeof state); });
     void beat();
-    const t = window.setInterval(() => { void beat(); void reload(); }, 60000);
+    const t = window.setInterval(() => { if (!document.hidden) { void beat(); void reload(); } }, 60000);
     return () => { alive = false; window.clearInterval(t); };
   }, [reload]);
   const toggle = async () => {
@@ -104,7 +104,7 @@ function Availability() {
 function Inbox({ closed, selected, onSelect, canReply }: { closed: boolean; selected: string | null; onSelect: (id: string | null) => void; canReply: boolean }) {
   const list = useQuery(async () => unwrap(await supabase.rpc('chat_inbox', { p_closed: closed, p_limit: 200 })) as InboxRow[], [closed]);
   const { reload } = list;
-  useEffect(() => { const t = window.setInterval(() => void reload(), closed ? 60000 : 8000); return () => window.clearInterval(t); }, [reload, closed]);
+  useEffect(() => { const t = window.setInterval(() => { if (!document.hidden) void reload(); }, closed ? 60000 : 8000); return () => window.clearInterval(t); }, [reload, closed]);
   const rows = list.data ?? [];
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
@@ -151,7 +151,7 @@ function ConversationPane({ id, onBack, canReply, onChange }: { id: string; onBa
   const c = q.data?.c;
   useEffect(() => {
     if (c?.status === 'clos') return;
-    const t = window.setInterval(() => void reload(), 4000);
+    const t = window.setInterval(() => { if (!document.hidden) void reload(); }, 4000);
     return () => window.clearInterval(t);
   }, [reload, c?.status]);
   const lastUser = q.data?.messages.filter((m) => m.sender === 'user').at(-1)?.created_at ?? '';

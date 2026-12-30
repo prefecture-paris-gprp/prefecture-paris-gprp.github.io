@@ -56,7 +56,7 @@ export function CalendarPage() {
   useEffect(() => {
     const ch = supabase.channel(`appts-${crypto.randomUUID()}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'appointments' }, () => void q.reload()).subscribe();
-    const t = window.setInterval(() => void q.reload(), 60_000);
+    const t = window.setInterval(() => { if (!document.hidden) void q.reload(); }, 60_000);
     return () => { void supabase.removeChannel(ch); window.clearInterval(t); };
   }, [q.reload]); // eslint-disable-line react-hooks/exhaustive-deps
 
