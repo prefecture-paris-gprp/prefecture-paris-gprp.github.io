@@ -100,7 +100,7 @@ export function AiReviewCard({ declarationId, onDone }: { declarationId: string;
   // Analyse en attente : on revient voir toutes les 15 secondes.
   useEffect(() => {
     if (!r || (r.status !== 'pending' && r.status !== 'running')) return;
-    const t = setInterval(() => { void load().then(() => onDone?.()); }, 15000);
+    const t = setInterval(() => { if (!document.hidden) void load().then(() => onDone?.()); }, 15000);
     return () => clearInterval(t);
   }, [r?.status]); // eslint-disable-line react-hooks/exhaustive-deps
   if (r === undefined) return null;

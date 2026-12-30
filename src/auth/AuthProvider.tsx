@@ -109,6 +109,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfile(null); setPermissions(new Set()); setRadiationAccess(false); setPermisDepot(false); setSiteManagerMode(null); setCompanies([]); setAssociations([]); setBudgetAccounts([]); setConvoys([]); setLoading(false);
       return;
     }
+    // Une seule requête (my_context) ; ancienne lecture en 9 appels si la fonction est absente.
+    const ctx = await supabase.rpc('my_context');
+    if (!ctx.error && ctx.data && typeof ctx.data === 'object' && 'profile' in (ctx.data as object)) {
+      const c = ctx.data as { profile: Profile | null; permissions?: string[]; companies?: MyCompany[]; budget_accounts?: MyBudgetAccount[]; convoys?: MyConvoy[];
+        associations?: MyAssociation[]; radiation?: { prefecture: string | null; accounts: unknown[] } | null; permis_depot?: boolean;
+        site_manager?: { mode?: 'admin' | 'rp' } | null; grade_name?: string | null; service_name?: string | null };
+      setError(null);
+      setProfile(c.profile ?? null);
+      setPermissions(new Set((c.permissions ?? []).map(String)));
+      setCompanies(c.companies ?? []);
+      setBudgetAccounts(c.budget_accounts ?? []);
+      setConvoys(c.convoys ?? []);
+      setAssociations(c.associations ?? []);
+      const rd = c.radiation ?? null;
+      setRadiationAccess(!!rd && (!!rd.prefecture || (rd.accounts?.length ?? 0) > 0));
+      setPermisDepot(c.permis_depot === true);
+      setSiteManagerMode(c.site_manager?.mode ?? null);
+      const approvedAssigned = c.profile?.status === 'approved' && (c.profile.grade_id || c.profile.service_id);
+      setLabels(approvedAssigned ? { grade: c.grade_name ?? null, service: c.service_name ?? null } : { grade: null, service: null });
+      setLoading(false);
+      return;
+    }
     const [p, perms, comps, budgets, cvs, assocs, rad, depot, mgr] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', getViewAs()?.id ?? s.user.id).maybeSingle(),
       supabase.rpc('my_permissions'),
@@ -152,13 +174,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   // Lecture des rôles Discord par la fonction discord-roles, puis rechargement des droits.
-  const readRoles = useCallback(async (pt: string, s: Session | null) => {
+  const readRoles = useCallback(async (pt: string, s: Session | null, reload = false) => {
     lastRolesRead.current = Date.now();
     try {
       const { data, error: fe } = await supabase.functions.invoke('discord-roles', { body: { provider_token: pt } });
       const d = data as { roles?: number; expired?: boolean } | null;
       if (d?.expired) { try { localStorage.removeItem(DISCORD_TOKEN_KEY); } catch { /* stockage indisponible */ } }
-      if (d?.roles !== undefined) await load(s);
+      if (d?.roles !== undefined) { if (reload) await load(s); }
       else if (fe) void supabase.rpc('discord_roles_client_note', { p_outcome: 'Appel de la fonction discord-roles en échec', p_detail: String(fe.message ?? fe).slice(0, 500) });
     } catch { /* rôles Discord non lus : sans effet sur la connexion */ }
   }, [load]);
@@ -183,7 +205,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Jeton Discord conservé dans ce navigateur pour relire les rôles régulièrement
         // (retrait d'un rôle pris en compte sans attendre la prochaine connexion).
         try { localStorage.setItem(DISCORD_TOKEN_KEY, pt); } catch { /* stockage indisponible */ }
-        setTimeout(() => void readRoles(pt, s), 0);
+        setTimeout(() => void readRoles(pt, s, true), 0);
       } else if (event === 'SIGNED_IN' && s && !pt) {
         // Diagnostic : connexion sans jeton Discord (les rôles ne peuvent pas être lus).
         setTimeout(() => { void supabase.rpc('discord_roles_client_note', { p_outcome: 'Connexion sans jeton Discord', p_detail: s.user.app_metadata?.provider ?? null }); }, 0);
@@ -192,7 +214,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub.subscription.unsubscribe();
   }, [load, readRoles]);
 
-  // Relecture des rôles Discord : à l'ouverture, toutes les 5 minutes et au retour sur l'onglet.
+  // Relecture des rôles Discord : à l’ouverture, toutes les 10 minutes (onglet visible) et au retour sur l’onglet.
   useEffect(() => {
     if (!session || getViewAs()) return;
     const tick = () => {
@@ -201,14 +223,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (pt && Date.now() - lastRolesRead.current > 60_000) void readRoles(pt, session);
     };
     tick();
-    const timer = window.setInterval(tick, 300_000);
+    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') tick(); }, 600_000);
     const onFocus = () => { if (document.visibilityState === 'visible') tick(); };
     document.addEventListener('visibilitychange', onFocus);
     return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', onFocus); };
   }, [session, readRoles]);
 
   // Changement de statut ou de droits en temps réel (approbation, suspension).
-  // Rafraîchissement de secours toutes les 2 minutes si le temps réel échoue.
+  // Rafraîchissement de secours toutes les 5 minutes (onglet visible) si le temps réel échoue.
   useEffect(() => {
     if (!session || !userId) return;
     const ch = supabase
@@ -216,7 +238,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'profiles', filter: `id=eq.${userId}` },
         () => void load(session))
       .subscribe();
-    const timer = window.setInterval(() => void load(session), 120_000);
+    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') void load(session); }, 300_000);
     return () => { void supabase.removeChannel(ch); window.clearInterval(timer); };
   }, [session, userId, load]);
 

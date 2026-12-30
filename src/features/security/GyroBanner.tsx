@@ -23,7 +23,7 @@ export function GyroBanner() {
   useEffect(() => {
     if (!allowed) { setAlerts([]); return; }
     void load();
-    const t = setInterval(() => void load(), 15_000);
+    const t = setInterval(() => { if (!document.hidden) void load(); }, 15_000);
     const refresh = () => void load();
     window.addEventListener('focus', refresh);
     window.addEventListener('security-alert-changed', refresh);

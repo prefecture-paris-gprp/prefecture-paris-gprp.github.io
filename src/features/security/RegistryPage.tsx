@@ -54,7 +54,7 @@ export function RegistryPage() {
     const ch = supabase.channel(`secu-${crypto.randomUUID()}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'expected_visitors' }, () => void q.reload())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'visit_items' }, () => void q.reload()).subscribe();
-    const t = window.setInterval(() => void q.reload(), 20_000);
+    const t = window.setInterval(() => { if (!document.hidden) void q.reload(); }, 20_000);
     return () => { void supabase.removeChannel(ch); window.clearInterval(t); };
   }, [q.reload]); // eslint-disable-line react-hooks/exhaustive-deps
 

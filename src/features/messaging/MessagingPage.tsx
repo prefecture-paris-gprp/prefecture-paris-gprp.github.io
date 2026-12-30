@@ -30,7 +30,7 @@ export function MessagingPage() {
   const convs = useQuery(async () => unwrap(await supabase.rpc('my_conversations')) as Conv[], []);
   useEffect(() => {
     const ch = supabase.channel(`inbox-${crypto.randomUUID()}`).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, () => void convs.reload()).subscribe();
-    const t = window.setInterval(() => void convs.reload(), 30_000);
+    const t = window.setInterval(() => { if (!document.hidden) void convs.reload(); }, 30_000);
     return () => { void supabase.removeChannel(ch); window.clearInterval(t); };
   }, [convs.reload]); // eslint-disable-line react-hooks/exhaustive-deps
   const results = useQuery(async () => search.trim().length < 3 ? null
@@ -91,7 +91,7 @@ function Thread({ convId, conv, onRead, onBack }: { convId: string; conv?: Conv;
     void load();
     const ch = supabase.channel(`conv-${convId}-${crypto.randomUUID()}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `conversation_id=eq.${convId}` }, () => void load()).subscribe();
-    const t = window.setInterval(() => void load(), 20_000);
+    const t = window.setInterval(() => { if (!document.hidden) void load(); }, 20_000);
     return () => { void supabase.removeChannel(ch); window.clearInterval(t); };
   }, [convId, load]);
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [msgs?.length]);
