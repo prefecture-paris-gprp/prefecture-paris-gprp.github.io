@@ -121,7 +121,7 @@ export function MySpacePage() {
             <dt className="text-muted">Accès accordé le</dt><dd>{formatDate(profile?.approved_at)}</dd>
           </dl>
         </Card>
-        {approved && can({ any: ['portable.access'] }) && <PortableCards />}
+        {approved && can({ any: ['portable.access', 'admin.users'] }) && <PortableCards />}
         {approved && <AsyncView state={q}>{(d) => <MySignatureCard agent={d.agent} profile={profile} gradeName={gradeName} />}</AsyncView>}
         {approved && (
           <AsyncView state={q}>{({ agent, perms }) => (<>

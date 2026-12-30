@@ -3,7 +3,7 @@ import { KeyRound, Smartphone, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { useAuth } from '@/auth/AuthProvider';
-import { Card, PageHeader } from '@/components/ui/Card';
+import { Card } from '@/components/ui/Card';
 import { AsyncView } from '@/components/ui/AsyncView';
 import { Badge, EmptyState } from '@/components/ui/Feedback';
 import { Button } from '@/components/ui/Button';
@@ -16,24 +16,13 @@ interface Device { id: string; user_id: string; user_name: string | null; label:
 
 export const PORTABLE_URL = `${window.location.origin}/portable/`;
 
-/** Administration : appareils portables de tous les comptes. */
-export function PortableDevicesPage() {
-  return (
-    <>
-      <PageHeader eyebrow="Administration" title="Appareils portables"
-        subtitle="Appareils connectés à la version portable (téléphone en jeu). Chaque agent génère son code depuis Mon espace." />
-      <PortableCards admin />
-    </>
-  );
-}
-
 /** Version portable : code de connexion à usage unique et appareils connectés (Mon espace). */
-export function PortableCards({ admin = false }: { admin?: boolean }) {
+export function PortableCards() {
   const { can } = useAuth();
   const toast = useToast();
-  const canUse = can({ any: ['portable.access'] }) && !admin;
-  const isAdmin = admin && can({ any: ['admin.users'] });
-  const [all, setAll] = useState(admin);
+  const canUse = can({ any: ['portable.access'] });
+  const isAdmin = can({ any: ['admin.users'] });
+  const [all, setAll] = useState(false);
   const [code, setCode] = useState<{ code: string; expires_at: string; max_uses: number } | null>(null);
   const [multi, setMulti] = useState(false);
   const [uses, setUses] = useState(3);
@@ -54,7 +43,7 @@ export function PortableCards({ admin = false }: { admin?: boolean }) {
 
   return (
     <>
-      <div className={admin ? 'grid gap-4' : 'contents'}>
+      <div className="contents">
         {canUse && (
           <Card title="Version portable" description="Impôts, rétentions et suspensions, radiations depuis le téléphone en jeu." icon={<KeyRound />}>
             <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm text-muted">
@@ -88,7 +77,7 @@ export function PortableCards({ admin = false }: { admin?: boolean }) {
             {code && left > 0 && <Button className="mt-3" size="sm" variant="secondary" loading={busy} onClick={() => void generate()}>Nouveau code (annule celui-ci)</Button>}
           </Card>
         )}
-        <Card title={admin ? 'Appareils connectés' : 'Mes appareils portables'} icon={<Smartphone />} actions={isAdmin && (
+        <Card title={all ? 'Appareils portables (tous les comptes)' : 'Mes appareils portables'} icon={<Smartphone />} actions={isAdmin && (
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Tous les comptes</label>)}>
           <AsyncView state={q}>{(rows) => rows.length === 0 ? <EmptyState icon={<Smartphone />} title="Aucun appareil connecté" /> : (
             <ul className="divide-y divide-border">{rows.map((d) => (
