@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { BrowserRouter, Link, NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
-import { CarFront, Coins, KeyRound, LogOut, Smartphone, UserX } from 'lucide-react';
+import { Building2, CarFront, Coins, KeyRound, LogOut, Smartphone, UserX } from 'lucide-react';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { ToastProvider } from '@/components/ui/Toast';
 import { AuthProvider, useAuth } from '@/auth/AuthProvider';
@@ -28,6 +28,14 @@ import { RadiationPage } from '@/features/radiations/RadiationPage';
 const FINANCE: PermissionCheck = { any: ['finance.read', 'finance.declarations'] };
 const PERMIS: PermissionCheck = { any: ['permis.read', 'permis.write', 'permis.decide'] };
 
+/** Entreprises de la personne ouvertes à la version portable (réglage par entreprise). */
+const PortableCompanies = createContext<string[]>([]);
+function useMyPortableCompanies() {
+  const { companies } = useAuth();
+  const ids = useContext(PortableCompanies);
+  return companies.filter((c) => ids.includes(c.company_id));
+}
+
 /** Version portable : téléphone en jeu, connexion par code à usage unique. */
 export function PortableApp() {
   return (
@@ -44,20 +52,27 @@ export function PortableApp() {
 }
 
 function PortableGate() {
-  const { loading, session, profile, can } = useAuth();
-  const [device, setDevice] = useState<{ ok: boolean; error?: string } | null>(null);
+  const { loading, session, profile } = useAuth();
+  const [device, setDevice] = useState<{ ok: boolean; allowed?: boolean; companies?: string[]; error?: string } | null>(null);
   useEffect(() => {
     if (!session) { setDevice(null); return; }
-    void supabase.rpc('portable_ping').then(({ error }) => setDevice(error ? { ok: false, error: error.message } : { ok: true }));
+    void (async () => {
+      const { error } = await supabase.rpc('portable_ping');
+      if (error) { setDevice({ ok: false, error: error.message }); return; }
+      const { data, error: ae } = await supabase.rpc('portable_my_access');
+      const a = data as { allowed?: boolean; companies?: string[] } | null;
+      setDevice(ae ? { ok: false, error: ae.message } : { ok: true, allowed: !!a?.allowed, companies: a?.companies ?? [] });
+    })();
   }, [session]);
 
   if (loading) return <FullPageSpinner />;
   if (!session) return <CodeScreen />;
   if (!device || !profile) return <FullPageSpinner />;
-  if (!device.ok || !can({ any: ['portable.access'] }) || profile.status !== 'approved') {
+  if (!device.ok || !device.allowed || profile.status !== 'approved') {
     return <CodeScreen notice={device.error ?? 'Ce compte n’a plus accès à la version portable.'} reset />;
   }
   return (
+    <PortableCompanies.Provider value={device.companies ?? []}>
     <Routes>
       <Route element={<Shell />}>
         <Route index element={<Home />} />
@@ -84,6 +99,7 @@ function PortableGate() {
         <Route path="*" element={<NotHere />} />
       </Route>
     </Routes>
+    </PortableCompanies.Provider>
   );
 }
 
@@ -131,10 +147,11 @@ function CodeScreen({ notice, reset }: { notice?: string; reset?: boolean }) {
 
 function Shell() {
   const { profile, can, permisDepot, radiationAccess } = useAuth();
+  const myCompanies = useMyPortableCompanies();
   const [leaving, setLeaving] = useState(false);
   const location = useLocation();
   const tabs = [
-    { to: '/impots', match: ['/impots', '/entreprise', '/fiscalite'], label: 'Impôts', icon: Coins, show: can(FINANCE) || can({ any: ['finance.controls', 'companies.manage'] }) },
+    { to: '/impots', match: ['/impots', '/entreprise', '/fiscalite'], label: 'Impôts', icon: Coins, show: can(FINANCE) || can({ any: ['finance.controls', 'companies.manage'] }) || myCompanies.length > 0 },
     { to: '/retentions', match: ['/retentions', '/permis'], label: 'Rétentions', icon: CarFront, show: permisDepot || can(PERMIS) },
     { to: '/radiations', match: ['/radiations'], label: 'Radiations', icon: UserX, show: radiationAccess },
   ].filter((t) => t.show);
@@ -201,12 +218,13 @@ function SubNav() {
 /** Accueil et entrées de section : première page accessible. */
 function Home() {
   const { can, permisDepot, radiationAccess, profile } = useAuth();
+  const myCompanies = useMyPortableCompanies();
   const tiles: { to: string; label: string; text: string; icon: typeof Coins; show: boolean }[] = [
     { to: '/impots', label: 'Impôts', text: 'Entreprises, déclarations, suivi, relances, contrôles', icon: Coins, show: can(FINANCE) || can({ any: ['finance.controls', 'companies.manage'] }) },
     { to: '/retentions', label: 'Rétentions et suspensions', text: 'Déposer un permis, suspensions en cours', icon: CarFront, show: permisDepot || can(PERMIS) },
     { to: '/radiations', label: 'Radiations', text: 'Registre, demandes, décisions', icon: UserX, show: radiationAccess },
   ];
-  const shown = tiles.filter((t) => t.show);
+  const shown = [...tiles.filter((t) => t.show), ...myCompanies.map((c) => ({ to: `/entreprise/${c.company_id}`, label: c.name, text: 'Mon entreprise : fiche, déclarations, impôts', icon: Building2, show: true }))];
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted">Bonjour {profile?.first_name ?? ''}. Les informations sont les mêmes que sur le site principal.</p>
@@ -222,10 +240,11 @@ function Home() {
 
 function NotHere() {
   const { can, permisDepot } = useAuth();
+  const myCompanies = useMyPortableCompanies();
   const { pathname } = useLocation();
   // Entrées de section : redirection vers la première page accessible.
   if (pathname === '/impots') {
-    const to = can({ any: ['finance.read', 'companies.manage'] }) ? '/entreprises' : can(FINANCE) ? '/fiscalite/declarations' : can({ any: ['finance.controls'] }) ? '/fiscalite/controles' : null;
+    const to = can({ any: ['finance.read', 'companies.manage'] }) ? '/entreprises' : can(FINANCE) ? '/fiscalite/declarations' : can({ any: ['finance.controls'] }) ? '/fiscalite/controles' : myCompanies[0] ? (myCompanies.length === 1 ? `/entreprise/${myCompanies[0].company_id}` : '/') : null;
     if (to) return <Navigate to={to} replace />;
   }
   if (pathname === '/retentions') {
