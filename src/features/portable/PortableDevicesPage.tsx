@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { KeyRound, Smartphone, Trash2 } from 'lucide-react';
+import { KeyRound, Settings2, Smartphone, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { useAuth } from '@/auth/AuthProvider';
@@ -7,7 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { AsyncView } from '@/components/ui/AsyncView';
 import { Badge, EmptyState } from '@/components/ui/Feedback';
 import { Button } from '@/components/ui/Button';
-import { ConfirmDialog } from '@/components/ui/Modal';
+import { ConfirmDialog, Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
 import { formatDateTime } from '@/lib/format';
 import { errorMessage } from '@/lib/errors';
@@ -20,8 +20,11 @@ export const PORTABLE_URL = `${window.location.origin}/portable/`;
 export function PortableCards() {
   const { can } = useAuth();
   const toast = useToast();
-  const canUse = can({ any: ['portable.access'] });
+  const access = useQuery(async () => unwrap(await supabase.rpc('portable_my_access')) as { allowed: boolean }, []);
+  const canUse = !!access.data?.allowed;
   const isAdmin = can({ any: ['admin.users'] });
+  const canManage = can({ any: ['admin.permissions'] });
+  const [groups, setGroups] = useState(false);
   const [all, setAll] = useState(false);
   const [code, setCode] = useState<{ code: string; expires_at: string; max_uses: number } | null>(null);
   const [multi, setMulti] = useState(false);
@@ -41,9 +44,14 @@ export function PortableCards() {
     catch (e) { toast('danger', errorMessage(e)); } finally { setBusy(false); }
   };
 
+  if (!canUse && !isAdmin && !canManage) return null;
   return (
     <>
       <div className="contents">
+        {canManage && !canUse && (
+          <Card title="Version portable" description="Accès des services publics et des entreprises." icon={<KeyRound />}>
+            <Button variant="secondary" onClick={() => setGroups(true)}><Settings2 /> Accès par service et entreprise</Button>
+          </Card>)}
         {canUse && (
           <Card title="Version portable" description="Impôts, rétentions et suspensions, radiations depuis le téléphone en jeu." icon={<KeyRound />}>
             <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm text-muted">
@@ -75,6 +83,7 @@ export function PortableCards() {
               <Button loading={busy} onClick={() => void generate()}><KeyRound /> {code ? 'Code expiré : en générer un autre' : 'Générer un code'}</Button>
             )}
             {code && left > 0 && <Button className="mt-3" size="sm" variant="secondary" loading={busy} onClick={() => void generate()}>Nouveau code (annule celui-ci)</Button>}
+            {canManage && <div className="mt-4 border-t border-border pt-3"><Button size="sm" variant="secondary" onClick={() => setGroups(true)}><Settings2 /> Accès par service et entreprise</Button></div>}
           </Card>
         )}
         <Card title={all ? 'Appareils portables (tous les comptes)' : 'Mes appareils portables'} icon={<Smartphone />} actions={isAdmin && (
@@ -93,10 +102,60 @@ export function PortableCards() {
           </AsyncView>
         </Card>
       </div>
+      {groups && <GroupAccessModal onClose={() => setGroups(false)} />}
       <ConfirmDialog open={!!revoke} tone="danger" title="Déconnecter l’appareil" confirmLabel="Déconnecter"
         message={revoke && <>L’appareil <strong>{revoke.label}</strong> sera déconnecté immédiatement. Un nouveau code sera nécessaire pour le reconnecter.</>}
         onClose={() => setRevoke(null)}
         onConfirm={async () => { unwrap(await supabase.rpc('portable_device_revoke', { p_id: revoke!.id })); toast('success', 'Appareil déconnecté'); await q.reload(); }} />
     </>
+  );
+}
+
+interface GroupRow { id: string; name: string; override: boolean | null; members: number }
+interface Groups { categories: { service: boolean; entreprise: boolean }; services: GroupRow[]; companies: GroupRow[] }
+
+/** Accès à la version portable par catégorie, puis service par service et entreprise par entreprise. */
+function GroupAccessModal({ onClose }: { onClose: () => void }) {
+  const toast = useToast();
+  const q = useQuery(async () => unwrap(await supabase.rpc('portable_groups_list')) as Groups, []);
+  const [filter, setFilter] = useState('');
+  const set = async (kind: 'service' | 'entreprise', ref: string | null, enabled: boolean | null) => {
+    try { unwrap(await supabase.rpc('portable_group_set', { p_kind: kind, p_ref: ref, p_enabled: enabled })); await q.reload(); }
+    catch (e) { toast('danger', errorMessage(e)); }
+  };
+  const section = (kind: 'service' | 'entreprise', title: string, all: string, rows: GroupRow[], on: boolean) => {
+    const shown = rows.filter((r) => r.name.toLowerCase().includes(filter.trim().toLowerCase()));
+    return (
+      <section className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2">
+          <p className="text-sm font-semibold">{title}</p>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={on} onChange={(e) => void set(kind, null, e.target.checked)} /> {all}</label>
+        </div>
+        {shown.length === 0 ? <p className="px-1 text-xs text-muted">Aucun résultat.</p> : (
+          <ul className="divide-y divide-border">{shown.map((r) => {
+            const effective = r.override ?? on;
+            return (
+              <li key={r.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+                <div className="min-w-0 flex-1"><p className="font-medium">{r.name}</p><p className="text-xs text-muted">{r.members} membre{r.members > 1 ? 's' : ''}</p></div>
+                <Badge tone={effective ? 'success' : 'neutral'}>{effective ? 'Accès ouvert' : 'Fermé'}</Badge>
+                <select className="field-input w-auto py-1 text-xs" value={r.override === null ? '' : r.override ? 'on' : 'off'}
+                  onChange={(e) => void set(kind, r.id, e.target.value === '' ? null : e.target.value === 'on')}>
+                  <option value="">Comme la catégorie</option><option value="on">Toujours ouvert</option><option value="off">Toujours fermé</option>
+                </select>
+              </li>);
+          })}</ul>)}
+      </section>);
+  };
+  return (
+    <Modal open title="Version portable : accès par service et entreprise" onClose={onClose} size="lg" footer={<Button variant="secondary" onClick={onClose}>Fermer</Button>}>
+      <p className="mb-3 text-sm text-muted">Les membres d’un service public ou d’une entreprise ouverts peuvent générer un code dans Mon espace. Ils ne voient que ce que leurs droits permettent déjà sur le site. Chaque changement est journalisé.</p>
+      <input className="field-input mb-4" placeholder="Rechercher un service ou une entreprise" value={filter} onChange={(e) => setFilter(e.target.value)} />
+      <AsyncView state={q}>{(g) => (
+        <div className="space-y-6">
+          {section('service', 'Services publics', 'Tous les services publics', g.services, g.categories.service)}
+          {section('entreprise', 'Entreprises', 'Toutes les entreprises', g.companies, g.categories.entreprise)}
+        </div>)}
+      </AsyncView>
+    </Modal>
   );
 }
