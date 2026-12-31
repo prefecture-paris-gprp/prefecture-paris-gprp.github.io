@@ -6,7 +6,7 @@ import { useActiveCrisisCount, useMyCrises } from './useMyCrises';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Spinner } from '@/components/ui/Spinner';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { BookOpen, Images, Bell, Siren, Building2, HandHeart, Landmark, ChevronDown, LogOut, Menu, Moon, Repeat, Send, Sun, Truck, UserRound, X } from 'lucide-react';
+import { BookOpen, Images, Bell, Siren, Building2, HandHeart, Landmark, ChevronDown, LogOut, Menu, Moon, Repeat, Send, Sun, Truck, UserRound, X, Smartphone } from 'lucide-react';
 import { useAuth } from '@/auth/AuthProvider';
 import { RoleIdentityForm } from '@/pages/StatusPages';
 import { supabase } from '@/lib/supabase';
@@ -43,7 +43,7 @@ export function Brand({ compact = false }: { compact?: boolean }) {
 
 /** Pastille de profil : photo, prénom NOM, grade — menu personnel. */
 function ProfileChip() {
-  const { profile, gradeName, signOut, companies, associations, budgetAccounts, convoys, isStaff, siteManagerMode, refresh } = useAuth();
+  const { profile, gradeName, signOut, companies, associations, budgetAccounts, convoys, isStaff, siteManagerMode, refresh, portableAccess } = useAuth();
   const [open, setOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -83,6 +83,9 @@ function ProfileChip() {
             {isStaff && <Link role="menuitem" to="/mon-espace" className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
               <UserRound className="h-4 w-4 text-muted" /> Mon espace et ma photo
             </Link>}
+            {portableAccess && <Link role="menuitem" to="/version-portable" className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-surface-2">
+              <Smartphone className="h-4 w-4 text-muted" /> Version portable
+            </Link>}
             {siteManagerMode && <button role="menuitem" type="button" disabled={switching} onClick={async () => {
               setSwitching(true);
               try { await supabase.rpc('site_manager_set_mode', { p_mode: siteManagerMode === 'admin' ? 'rp' : 'admin' }); await refresh(); }
@@ -109,7 +112,7 @@ export function AppShell() {
 }
 
 function Shell() {
-  const { profile, can, companies, associations, budgetAccounts, convoys, isStaff, radiationAccess, permisDepot } = useAuth();
+  const { profile, can, companies, associations, budgetAccounts, convoys, isStaff, radiationAccess, permisDepot, portableAccess } = useAuth();
   const needsIdentity = !!profile?.approved_by_role && (!profile.first_name || !profile.last_name || !profile.external_grade);
   const { unread } = useNotifications(50);
   const [open, setOpen] = useState(false);
@@ -122,7 +125,7 @@ function Shell() {
   const approved = profile?.status === 'approved';
 
   const groups = NAVIGATION.map((g) => ({
-    ...g, items: g.items.filter((i) => i.roleRequest ? !!profile?.approved_by_role : i.permisDepot ? permisDepot : i.radiations ? radiationAccess : !(i.agentOnly && !isStaff) && !(i.partnerOnly && isStaff && companies.length === 0 && associations.length === 0 && budgetAccounts.length === 0) && (i.check ? can(i.check) : i.approvedOnly ? approved && isStaff : true)),
+    ...g, items: g.items.filter((i) => i.roleRequest ? !!profile?.approved_by_role : i.portable ? portableAccess || can({ any: ['admin.permissions'] }) : i.permisDepot ? permisDepot : i.radiations ? radiationAccess : !(i.agentOnly && !isStaff) && !(i.partnerOnly && isStaff && companies.length === 0 && associations.length === 0 && budgetAccounts.length === 0) && (i.check ? can(i.check) : i.approvedOnly ? approved && isStaff : true)),
   })).filter((g) => g.items.length > 0);
 
   const searchPages: SearchPage[] = [

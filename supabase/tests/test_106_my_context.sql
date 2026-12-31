@@ -7,6 +7,7 @@ select tests.ok((public.my_context() -> 'profile' ->> 'id') = (select a from u):
 select tests.ok((public.my_context() -> 'permissions') ? 'finance.read', 'permissions renvoyées');
 select tests.ok(jsonb_typeof(public.my_context() -> 'companies') = 'array', 'entreprises : liste');
 select tests.ok(public.my_context() ? 'permis_depot', 'dépôt de permis renvoyé');
+select tests.ok((public.my_context() ->> 'portable') = 'false', 'accès portable renvoyé (fermé)');
 select tests.logout();
 select public.discord_roles_store((select a from u), '100000000000000601', array['990000000000000601']);
 create temp table t1 as select discord_roles_at from public.profiles where id = (select a from u);

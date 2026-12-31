@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import { CarFront, KeySquare, Mailbox, UserX,
   Eye, Map as MapIcon, Headset, Images, Mail,
-  Activity, AlertOctagon, RadioTower, Globe, IdCard, Inbox, Award, Siren, Banknote, BarChart3, Briefcase, ClipboardCheck, ClipboardList, FileCheck2, HardDriveDownload, SearchCheck, Trophy, BookOpen, Megaphone, PenLine, Database, Landmark, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FilePlus2, FileSpreadsheet, FileText, FileUp, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users, Truck, HandHeart, FileStack } from 'lucide-react';
+  Activity, AlertOctagon, RadioTower, Globe, IdCard, Inbox, Award, Siren, Banknote, BarChart3, Briefcase, ClipboardCheck, ClipboardList, FileCheck2, HardDriveDownload, SearchCheck, Trophy, BookOpen, Megaphone, PenLine, Database, Landmark, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FilePlus2, FileSpreadsheet, FileText, FileUp, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users, Truck, HandHeart, FileStack, Smartphone } from 'lucide-react';
 import type { PermissionCheck } from '@/auth/permissions';
 
 export interface NavItem { to: string; label: string; icon: LucideIcon; check?: PermissionCheck; approvedOnly?: boolean;
@@ -13,6 +13,8 @@ export interface NavItem { to: string; label: string; icon: LucideIcon; check?: 
   radiations?: boolean;
   /** Déclaration de dépôt de permis : rôle Discord autorisé. */
   permisDepot?: boolean;
+  /** Version portable : accès calculé par le serveur (droit, service public, entreprise, rôle). */
+  portable?: boolean;
   /** Compte approuvé par son rôle Discord : demande d'accès complémentaire. */
   roleRequest?: boolean }
 export interface NavGroup { label: string; items: NavItem[] }
@@ -31,6 +33,7 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/documents', label: 'Documents', icon: Library, check: { any: ['documents.read', 'documents.write'] } },
     { to: '/generateur', label: 'Générateur de documents', icon: FilePlus2, check: { any: ['docgen.use', 'docgen.manage'] } },
     { to: '/mon-espace', label: 'Mon espace', icon: UserRound, agentOnly: true },
+    { to: '/version-portable', label: 'Version portable', icon: Smartphone, portable: true },
     { to: '/mes-contrats', label: 'Mes contrats', icon: FileSignature, approvedOnly: true, agentOnly: true },
     { to: '/mes-bulletins', label: 'Mes bulletins de paie', icon: Receipt, approvedOnly: true, agentOnly: true },
     { to: '/autorisations', label: 'Licences et autorisations', icon: FileCheck2 },

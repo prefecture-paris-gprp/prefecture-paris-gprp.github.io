@@ -71,3 +71,37 @@ begin
   ) x
   where not exists (select 1 from public.profiles p where p.discord_id = x.discord_id);
 end $function$;
+
+-- Version portable : page dédiée (/version-portable), visible aussi des services publics et entreprises.
+create or replace function public.my_context()
+returns jsonb language plpgsql stable set search_path = '' as $$
+declare r jsonb := '{}'::jsonb; v_uid uuid := auth.uid(); v jsonb;
+begin
+  if v_uid is null then return r; end if;
+  select to_jsonb(p) into v from public.profiles p where p.id = v_uid; r := r || jsonb_build_object('profile', v);
+  begin r := r || jsonb_build_object('permissions', coalesce((select jsonb_agg(x) from public.my_permissions() x), '[]'::jsonb)); exception when others then null; end;
+  begin r := r || jsonb_build_object('companies', coalesce((select jsonb_agg(to_jsonb(c) || jsonb_build_object('convoyeur', coalesce(co.convoyeur, false)))
+      from public.my_companies() c left join public.companies co on co.id = c.company_id), '[]'::jsonb)); exception when others then null; end;
+  begin r := r || jsonb_build_object('budget_accounts', coalesce((select jsonb_agg(to_jsonb(b)) from public.my_budget_accounts() b), '[]'::jsonb)); exception when others then null; end;
+  begin r := r || jsonb_build_object('convoys', coalesce((select jsonb_agg(to_jsonb(c)) from public.my_convoys() c), '[]'::jsonb)); exception when others then null; end;
+  begin r := r || jsonb_build_object('associations', coalesce((select jsonb_agg(to_jsonb(a)) from public.my_associations() a), '[]'::jsonb)); exception when others then null; end;
+  begin r := r || jsonb_build_object('radiation', public.radiation_me()); exception when others then null; end;
+  begin r := r || jsonb_build_object('permis_depot', public.permis_depot_me()); exception when others then null; end;
+  begin r := r || jsonb_build_object('site_manager', public.site_manager_me()); exception when others then null; end;
+  begin r := r || jsonb_build_object(
+      'grade_name', (select g.name from public.grades g join public.profiles p on p.grade_id = g.id where p.id = v_uid),
+      'service_name', (select s.name from public.services s join public.profiles p on p.service_id = s.id where p.id = v_uid));
+  exception when others then null; end;
+  begin r := r || jsonb_build_object('portable', private.portable_allowed(v_uid)); exception when others then null; end;
+  return r;
+end $$;
+
+create or replace function public.portable_device_register(p_user uuid, p_session uuid, p_label text)
+returns uuid language plpgsql volatile security definer set search_path = '' as $$
+declare v_id uuid; v_label text := left(coalesce(nullif(trim(p_label), ''), 'Téléphone'), 60);
+begin
+  insert into public.portable_devices(user_id, session_id, label) values (p_user, p_session, v_label) returning id into v_id;
+  perform private.audit('portable_device_pair', 'portable_devices', v_id::text, null, jsonb_build_object('user_id', p_user, 'label', v_label), 'securite');
+  perform private.notify(p_user, 'securite', 'Nouvel appareil portable connecté', v_label, '/version-portable', 'high', 'portable_devices', v_id::text);
+  return v_id;
+end $$;

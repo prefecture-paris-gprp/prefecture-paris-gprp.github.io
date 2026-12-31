@@ -15,6 +15,7 @@ import { ManualPage as BudgetManualPage } from '@/features/budget/ManualPage';
 import { ChatBubble } from '@/features/assistance/ChatBubble';
 import { JeanBinocle } from '@/features/jean-binocle/JeanBinocle';
 
+const PortablePage = lazy(() => import('@/features/portable/PortableDevicesPage').then((m) => ({ default: m.PortablePage })));
 const ViewAsPage = lazy(() => import('@/features/admin/ViewAsPage').then((m) => ({ default: m.ViewAsPage })));
 const SecurityAlertPage = lazy(() => import('@/features/security/SecurityAlertPage').then((m) => ({ default: m.SecurityAlertPage })));
 const DashboardPage = lazy(() => import('@/features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })));
@@ -267,7 +268,8 @@ export function AppRoutes() {
           <Route element={<RequirePermission check={{ all: ['finance.rules'] }} />}>
             <Route path="fiscalite/regles/modifier" element={<TaxRulesEditorPage />} />
           </Route>
-          <Route path="appareils-portables" element={<Navigate to="/mon-espace" replace />} />
+          <Route path="appareils-portables" element={<Navigate to="/version-portable" replace />} />
+          <Route path="version-portable" element={<PortablePage />} />
           <Route element={<RequirePermission check={{ any: ['admin.users'] }} />}>
             <Route path="admin/comptes" element={<AccountsPage />} />
             <Route path="admin/comptes/:id" element={<AccountDetailPage />} />
