@@ -4,9 +4,9 @@ import { supabase } from '@/lib/supabase';
 import { deviceLabel } from '@/lib/push';
 import { pageLabel } from '@/lib/pageLabel';
 
-const EVERY_MS = 30_000;
+const EVERY_MS = 60_000;
 
-/** Signale la présence (page en cours, appareil) toutes les 30 s tant que le site est affiché. */
+/** Signale la présence (page en cours, appareil) toutes les 60 s tant que le site est affiché. */
 export function usePresence() {
   const { pathname } = useLocation();
   useEffect(() => {
