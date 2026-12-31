@@ -22,6 +22,7 @@ import { ControlsPage } from '@/features/mgmt/FinanceExtraPages';
 import { PermisPage } from '@/features/permis/PermisPage';
 import { PermisDepotPage } from '@/features/permis/PermisDepotPage';
 import { SuspensionsPage } from '@/features/permis/SuspensionsPage';
+import { HistoriquePage } from '@/features/permis/HistoriquePage';
 import { RadiationsPage } from '@/features/radiations/RadiationsPage';
 import { RadiationPage } from '@/features/radiations/RadiationPage';
 
@@ -94,6 +95,7 @@ function PortableGate() {
         </Route>
         <Route path="permis/depot" element={<PermisDepotPage />} />
         <Route path="permis/suspensions" element={<SuspensionsPage />} />
+        <Route path="permis/historique" element={<HistoriquePage />} />
         <Route path="radiations" element={<RadiationsPage />} />
         <Route path="radiations/:id" element={<RadiationPage />} />
         <Route path="*" element={<NotHere />} />
@@ -203,6 +205,7 @@ function SubNav() {
   ] : section === 'permis' ? [
     { to: '/permis/depot', label: 'Déposer un permis', show: permisDepot },
     { to: '/permis/suspensions', label: 'Suspensions en cours', show: permisDepot },
+    { to: '/permis/historique', label: 'Historique par personne', show: permisDepot },
     { to: '/permis', label: 'Permis de conduire', show: can(PERMIS) },
   ] : [];
   const shown = items.filter((i) => i.show);

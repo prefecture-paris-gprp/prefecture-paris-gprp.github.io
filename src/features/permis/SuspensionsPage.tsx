@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { useAuth } from '@/auth/AuthProvider';
@@ -31,7 +32,7 @@ export function SuspensionsPage() {
         <AsyncView state={q}>{() => rows.length === 0 ? <p className="text-sm text-muted">{search ? 'Aucune suspension en cours pour cette recherche.' : 'Aucune suspension en cours.'}</p> : (
           <ul className="divide-y divide-border">{rows.map((r) => (
             <li key={r.id} className="py-3 text-sm">
-              <div className="flex flex-wrap items-center gap-2"><strong>{r.holder_name}</strong>{r.permit_number && <span className="font-mono text-xs text-muted">Permis {r.permit_number}</span>}
+              <div className="flex flex-wrap items-center gap-2"><Link to={`/permis/historique?q=${encodeURIComponent(r.holder_name)}`} className="font-semibold hover:underline" title="Voir l’historique">{r.holder_name}</Link>{r.permit_number && <span className="font-mono text-xs text-muted">Permis {r.permit_number}</span>}
                 <Badge tone="danger" wrap>Suspendu jusqu’au {formatDateTime(r.suspension_end)}</Badge></div>
               <p className="mt-1"><span className="text-muted">Motif :</span> {INFRACTIONS[r.infraction] ?? r.infraction}{r.motif ? ` — ${r.motif}` : ''}</p>
               <p className="text-xs text-muted">{r.ref} · depuis le {formatDateTime(r.suspension_start)}{r.service ? ` · ${r.service}` : ''}</p>

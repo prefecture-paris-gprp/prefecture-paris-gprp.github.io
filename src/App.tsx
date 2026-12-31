@@ -71,6 +71,7 @@ const IncidentsPage = lazy(() => import('@/features/security/IncidentsPage').the
 const PermisPage = lazy(() => import('@/features/permis/PermisPage').then((m) => ({ default: m.PermisPage })));
 const SiteManagersPage = lazy(() => import('@/features/admin/SiteManagersPage').then((m) => ({ default: m.SiteManagersPage })));
 const PermisDepotPage = lazy(() => import('@/features/permis/PermisDepotPage').then((m) => ({ default: m.PermisDepotPage })));
+const HistoriquePage = lazy(() => import('@/features/permis/HistoriquePage').then((m) => ({ default: m.HistoriquePage })));
 const SuspensionsPage = lazy(() => import('@/features/permis/SuspensionsPage').then((m) => ({ default: m.SuspensionsPage })));
 const RadiationsPage = lazy(() => import('@/features/radiations/RadiationsPage').then((m) => ({ default: m.RadiationsPage })));
 const RadiationPage = lazy(() => import('@/features/radiations/RadiationPage').then((m) => ({ default: m.RadiationPage })));
@@ -183,6 +184,7 @@ export function AppRoutes() {
           </Route>
           <Route path="permis/depot" element={<PermisDepotPage />} />
           <Route path="permis/suspensions" element={<SuspensionsPage />} />
+          <Route path="permis/historique" element={<HistoriquePage />} />
           <Route path="demande-acces" element={<ExtraRequestPage />} />
           <Route path="radiations" element={<RadiationsPage />} />
           <Route path="radiations/:id" element={<RadiationPage />} />

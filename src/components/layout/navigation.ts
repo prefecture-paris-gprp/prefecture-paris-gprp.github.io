@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import { CarFront, KeySquare, Mailbox, UserX,
   Eye, Map as MapIcon, Headset, Images, Mail,
-  Activity, AlertOctagon, RadioTower, Globe, IdCard, Inbox, Award, Siren, Banknote, BarChart3, Briefcase, ClipboardCheck, ClipboardList, FileCheck2, HardDriveDownload, SearchCheck, Trophy, BookOpen, Megaphone, PenLine, Database, Landmark, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FilePlus2, FileSpreadsheet, FileText, FileUp, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users, Truck, HandHeart, FileStack, Smartphone } from 'lucide-react';
+  Activity, AlertOctagon, RadioTower, Globe, IdCard, Inbox, Award, Siren, Banknote, BarChart3, Briefcase, ClipboardCheck, ClipboardList, FileCheck2, HardDriveDownload, SearchCheck, Trophy, BookOpen, Megaphone, PenLine, Database, Landmark, Library, MessagesSquare, Bell, DoorOpen, ShieldAlert, CalendarClock, CalendarDays, Building2, Coins, Receipt, FileSignature, FilePlus2, FileSpreadsheet, FileText, FileUp, LayoutDashboard, ListChecks, Network, Scale, ScrollText, Send, ShieldCheck, UserRound, Users, Truck, HandHeart, FileStack, Smartphone, History } from 'lucide-react';
 import type { PermissionCheck } from '@/auth/permissions';
 
 export interface NavItem { to: string; label: string; icon: LucideIcon; check?: PermissionCheck; approvedOnly?: boolean;
@@ -41,6 +41,7 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/radiations', label: 'Radiations', icon: UserX, radiations: true },
     { to: '/permis/depot', label: 'Déposer un permis', icon: Mailbox, permisDepot: true },
     { to: '/permis/suspensions', label: 'Suspensions en cours', icon: CarFront, permisDepot: true },
+    { to: '/permis/historique', label: 'Historique par personne', icon: History, permisDepot: true },
     { to: '/demande-acces', label: 'Faire une demande d’accès', icon: Send, roleRequest: true },
   ] },
   { label: 'Préfecture', items: [
