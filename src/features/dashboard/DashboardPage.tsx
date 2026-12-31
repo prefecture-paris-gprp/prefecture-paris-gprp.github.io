@@ -12,6 +12,7 @@ import { useNotifications } from '@/features/notifications/useNotifications';
 import { NAVIGATION } from '@/components/layout/navigation';
 import { Alert, EmptyState } from '@/components/ui/Feedback';
 import { Avatar } from '@/components/ui/Avatar';
+import { PortableHomeBanner } from '@/features/portable/PortableTutorial';
 import { formatDateTime, formatPeriod } from '@/lib/format';
 
 /** Chaque widget n'interroge la base que si l'utilisateur possède la permission :
@@ -27,7 +28,7 @@ const head = { count: 'exact' as const, head: true };
 const greeting = () => { const h = new Date().getHours(); return h < 6 || h >= 18 ? 'Bonsoir' : 'Bonjour'; };
 
 export function DashboardPage() {
-  const { profile, can, companies, budgetAccounts, convoys, gradeName, serviceName, isStaff } = useAuth();
+  const { profile, can, companies, budgetAccounts, convoys, gradeName, serviceName, isStaff, portableAccess } = useAuth();
   const { items, unread } = useNotifications(6);
   const approved = profile?.status === 'approved';
   const shortcuts = NAVIGATION.flatMap((g) => g.items).filter((i) => i.to !== '/' && i.check && can(i.check));
@@ -52,6 +53,8 @@ export function DashboardPage() {
       </section>
 
       <GalleryBanner />
+
+      {portableAccess && <PortableHomeBanner />}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Link to="/notifications" className="block h-full rounded-xl transition hover:-translate-y-0.5"><StatCard label="Notifications non lues" value={unread} icon={<Bell />} /></Link>

@@ -11,6 +11,7 @@ import { ConfirmDialog, Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
 import { formatDateTime } from '@/lib/format';
 import { errorMessage } from '@/lib/errors';
+import { PortableTutorial } from './PortableTutorial';
 
 interface Device { id: string; user_id: string; user_name: string | null; label: string; created_at: string; last_seen_at: string; revoked_at: string | null }
 
@@ -23,6 +24,7 @@ export function PortablePage() {
       <PageHeader eyebrow="Mon espace" title="Version portable"
         subtitle="Accès depuis le téléphone en jeu, avec la même base que le site : chaque action est partagée et journalisée." />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2"><PortableCards /></div>
+      <div className="mt-6"><PortableTutorial /></div>
     </>
   );
 }
