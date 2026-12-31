@@ -3,7 +3,7 @@ import { KeyRound, Settings2, Smartphone, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useQuery, unwrap } from '@/lib/useQuery';
 import { useAuth } from '@/auth/AuthProvider';
-import { Card } from '@/components/ui/Card';
+import { Card, PageHeader } from '@/components/ui/Card';
 import { AsyncView } from '@/components/ui/AsyncView';
 import { Badge, EmptyState } from '@/components/ui/Feedback';
 import { Button } from '@/components/ui/Button';
@@ -15,6 +15,17 @@ import { errorMessage } from '@/lib/errors';
 interface Device { id: string; user_id: string; user_name: string | null; label: string; created_at: string; last_seen_at: string; revoked_at: string | null }
 
 export const PORTABLE_URL = `${window.location.origin}/portable/`;
+
+/** Page Version portable (menu) : accessible aussi aux services publics et entreprises. */
+export function PortablePage() {
+  return (
+    <>
+      <PageHeader eyebrow="Mon espace" title="Version portable"
+        subtitle="Accès depuis le téléphone en jeu, avec la même base que le site : chaque action est partagée et journalisée." />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2"><PortableCards /></div>
+    </>
+  );
+}
 
 /** Version portable : code de connexion à usage unique et appareils connectés (Mon espace). */
 export function PortableCards() {

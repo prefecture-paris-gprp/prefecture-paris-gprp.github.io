@@ -132,7 +132,7 @@ function CodeScreen({ notice, reset }: { notice?: string; reset?: boolean }) {
           <div className="leading-tight"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Préfecture de Police</p><p className="font-semibold">Version portable</p></div>
         </div>
         {notice && <div className="mb-3"><Alert tone="warning">{notice}</Alert></div>}
-        <p className="mb-3 text-sm text-muted">Sur le site principal, ouvrez <strong>Mon espace</strong> et générez un code dans « Version portable ». Il ne fonctionne qu’une fois, sur cet appareil.</p>
+        <p className="mb-3 text-sm text-muted">Sur le site principal, ouvrez <strong>Version portable</strong> (menu ou profil) et générez un code. Il ne fonctionne qu’une fois, sur cet appareil.</p>
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
           <TextField label="Code de connexion" value={code} autoComplete="one-time-code" maxLength={9} placeholder="ABCD 2345"
             onChange={(e) => setCode(e.target.value.toUpperCase())} className="field-input font-mono text-lg tracking-[0.2em]" />

@@ -17,8 +17,14 @@ export interface ChatMessage {
 
 export const CONV_COLUMNS = 'id, user_id, user_name, status, assigned_name, created_at, last_message_at, closed_at, closed_by_name, user_read_at, staff_read_at';
 
+// Réglages de l'assistance : gardés 5 minutes (relus par chaque page et par la bulle).
+let configCache: { at: number; value: Promise<ChatConfig> } | null = null;
 export async function chatConfig(): Promise<ChatConfig> {
-  return unwrap(await supabase.rpc('chat_public_config')) as ChatConfig;
+  if (configCache && Date.now() - configCache.at < 300_000) return configCache.value;
+  const value = (async () => unwrap(await supabase.rpc('chat_public_config')) as ChatConfig)();
+  configCache = { at: Date.now(), value };
+  value.catch(() => { configCache = null; });
+  return value;
 }
 
 export async function loadMessages(conversation: string): Promise<ChatMessage[]> {

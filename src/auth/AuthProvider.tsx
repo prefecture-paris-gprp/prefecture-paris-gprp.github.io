@@ -36,6 +36,8 @@ interface AuthState {
   radiationAccess: boolean;
   /** Rôle Discord autorisé à déclarer un permis déposé dans la boîte aux lettres. */
   permisDepot: boolean;
+  /** Accès à la version portable (droit, service public, entreprise ou rôle ouvert). */
+  portableAccess: boolean;
   /** Compte de gestion : mode en cours (« admin » : tous les droits, hors RP ; « rp » : compte habituel). */
   siteManagerMode: 'admin' | 'rp' | null;
   /** Libellés du grade et du service du compte (affichage). */
@@ -87,6 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [permissions, setPermissions] = useState<ReadonlySet<string>>(new Set());
   const [radiationAccess, setRadiationAccess] = useState(false);
   const [permisDepot, setPermisDepot] = useState(false);
+  const [portableAccess, setPortableAccess] = useState(false);
   const [siteManagerMode, setSiteManagerMode] = useState<'admin' | 'rp' | null>(null);
   const lastProviderToken = useRef<string | null>(null);
   const lastRolesRead = useRef(0);
@@ -106,7 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
   const loadInner = async (s: Session | null) => {
     if (!s) {
-      setProfile(null); setPermissions(new Set()); setRadiationAccess(false); setPermisDepot(false); setSiteManagerMode(null); setCompanies([]); setAssociations([]); setBudgetAccounts([]); setConvoys([]); setLoading(false);
+      setProfile(null); setPermissions(new Set()); setRadiationAccess(false); setPermisDepot(false); setPortableAccess(false); setSiteManagerMode(null); setCompanies([]); setAssociations([]); setBudgetAccounts([]); setConvoys([]); setLoading(false);
       return;
     }
     // Une seule requête (my_context) ; ancienne lecture en 9 appels si la fonction est absente.
@@ -114,7 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!ctx.error && ctx.data && typeof ctx.data === 'object' && 'profile' in (ctx.data as object)) {
       const c = ctx.data as { profile: Profile | null; permissions?: string[]; companies?: MyCompany[]; budget_accounts?: MyBudgetAccount[]; convoys?: MyConvoy[];
         associations?: MyAssociation[]; radiation?: { prefecture: string | null; accounts: unknown[] } | null; permis_depot?: boolean;
-        site_manager?: { mode?: 'admin' | 'rp' } | null; grade_name?: string | null; service_name?: string | null };
+        site_manager?: { mode?: 'admin' | 'rp' } | null; grade_name?: string | null; service_name?: string | null; portable?: boolean };
       setError(null);
       setProfile(c.profile ?? null);
       setPermissions(new Set((c.permissions ?? []).map(String)));
@@ -125,6 +128,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const rd = c.radiation ?? null;
       setRadiationAccess(!!rd && (!!rd.prefecture || (rd.accounts?.length ?? 0) > 0));
       setPermisDepot(c.permis_depot === true);
+      setPortableAccess(c.portable === true);
       setSiteManagerMode(c.site_manager?.mode ?? null);
       const approvedAssigned = c.profile?.status === 'approved' && (c.profile.grade_id || c.profile.service_id);
       setLabels(approvedAssigned ? { grade: c.grade_name ?? null, service: c.service_name ?? null } : { grade: null, service: null });
@@ -245,7 +249,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthState>(() => ({
     loading, session, userId, viewAs, profile,
     isStaff: profile?.status === 'approved' && (!!profile.grade_id || !!profile.service_id || permissions.size > 0
-      || ((profile.access_kind ?? 'prefecture') === 'prefecture' && companies.length === 0 && associations.length === 0 && budgetAccounts.length === 0 && convoys.length === 0)), permissions, companies, associations, budgetAccounts, convoys, radiationAccess, permisDepot, siteManagerMode, error, gradeName: labels.grade, serviceName: labels.service,
+      || ((profile.access_kind ?? 'prefecture') === 'prefecture' && companies.length === 0 && associations.length === 0 && budgetAccounts.length === 0 && convoys.length === 0)), permissions, companies, associations, budgetAccounts, convoys, radiationAccess, permisDepot, portableAccess, siteManagerMode, error, gradeName: labels.grade, serviceName: labels.service,
     can: (check) => profile?.status === 'approved' && satisfies(permissions, check),
     refresh: () => load(session),
     signIn: async (returnTo?: string) => {
@@ -269,7 +273,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await supabase.rpc('view_as_stop');
       window.location.assign(`${import.meta.env.BASE_URL}admin/apercu`);
     },
-  }), [loading, session, userId, viewAs, profile, permissions, companies, associations, budgetAccounts, convoys, radiationAccess, permisDepot, siteManagerMode, error, labels, load]);
+  }), [loading, session, userId, viewAs, profile, permissions, companies, associations, budgetAccounts, convoys, radiationAccess, permisDepot, portableAccess, siteManagerMode, error, labels, load]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
