@@ -12,6 +12,7 @@ import { useToast } from '@/components/ui/Toast';
 import { formatDateTime } from '@/lib/format';
 import { errorMessage } from '@/lib/errors';
 import { PortableTutorial } from './PortableTutorial';
+import { PortableLoginCard } from './PortableLoginCard';
 
 interface Device { id: string; user_id: string; user_name: string | null; label: string; created_at: string; last_seen_at: string; revoked_at: string | null }
 
@@ -69,7 +70,7 @@ export function PortableCards() {
           <Card title="Version portable" description="Impôts, rétentions et suspensions, radiations depuis le téléphone en jeu." icon={<KeyRound />}>
             <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm text-muted">
               <li>Sur le téléphone en jeu, ouvrez <span className="font-mono text-ink">{PORTABLE_URL}</span></li>
-              <li>Générez un code ci-dessous et saisissez-le sur le téléphone.</li>
+              <li>Générez un code ci-dessous et saisissez-le sur le téléphone, ou créez votre identifiant de connexion.</li>
               <li>Chaque appareil connecté reste connecté jusqu’à ce que vous le déconnectiez ci-dessous.</li>
             </ol>
             {!(code && left > 0) && (
@@ -114,10 +115,11 @@ export function PortableCards() {
               </li>))}</ul>)}
           </AsyncView>
         </Card>
+        {canUse && <PortableLoginCard />}
       </div>
       {groups && <GroupAccessModal onClose={() => setGroups(false)} />}
       <ConfirmDialog open={!!revoke} tone="danger" title="Déconnecter l’appareil" confirmLabel="Déconnecter"
-        message={revoke && <>L’appareil <strong>{revoke.label}</strong> sera déconnecté immédiatement. Un nouveau code sera nécessaire pour le reconnecter.</>}
+        message={revoke && <>L’appareil <strong>{revoke.label}</strong> sera déconnecté immédiatement. Il faudra un nouveau code ou votre identifiant pour le reconnecter.</>}
         onClose={() => setRevoke(null)}
         onConfirm={async () => { unwrap(await supabase.rpc('portable_device_revoke', { p_id: revoke!.id })); toast('success', 'Appareil déconnecté'); await q.reload(); }} />
     </>
