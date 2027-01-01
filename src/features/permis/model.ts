@@ -20,6 +20,7 @@ export interface Retention {
   suspension_amount: number | null; suspension_unit: DureeUnite | null; suspension_start: string | null; suspension_end: string | null;
   decision_reasons: string | null; decided_at: string | null; decided_by_name: string | null;
   lifted_at: string | null; lifted_by_name: string | null; lift_reason: string | null;
+  modified_at?: string | null; modified_by_name?: string | null; modify_reason?: string | null;
   created_at: string; created_by_name: string | null;
   origin: 'prefecture' | 'boite'; depot_motif: DepotMotif | null; received_at: string | null; received_by_name: string | null;
 }

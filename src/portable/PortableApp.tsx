@@ -160,6 +160,7 @@ function Shell() {
     { to: '/retentions', match: ['/retentions', '/permis'], label: 'Rétentions', icon: CarFront, show: permisDepot || can(PERMIS) },
     { to: '/radiations', match: ['/radiations'], label: 'Radiations', icon: UserX, show: radiationAccess },
   ].filter((t) => t.show);
+  const [ask, setAsk] = useState(false);
   const leave = async () => {
     setLeaving(true);
     try {
@@ -175,9 +176,18 @@ function Shell() {
           <img src="/logo.png" alt="" className="h-7 w-7 object-contain" />
           <span className="truncate text-sm font-semibold">{profile?.rp_name ?? 'Préfecture'}</span>
         </Link>
-        <button type="button" disabled={leaving} onClick={() => { if (window.confirm('Déconnecter cet appareil ? Un nouveau code sera nécessaire.')) void leave(); }}
+        <button type="button" disabled={leaving} onClick={() => setAsk(true)}
           className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs text-danger hover:bg-danger/10"><LogOut className="h-4 w-4" /> Déconnecter</button>
       </header>
+      {ask && (
+        // Confirmation dans la page : le navigateur du téléphone en jeu bloque les fenêtres window.confirm.
+        <div className="border-b border-border bg-danger/5 px-3 py-3 text-sm">
+          <p className="mb-2">Déconnecter cet appareil ? Il faudra ressaisir votre identifiant et votre mot de passe.</p>
+          <div className="flex gap-2">
+            <Button size="sm" variant="danger" loading={leaving} onClick={() => void leave()}>Déconnecter</Button>
+            <Button size="sm" variant="secondary" disabled={leaving} onClick={() => setAsk(false)}>Annuler</Button>
+          </div>
+        </div>)}
       <SubNav />
       <main className="mx-auto w-full max-w-5xl flex-1 px-3 pb-24 pt-4"><Outlet /></main>
       <nav className="fixed inset-x-0 bottom-0 z-30 grid border-t border-border bg-surface" style={{ gridTemplateColumns: `repeat(${Math.max(tabs.length, 1)}, minmax(0, 1fr))` }}>

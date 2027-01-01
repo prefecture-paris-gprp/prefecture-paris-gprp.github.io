@@ -181,6 +181,7 @@ function RetentionDetail({ r, all, history, canWrite, canDecide, onClose, onEdit
   const toast = useToast();
   const [deciding, setDeciding] = useState(false);
   const [lifting, setLifting] = useState(false);
+  const [modifying, setModifying] = useState(false);
   const [receiving, setReceiving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [merging, setMerging] = useState(false);
@@ -190,6 +191,7 @@ function RetentionDetail({ r, all, history, canWrite, canDecide, onClose, onEdit
     <>
       <Modal open size="lg" title={`Rétention ${r.ref}`} onClose={onClose} footer={<>
         {canWrite && r.status === 'en_attente' && <Button variant="secondary" onClick={onEdit}><Pencil /> Modifier</Button>}
+        {canDecide && r.status === 'traitee' && <Button variant="secondary" onClick={() => setModifying(true)}>Modifier la sanction</Button>}
         {canDecide && (e === 'suspendu' || e === 'interdit') && <Button variant="secondary" onClick={() => setLifting(true)}>{e === 'interdit' ? 'Lever l’interdiction' : 'Lever la suspension'}</Button>}
         {(canWrite || canDecide) && dansLaBoite(r) && <Button variant="secondary" onClick={() => setReceiving(true)}>Récupéré dans la boîte</Button>}
         {canDecide && r.status === 'en_attente' && <Button onClick={() => setDeciding(true)}>{r.depot_motif === 'trouve' ? 'Traiter le dépôt' : 'Traiter la rétention'}</Button>}
@@ -213,6 +215,7 @@ function RetentionDetail({ r, all, history, canWrite, canDecide, onClose, onEdit
               {avecDuree(r.decision) && <>{r.decision === 'annulation' ? 'Interdiction de conduire du' : 'Du'} {formatDateTime(r.suspension_start)} au {formatDateTime(r.suspension_end)}.{r.decision === 'annulation' ? ' Le permis devra ensuite être repassé.' : ''}<br /></>}
               <strong>Motifs :</strong> {r.decision_reasons}<br />
               <span className="text-xs">Décision de {r.decided_by_name ?? '—'} le {formatDateTime(r.decided_at)}</span>
+              {r.modified_at && <><br /><span className="text-xs">Sanction modifiée par {r.modified_by_name ?? '—'} le {formatDateTime(r.modified_at)} : {r.modify_reason}</span></>}
               {r.lifted_at && <><br /><strong>{r.decision === 'annulation' ? 'Interdiction levée' : 'Suspension levée'}</strong> le {formatDateTime(r.lifted_at)} par {r.lifted_by_name} : {r.lift_reason}</>}
             </Alert>)}
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
@@ -244,6 +247,7 @@ function RetentionDetail({ r, all, history, canWrite, canDecide, onClose, onEdit
       {merging && <MergeModal r={r} all={all} suggested={history} onClose={() => setMerging(false)} onDone={async (keep) => { setMerging(false); await onGone(keep); }} />}
       {receiving && <ReceiveModal r={r} onClose={() => setReceiving(false)} onDone={async () => { setReceiving(false); await onChanged(); }} />}
       {deciding && <DecisionModal r={r} onClose={() => setDeciding(false)} onDone={async () => { setDeciding(false); await onChanged(); }} />}
+      {modifying && <DecisionModal r={r} edit onClose={() => setModifying(false)} onDone={async () => { setModifying(false); await onChanged(); }} />}
       {lifting && <ConfirmDialog open title={r.decision === 'annulation' ? 'Lever l’interdiction de conduire' : 'Lever la suspension'} reason="required"
         message={r.decision === 'annulation' ? `${r.holder_name} peut de nouveau repasser son permis ; le permis annulé reste annulé.` : `Le permis de ${r.holder_name} redevient valide immédiatement.`}
         onClose={() => setLifting(false)} onConfirm={async (reason) => {
@@ -253,32 +257,35 @@ function RetentionDetail({ r, all, history, canWrite, canDecide, onClose, onEdit
   );
 }
 
-function DecisionModal({ r, onClose, onDone }: { r: Retention; onClose: () => void; onDone: () => Promise<void> }) {
+function DecisionModal({ r, edit = false, onClose, onDone }: { r: Retention; edit?: boolean; onClose: () => void; onDone: () => Promise<void> }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const [decision, setDecision] = useState<Decision>(r.depot_motif === 'trouve' ? 'annulee' : 'suspension');
-  const [amount, setAmount] = useState('1');
-  const [unit, setUnit] = useState<DureeUnite>('mois');
-  const [start, setStart] = useState(toLocalInput(r.retained_at));
-  const [reasons, setReasons] = useState('');
+  const [decision, setDecision] = useState<Decision>(edit && r.decision ? r.decision : r.depot_motif === 'trouve' ? 'annulee' : 'suspension');
+  const [amount, setAmount] = useState(edit && r.suspension_amount ? String(r.suspension_amount) : '1');
+  const [unit, setUnit] = useState<DureeUnite>(edit && r.suspension_unit ? r.suspension_unit : 'mois');
+  const [start, setStart] = useState(toLocalInput(edit && r.suspension_start ? r.suspension_start : r.retained_at));
+  const [reasons, setReasons] = useState(edit ? r.decision_reasons ?? '' : '');
+  const [why, setWhy] = useState('');
   const n = Number.parseInt(amount, 10);
   const okAmount = Number.isFinite(n) && n >= 1 && n <= 1000;
   const end = okAmount && start ? suspensionEnd(new Date(start), n, unit) : null;
   const submit = async () => {
     setBusy(true);
     try {
-      unwrap(await supabase.rpc('permis_retention_decide', { p_id: r.id, p_decision: decision, p_reasons: reasons,
+      const args = { p_id: r.id, p_decision: decision, p_reasons: reasons,
         p_amount: avecDuree(decision) ? n : null, p_unit: avecDuree(decision) ? unit : null,
-        p_start: avecDuree(decision) ? new Date(start).toISOString() : null }));
+        p_start: avecDuree(decision) ? new Date(start).toISOString() : null };
+      if (edit) { unwrap(await supabase.rpc('permis_retention_modify', { ...args, p_why: why })); toast('success', 'Sanction modifiée'); await onDone(); return; }
+      unwrap(await supabase.rpc('permis_retention_decide', args));
       toast('success', decision === 'annulee' ? 'Rétention annulée' : decision === 'annulation' ? 'Permis annulé avec interdiction de conduire' : 'Suspension prononcée'); await onDone();
     } catch (e) { toast('danger', errorMessage(e)); } finally { setBusy(false); }
   };
   return (
-    <Modal open title={`Traiter la rétention ${r.ref}`} onClose={onClose} footer={<>
+    <Modal open title={edit ? `Modifier la sanction ${r.ref}` : `Traiter la rétention ${r.ref}`} onClose={onClose} footer={<>
       <Button variant="secondary" onClick={onClose}>Retour</Button>
       <Button variant={avecDuree(decision) ? 'danger' : 'primary'} loading={busy}
-        disabled={reasons.trim().length < 3 || (avecDuree(decision) && (!okAmount || !start))} onClick={() => void submit()}>
-        {decision === 'annulee' ? 'Annuler la rétention' : decision === 'annulation' ? 'Annuler le permis' : 'Prononcer la suspension'}</Button></>}>
+        disabled={reasons.trim().length < 3 || (edit && why.trim().length < 3) || (avecDuree(decision) && (!okAmount || !start))} onClick={() => void submit()}>
+        {edit ? 'Enregistrer la modification' : decision === 'annulee' ? 'Annuler la rétention' : decision === 'annulation' ? 'Annuler le permis' : 'Prononcer la suspension'}</Button></>}>
       <p className="mb-3 text-sm"><strong>{r.holder_name}</strong> · {INFRACTIONS[r.infraction]} · {formatDateTime(r.retained_at)}</p>
       <fieldset className="mb-3 grid gap-2 sm:grid-cols-3">
         <legend className="mb-1 text-sm font-medium">Décision</legend>
@@ -299,6 +306,8 @@ function DecisionModal({ r, onClose, onDone }: { r: Retention; onClose: () => vo
         </div>)}
       <TextArea label="Motifs de la décision" required rows={4} value={reasons} onChange={(e) => setReasons(e.target.value)} maxLength={4000}
         hint={decision === 'annulee' ? 'Ex. : vice de procédure, dépistage négatif…' : decision === 'annulation' ? 'Ex. : récidive d’alcoolémie, homicide involontaire…' : 'Ex. : alcoolémie délictuelle, récidive…'} />
+      {edit && <div className="mt-3"><TextArea label="Motif de la modification" required rows={2} value={why} onChange={(e) => setWhy(e.target.value)} maxLength={2000}
+        hint="Ex. : recours accepté, erreur de saisie, récidive constatée… Inscrit au journal avec l’ancienne sanction." /></div>}
     </Modal>
   );
 }
