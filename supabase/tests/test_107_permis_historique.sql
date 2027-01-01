@@ -23,3 +23,12 @@ select tests.logout();
 select tests.login((select civ from u));
 select tests.throws($$select * from public.permis_historique('historique')$$, 'sans rôle : refusé', '42501');
 select tests.logout();
+-- Annulation du permis avec interdiction de conduire
+select tests.login((select chef from u));
+select public.permis_retention_decide((select b from k), 'annulation', 'Récidive grave', 6, 'mois');
+select tests.ok((select decision = 'annulation' and suspension_end > suspension_start from public.permis_retentions where id = (select b from k)), 'annulation avec interdiction enregistrée');
+select tests.throws($$select public.permis_retention_decide((select c from k), 'annulation', 'Sans durée')$$, 'annulation : durée obligatoire', '22023');
+select tests.ok(exists (select 1 from public.permis_suspensions_en_cours() where id = (select b from k) and decision = 'annulation'), 'interdiction en cours listée');
+select public.permis_suspension_lift((select b from k), 'Grâce');
+select tests.ok(not exists (select 1 from public.permis_suspensions_en_cours() where id = (select b from k)), 'interdiction levée : plus listée');
+select tests.logout();

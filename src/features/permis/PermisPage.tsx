@@ -13,13 +13,13 @@ import { DataTable } from '@/components/ui/DataTable';
 import { useToast } from '@/components/ui/Toast';
 import { errorMessage } from '@/lib/errors';
 import { formatDate, formatDateTime } from '@/lib/format';
-import { DEPOT_MOTIFS, ETATS, INFRACTIONS, UNITES, dansLaBoite, permisNorm, dureeText, etat, suspensionEnd, type DureeUnite, type Etat, type Infraction, type Retention } from './model';
+import { DEPOT_MOTIFS, ETATS, INFRACTIONS, UNITES, avecDuree, dansLaBoite, permisNorm, dureeText, etat, suspensionEnd, type Decision, type DureeUnite, type Etat, type Infraction, type Retention } from './model';
 
 type Filtre = 'boite' | 'en_attente' | 'traitees' | 'suspendus' | 'toutes';
 const FILTRES: { v: Filtre; label: string; keep: (e: Etat, r: Retention) => boolean }[] = [
   { v: 'boite', label: 'Dans la boîte aux lettres', keep: (_e, r) => dansLaBoite(r) },
   { v: 'en_attente', label: 'En attente', keep: (e) => e === 'en_attente' },
-  { v: 'suspendus', label: 'Suspensions en cours', keep: (e) => e === 'suspendu' },
+  { v: 'suspendus', label: 'Suspensions et interdictions en cours', keep: (e) => e === 'suspendu' || e === 'interdit' },
   { v: 'traitees', label: 'Traitées', keep: (e) => e !== 'en_attente' },
   { v: 'toutes', label: 'Toutes', keep: () => true },
 ];
@@ -97,7 +97,7 @@ export function PermisPage() {
           { key: 's', header: 'Statut', value: (r) => ETATS[etat(r)].label, render: (r) => {
             const e = etat(r);
             return <span><Badge tone={ETATS[e].tone} wrap>{ETATS[e].label}</Badge>
-              {e === 'suspendu' && <span className="mt-0.5 block text-xs text-muted">jusqu’au {formatDateTime(r.suspension_end)}</span>}</span>;
+              {(e === 'suspendu' || e === 'interdit') && <span className="mt-0.5 block text-xs text-muted">jusqu’au {formatDateTime(r.suspension_end)}</span>}</span>;
           } },
           { key: 'd', header: 'Rétention', value: (r) => r.retained_at, render: (r) => formatDateTime(r.retained_at) },
           { key: 'i', header: 'Infraction', value: (r) => `${INFRACTIONS[r.infraction]} ${r.facts}`, render: (r) => INFRACTIONS[r.infraction] },
@@ -190,7 +190,7 @@ function RetentionDetail({ r, all, history, canWrite, canDecide, onClose, onEdit
     <>
       <Modal open size="lg" title={`Rétention ${r.ref}`} onClose={onClose} footer={<>
         {canWrite && r.status === 'en_attente' && <Button variant="secondary" onClick={onEdit}><Pencil /> Modifier</Button>}
-        {canDecide && e === 'suspendu' && <Button variant="secondary" onClick={() => setLifting(true)}>Lever la suspension</Button>}
+        {canDecide && (e === 'suspendu' || e === 'interdit') && <Button variant="secondary" onClick={() => setLifting(true)}>{e === 'interdit' ? 'Lever l’interdiction' : 'Lever la suspension'}</Button>}
         {(canWrite || canDecide) && dansLaBoite(r) && <Button variant="secondary" onClick={() => setReceiving(true)}>Récupéré dans la boîte</Button>}
         {canDecide && r.status === 'en_attente' && <Button onClick={() => setDeciding(true)}>{r.depot_motif === 'trouve' ? 'Traiter le dépôt' : 'Traiter la rétention'}</Button>}
         {canDecide && <Button variant="secondary" onClick={() => setMerging(true)}><Link2 /> Rattacher</Button>}
@@ -206,12 +206,14 @@ function RetentionDetail({ r, all, history, canWrite, canDecide, onClose, onEdit
               {r.received_at && <><br />Récupéré par {r.received_by_name ?? '—'} le {formatDateTime(r.received_at)}{r.locker ? ` — casier ${r.locker}` : ''}.</>}
             </Alert>)}
           {r.status === 'traitee' && (
-            <Alert tone={r.decision === 'annulee' ? 'success' : e === 'suspendu' ? 'danger' : 'info'}
-              title={r.decision === 'annulee' ? (r.depot_motif === 'trouve' ? 'Permis trouvé : restitué' : 'Rétention annulée : permis restitué') : `Suspension de ${dureeText(r.suspension_amount ?? 0, r.suspension_unit ?? 'jours')}`}>
-              {r.decision === 'suspension' && <>Du {formatDateTime(r.suspension_start)} au {formatDateTime(r.suspension_end)}.<br /></>}
+            <Alert tone={r.decision === 'annulee' ? 'success' : e === 'suspendu' || e === 'interdit' ? 'danger' : 'info'}
+              title={r.decision === 'annulee' ? (r.depot_motif === 'trouve' ? 'Permis trouvé : restitué' : 'Rétention annulée : permis restitué')
+                : r.decision === 'annulation' ? `Permis annulé — interdiction de conduire de ${dureeText(r.suspension_amount ?? 0, r.suspension_unit ?? 'jours')}`
+                : `Suspension de ${dureeText(r.suspension_amount ?? 0, r.suspension_unit ?? 'jours')}`}>
+              {avecDuree(r.decision) && <>{r.decision === 'annulation' ? 'Interdiction de conduire du' : 'Du'} {formatDateTime(r.suspension_start)} au {formatDateTime(r.suspension_end)}.{r.decision === 'annulation' ? ' Le permis devra ensuite être repassé.' : ''}<br /></>}
               <strong>Motifs :</strong> {r.decision_reasons}<br />
               <span className="text-xs">Décision de {r.decided_by_name ?? '—'} le {formatDateTime(r.decided_at)}</span>
-              {r.lifted_at && <><br /><strong>Suspension levée</strong> le {formatDateTime(r.lifted_at)} par {r.lifted_by_name} : {r.lift_reason}</>}
+              {r.lifted_at && <><br /><strong>{r.decision === 'annulation' ? 'Interdiction levée' : 'Suspension levée'}</strong> le {formatDateTime(r.lifted_at)} par {r.lifted_by_name} : {r.lift_reason}</>}
             </Alert>)}
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
             {row('Titulaire', <strong>{r.holder_name}</strong>)}
@@ -242,9 +244,10 @@ function RetentionDetail({ r, all, history, canWrite, canDecide, onClose, onEdit
       {merging && <MergeModal r={r} all={all} suggested={history} onClose={() => setMerging(false)} onDone={async (keep) => { setMerging(false); await onGone(keep); }} />}
       {receiving && <ReceiveModal r={r} onClose={() => setReceiving(false)} onDone={async () => { setReceiving(false); await onChanged(); }} />}
       {deciding && <DecisionModal r={r} onClose={() => setDeciding(false)} onDone={async () => { setDeciding(false); await onChanged(); }} />}
-      {lifting && <ConfirmDialog open title="Lever la suspension" reason="required" message={`Le permis de ${r.holder_name} redevient valide immédiatement.`}
+      {lifting && <ConfirmDialog open title={r.decision === 'annulation' ? 'Lever l’interdiction de conduire' : 'Lever la suspension'} reason="required"
+        message={r.decision === 'annulation' ? `${r.holder_name} peut de nouveau repasser son permis ; le permis annulé reste annulé.` : `Le permis de ${r.holder_name} redevient valide immédiatement.`}
         onClose={() => setLifting(false)} onConfirm={async (reason) => {
-          unwrap(await supabase.rpc('permis_suspension_lift', { p_id: r.id, p_reason: reason })); toast('success', 'Suspension levée'); await onChanged();
+          unwrap(await supabase.rpc('permis_suspension_lift', { p_id: r.id, p_reason: reason })); toast('success', r.decision === 'annulation' ? 'Interdiction levée' : 'Suspension levée'); await onChanged();
         }} />}
     </>
   );
@@ -253,7 +256,7 @@ function RetentionDetail({ r, all, history, canWrite, canDecide, onClose, onEdit
 function DecisionModal({ r, onClose, onDone }: { r: Retention; onClose: () => void; onDone: () => Promise<void> }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const [decision, setDecision] = useState<'annulee' | 'suspension'>(r.depot_motif === 'trouve' ? 'annulee' : 'suspension');
+  const [decision, setDecision] = useState<Decision>(r.depot_motif === 'trouve' ? 'annulee' : 'suspension');
   const [amount, setAmount] = useState('1');
   const [unit, setUnit] = useState<DureeUnite>('mois');
   const [start, setStart] = useState(toLocalInput(r.retained_at));
@@ -265,37 +268,37 @@ function DecisionModal({ r, onClose, onDone }: { r: Retention; onClose: () => vo
     setBusy(true);
     try {
       unwrap(await supabase.rpc('permis_retention_decide', { p_id: r.id, p_decision: decision, p_reasons: reasons,
-        p_amount: decision === 'suspension' ? n : null, p_unit: decision === 'suspension' ? unit : null,
-        p_start: decision === 'suspension' ? new Date(start).toISOString() : null }));
-      toast('success', decision === 'annulee' ? 'Rétention annulée' : 'Suspension prononcée'); await onDone();
+        p_amount: avecDuree(decision) ? n : null, p_unit: avecDuree(decision) ? unit : null,
+        p_start: avecDuree(decision) ? new Date(start).toISOString() : null }));
+      toast('success', decision === 'annulee' ? 'Rétention annulée' : decision === 'annulation' ? 'Permis annulé avec interdiction de conduire' : 'Suspension prononcée'); await onDone();
     } catch (e) { toast('danger', errorMessage(e)); } finally { setBusy(false); }
   };
   return (
     <Modal open title={`Traiter la rétention ${r.ref}`} onClose={onClose} footer={<>
       <Button variant="secondary" onClick={onClose}>Retour</Button>
-      <Button variant={decision === 'suspension' ? 'danger' : 'primary'} loading={busy}
-        disabled={reasons.trim().length < 3 || (decision === 'suspension' && (!okAmount || !start))} onClick={() => void submit()}>
-        {decision === 'annulee' ? 'Annuler la rétention' : 'Prononcer la suspension'}</Button></>}>
+      <Button variant={avecDuree(decision) ? 'danger' : 'primary'} loading={busy}
+        disabled={reasons.trim().length < 3 || (avecDuree(decision) && (!okAmount || !start))} onClick={() => void submit()}>
+        {decision === 'annulee' ? 'Annuler la rétention' : decision === 'annulation' ? 'Annuler le permis' : 'Prononcer la suspension'}</Button></>}>
       <p className="mb-3 text-sm"><strong>{r.holder_name}</strong> · {INFRACTIONS[r.infraction]} · {formatDateTime(r.retained_at)}</p>
-      <fieldset className="mb-3 grid gap-2 sm:grid-cols-2">
+      <fieldset className="mb-3 grid gap-2 sm:grid-cols-3">
         <legend className="mb-1 text-sm font-medium">Décision</legend>
-        {([['annulee', r.depot_motif === 'trouve' ? 'Restituer le permis' : 'Annuler la rétention', 'Le permis est restitué.'], ['suspension', 'Suspendre le permis', 'Pour une durée à préciser.']] as const).map(([v, l, h]) => (
+        {([['annulee', r.depot_motif === 'trouve' ? 'Restituer le permis' : 'Annuler la rétention', 'Le permis est restitué.'], ['suspension', 'Suspendre le permis', 'Pour une durée à préciser.'], ['annulation', 'Annuler le permis', 'Avec interdiction de conduire d’une durée à préciser.']] as const).map(([v, l, h]) => (
           <label key={v} className={`flex cursor-pointer gap-2 rounded-lg border p-3 text-sm ${decision === v ? 'border-primary bg-primary-soft/40' : 'border-border'}`}>
             <input type="radio" name="decision" checked={decision === v} onChange={() => setDecision(v)} />
             <span><span className="font-medium">{l}</span><br /><span className="text-xs text-muted">{h}</span></span>
           </label>))}
       </fieldset>
-      {decision === 'suspension' && (
+      {avecDuree(decision) && (
         <div className="mb-3 grid gap-3 sm:grid-cols-3">
           <TextField label="Durée" type="number" min={1} max={1000} required value={amount} onChange={(e) => setAmount(e.target.value)} error={okAmount ? undefined : 'Entre 1 et 1000'} />
           <SelectField label="Unité" value={unit} onChange={(e) => setUnit(e.target.value as DureeUnite)}>
             {Object.entries(UNITES).map(([k, [, pl]]) => <option key={k} value={k}>{pl}</option>)}
           </SelectField>
           <TextField label="À compter du" type="datetime-local" required value={start} onChange={(e) => setStart(e.target.value)} />
-          {end && <p className="text-sm sm:col-span-3"><CarFront className="mr-1 inline h-4 w-4" aria-hidden />Suspension de <strong>{dureeText(n, unit)}</strong>, jusqu’au <strong>{formatDateTime(end.toISOString())}</strong>.</p>}
+          {end && <p className="text-sm sm:col-span-3"><CarFront className="mr-1 inline h-4 w-4" aria-hidden />{decision === 'annulation' ? 'Interdiction de conduire de' : 'Suspension de'} <strong>{dureeText(n, unit)}</strong>, jusqu’au <strong>{formatDateTime(end.toISOString())}</strong>.</p>}
         </div>)}
       <TextArea label="Motifs de la décision" required rows={4} value={reasons} onChange={(e) => setReasons(e.target.value)} maxLength={4000}
-        hint={decision === 'annulee' ? 'Ex. : vice de procédure, dépistage négatif…' : 'Ex. : alcoolémie délictuelle, récidive…'} />
+        hint={decision === 'annulee' ? 'Ex. : vice de procédure, dépistage négatif…' : decision === 'annulation' ? 'Ex. : récidive d’alcoolémie, homicide involontaire…' : 'Ex. : alcoolémie délictuelle, récidive…'} />
     </Modal>
   );
 }
@@ -430,7 +433,7 @@ function MergeModal({ r, all, suggested, onClose, onDone }: { r: Retention; all:
           </fieldset>
           <div className="grid gap-3 sm:grid-cols-2">{card(keep, 'Gardée', 'success')}{card(remove, 'Supprimée', 'danger')}</div>
           {remove?.status === 'traitee' && <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={take} onChange={(ev) => setTake(ev.target.checked)} />
-            <span>Reprendre la décision de la fiche supprimée ({ETATS[etat(remove)].label}{remove.decision === 'suspension' && remove.suspension_end ? ` jusqu’au ${formatDateTime(remove.suspension_end)}` : ''})</span></label>}
+            <span>Reprendre la décision de la fiche supprimée ({ETATS[etat(remove)].label}{avecDuree(remove.decision) && remove.suspension_end ? ` jusqu’au ${formatDateTime(remove.suspension_end)}` : ''})</span></label>}
           <p className="text-xs text-muted">La fiche gardée récupère aussi les informations qui lui manquent (casier, photo, n° de permis…). La fiche supprimée reste conservée dans le journal d’audit.</p>
         </>}
       </div>

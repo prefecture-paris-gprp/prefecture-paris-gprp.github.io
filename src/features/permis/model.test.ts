@@ -15,6 +15,8 @@ describe('permis de conduire', () => {
     expect(etat({ status: 'traitee', decision: 'suspension', suspension_end: '2026-07-01T00:00:00Z', lifted_at: null }, now)).toBe('suspendu');
     expect(etat({ status: 'traitee', decision: 'suspension', suspension_end: '2026-05-01T00:00:00Z', lifted_at: null }, now)).toBe('terminee');
     expect(etat({ status: 'traitee', decision: 'suspension', suspension_end: '2026-07-01T00:00:00Z', lifted_at: '2026-05-20T00:00:00Z' }, now)).toBe('levee');
+    expect(etat({ status: 'traitee', decision: 'annulation', suspension_end: '2026-07-01T00:00:00Z', lifted_at: null }, now)).toBe('interdit');
+    expect(etat({ status: 'traitee', decision: 'annulation', suspension_end: '2026-05-01T00:00:00Z', lifted_at: null }, now)).toBe('annule');
   });
   it('accorde les unités', () => {
     expect(dureeText(1, 'jours')).toBe('1 jour');
