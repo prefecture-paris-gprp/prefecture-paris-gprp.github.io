@@ -3,6 +3,10 @@
 export type Infraction = 'alcool' | 'stupefiants' | 'exces_vitesse' | 'refus_obtemperer' | 'delit_fuite' | 'conduite_dangereuse' | 'telephone' | 'autre';
 export type DureeUnite = 'heures' | 'jours' | 'semaines' | 'mois';
 export type DepotMotif = 'trouve' | 'retention';
+/** annulee : rétention annulée (permis restitué) ; annulation : permis annulé avec interdiction de conduire. */
+export type Decision = 'annulee' | 'suspension' | 'annulation';
+/** Décision assortie d'une durée (suspension ou interdiction de conduire). */
+export const avecDuree = (d: Decision | null | undefined) => d === 'suspension' || d === 'annulation';
 
 export const DEPOT_MOTIFS: Record<DepotMotif, string> = { trouve: 'Permis trouvé', retention: 'Rétention' };
 
@@ -12,7 +16,7 @@ export const dansLaBoite = (r: Pick<Retention, 'origin' | 'received_at'>) => r.o
 export interface Retention {
   id: string; ref: string; holder_name: string; holder_birth: string | null; holder_phone: string | null; permit_number: string | null;
   vehicle: string | null; locker: string | null; photo_path: string | null; retained_at: string; place: string | null; service: string | null; officer: string | null;
-  infraction: Infraction; facts: string; status: 'en_attente' | 'traitee'; decision: 'annulee' | 'suspension' | null;
+  infraction: Infraction; facts: string; status: 'en_attente' | 'traitee'; decision: Decision | null;
   suspension_amount: number | null; suspension_unit: DureeUnite | null; suspension_start: string | null; suspension_end: string | null;
   decision_reasons: string | null; decided_at: string | null; decided_by_name: string | null;
   lifted_at: string | null; lifted_by_name: string | null; lift_reason: string | null;
@@ -45,13 +49,15 @@ export function suspensionEnd(start: Date, n: number, u: DureeUnite): Date {
   return d;
 }
 
-export type Etat = 'en_attente' | 'annulee' | 'suspendu' | 'levee' | 'terminee';
+export type Etat = 'en_attente' | 'annulee' | 'suspendu' | 'levee' | 'terminee' | 'interdit' | 'annule';
 
 export function etat(r: Pick<Retention, 'status' | 'decision' | 'suspension_end' | 'lifted_at'>, now = new Date()): Etat {
   if (r.status === 'en_attente') return 'en_attente';
   if (r.decision === 'annulee') return 'annulee';
+  const enCours = !r.lifted_at && !!r.suspension_end && new Date(r.suspension_end) > now;
+  if (r.decision === 'annulation') return enCours ? 'interdit' : 'annule';
   if (r.lifted_at) return 'levee';
-  return r.suspension_end && new Date(r.suspension_end) > now ? 'suspendu' : 'terminee';
+  return enCours ? 'suspendu' : 'terminee';
 }
 
 export const ETATS: Record<Etat, { label: string; tone: 'warning' | 'neutral' | 'danger' | 'success' | 'info' }> = {
@@ -60,4 +66,6 @@ export const ETATS: Record<Etat, { label: string; tone: 'warning' | 'neutral' | 
   suspendu: { label: 'Traitée — permis suspendu', tone: 'danger' },
   levee: { label: 'Traitée — suspension levée', tone: 'info' },
   terminee: { label: 'Traitée — suspension terminée', tone: 'neutral' },
+  interdit: { label: 'Permis annulé — interdiction de conduire', tone: 'danger' },
+  annule: { label: 'Permis annulé — interdiction terminée', tone: 'neutral' },
 };
