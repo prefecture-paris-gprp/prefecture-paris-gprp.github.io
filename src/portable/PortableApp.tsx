@@ -105,27 +105,34 @@ function PortableGate() {
   );
 }
 
-/** Saisie du code généré sur le site principal. */
+/** Connexion de l'appareil : identifiant + mot de passe (créés sur le site) ou code généré sur le site. */
 function CodeScreen({ notice, reset }: { notice?: string; reset?: boolean }) {
+  const [mode, setMode] = useState<'login' | 'code'>(() => { try { return localStorage.getItem('portable-mode') === 'code' ? 'code' : 'login'; } catch { return 'login'; } });
   const [code, setCode] = useState('');
+  const [login, setLogin] = useState('');
+  const [password, setPassword] = useState('');
   const [label, setLabel] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { if (reset) void supabase.auth.signOut({ scope: 'local' }); }, [reset]);
+  const choose = (m: 'login' | 'code') => { setMode(m); setError(null); try { localStorage.setItem('portable-mode', m); } catch { /* stockage indisponible */ } };
   const submit = async () => {
     setBusy(true); setError(null);
     try {
-      const { data, error: fe } = await supabase.functions.invoke('portable-pair', { body: { code, label } });
+      const body = mode === 'login' ? { login, password, label } : { code, label };
+      const { data, error: fe } = await supabase.functions.invoke('portable-pair', { body });
       const d = data as { access_token?: string; refresh_token?: string; error?: string } | null;
       if (!d?.access_token || !d.refresh_token) {
         let msg = d?.error ?? null;
         if (!msg && fe && 'context' in fe) { try { msg = ((await (fe.context as Response).json()) as { error?: string }).error ?? null; } catch { /* réponse illisible */ } }
-        throw new Error(msg ?? 'Code invalide ou expiré');
+        throw new Error(msg ?? (mode === 'login' ? 'Identifiant ou mot de passe incorrect' : 'Code invalide ou expiré'));
       }
       const { error: se } = await supabase.auth.setSession({ access_token: d.access_token, refresh_token: d.refresh_token });
       if (se) throw se;
     } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
+  const tab = (m: 'login' | 'code', text: string) => (
+    <button type="button" onClick={() => choose(m)} className={`flex-1 rounded-lg px-3 py-2 text-sm font-medium ${mode === m ? 'bg-surface text-ink shadow-sm' : 'text-muted'}`}>{text}</button>);
   return (
     <div className="flex min-h-dvh items-center justify-center bg-bg p-4">
       <div className="w-full max-w-sm rounded-2xl border border-border bg-surface p-5 shadow-sm">
@@ -134,13 +141,21 @@ function CodeScreen({ notice, reset }: { notice?: string; reset?: boolean }) {
           <div className="leading-tight"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Préfecture de Police</p><p className="font-semibold">Version portable</p></div>
         </div>
         {notice && <div className="mb-3"><Alert tone="warning">{notice}</Alert></div>}
-        <p className="mb-3 text-sm text-muted">Sur le site principal, ouvrez <strong>Version portable</strong> (menu ou profil) et générez un code. Il ne fonctionne qu’une fois, sur cet appareil.</p>
+        <div className="mb-3 flex gap-1 rounded-xl bg-surface-2 p-1">{tab('login', 'Identifiant')}{tab('code', 'Code du site')}</div>
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-          <TextField label="Code de connexion" value={code} autoComplete="one-time-code" maxLength={9} placeholder="ABCD 2345"
-            onChange={(e) => setCode(e.target.value.toUpperCase())} className="field-input font-mono text-lg tracking-[0.2em]" />
+          {mode === 'login' ? (<>
+            <p className="text-sm text-muted">Identifiant et mot de passe créés sur le site principal, dans <strong>Version portable</strong>.</p>
+            <TextField label="Identifiant" value={login} autoComplete="username" autoCapitalize="none" maxLength={32} onChange={(e) => setLogin(e.target.value.toLowerCase())} />
+            <TextField label="Mot de passe" type="password" value={password} autoComplete="current-password" maxLength={72} onChange={(e) => setPassword(e.target.value)} />
+          </>) : (<>
+            <p className="text-sm text-muted">Sur le site principal, ouvrez <strong>Version portable</strong> (menu ou profil) et générez un code.</p>
+            <TextField label="Code de connexion" value={code} autoComplete="one-time-code" maxLength={9} placeholder="ABCD 2345"
+              onChange={(e) => setCode(e.target.value.toUpperCase())} className="field-input font-mono text-lg tracking-[0.2em]" />
+          </>)}
           <TextField label="Nom de cet appareil (facultatif)" value={label} maxLength={60} placeholder="Téléphone de service" onChange={(e) => setLabel(e.target.value)} />
           {error && <div className="mb-3"><Alert tone="danger">{error}</Alert></div>}
-          <Button type="submit" className="w-full" loading={busy} disabled={code.replace(/[^A-Za-z0-9]/g, '').length < 8}><KeyRound /> Connecter cet appareil</Button>
+          <Button type="submit" className="w-full" loading={busy}
+            disabled={mode === 'login' ? login.trim().length < 3 || password.length < 1 : code.replace(/[^A-Za-z0-9]/g, '').length < 8}><KeyRound /> Se connecter</Button>
         </form>
       </div>
     </div>

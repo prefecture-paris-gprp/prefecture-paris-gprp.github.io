@@ -13,16 +13,16 @@ create temp table c1 as select public.portable_code_create() ->> 'code' as code;
 create temp table c2 as select public.portable_code_create() ->> 'code' as code;
 select tests.logout();
 select tests.ok((select code ~ '^[A-HJ-NP-Z2-9]{8}$' from c2), 'code de 8 caractères sans O/0/I/1');
-select tests.throws($$select public.portable_pair_claim((select code from c1))$$, 'ancien code annulé par le nouveau', '22023');
+select tests.ok(public.portable_pair_claim((select code from c1)) ? 'error', 'ancien code annulé par le nouveau');
 select tests.ok((select public.portable_pair_claim(lower((select code from c2))) ->> 'user_id') = (select a from u)::text, 'code valide : compte retrouvé');
-select tests.throws($$select public.portable_pair_claim((select code from c2))$$, 'code utilisable une seule fois', '22023');
+select tests.ok(public.portable_pair_claim((select code from c2)) ? 'error', 'code utilisable une seule fois');
 select tests.login((select a from u));
 create temp table c3 as select public.portable_code_create(2, 24) ->> 'code' as code;
 select tests.throws($$select public.portable_code_create(1, 5)$$, 'durée invalide refusée', '22023');
 select tests.logout();
 select tests.ok((select public.portable_pair_claim((select code from c3)) ->> 'user_id') = (select a from u)::text, 'code multiple : 1er appareil');
 select tests.ok((select public.portable_pair_claim((select code from c3)) ->> 'user_id') = (select a from u)::text, 'code multiple : 2e appareil');
-select tests.throws($$select public.portable_pair_claim((select code from c3))$$, 'code multiple : limite atteinte', '22023');
+select tests.ok(public.portable_pair_claim((select code from c3)) ? 'error', 'code multiple : limite atteinte');
 
 -- Appareil enregistré, vu par son propriétaire, puis révoqué
 create temp table dv as select public.portable_device_register((select a from u), '11111111-2222-3333-4444-555555555555', 'Téléphone de test') as id;
