@@ -32,3 +32,15 @@ select tests.ok(exists (select 1 from public.permis_suspensions_en_cours() where
 select public.permis_suspension_lift((select b from k), 'Grâce');
 select tests.ok(not exists (select 1 from public.permis_suspensions_en_cours() where id = (select b from k)), 'interdiction levée : plus listée');
 select tests.logout();
+-- Modification de la sanction
+select tests.login((select chef from u));
+select tests.throws($$select public.permis_retention_modify((select c from k), 'suspension', 'x x x', 1, 'jours', null, 'Erreur')$$, 'fiche non traitée : pas de modification', '22023');
+select tests.throws($$select public.permis_retention_modify((select a from k), 'suspension', 'Alcool', 3, 'semaines', null, '')$$, 'motif de modification obligatoire', '22023');
+select public.permis_retention_modify((select a from k), 'suspension', 'Alcool', 3, 'semaines', null, 'Récidive constatée');
+select tests.ok((select suspension_amount = 3 and suspension_end = suspension_start + interval '21 days' and modify_reason = 'Récidive constatée' from public.permis_retentions where id = (select a from k)), 'durée modifiée, début conservé');
+select public.permis_retention_modify((select b from k), 'annulee', 'Vice de procédure', null, null, null, 'Recours accepté');
+select tests.ok((select decision = 'annulee' and suspension_end is null and lifted_at is null from public.permis_retentions where id = (select b from k)), 'sanction remplacée par une annulation de rétention');
+select tests.logout();
+select tests.login((select gd from u));
+select tests.throws($$select public.permis_retention_modify((select a from k), 'annulee', 'x x x', null, null, null, 'y y y')$$, 'réservé à permis.decide', '42501');
+select tests.logout();
