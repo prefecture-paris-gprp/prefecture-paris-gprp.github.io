@@ -36,3 +36,14 @@ begin
 end $$;
 revoke all on function public.permis_retention_modify(uuid, text, text, integer, text, timestamptz, text) from public, anon;
 grant execute on function public.permis_retention_modify(uuid, text, text, integer, text, timestamptz, text) to authenticated;
+
+-- Version portable : message à jour (plus de code, connexion par identifiant).
+create or replace function public.portable_ping() returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v_sid uuid := nullif(nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'session_id', '')::uuid; d public.portable_devices;
+begin
+  select * into d from public.portable_devices where session_id = v_sid;
+  if d.id is null or d.revoked_at is not null then raise exception 'Appareil non reconnu : reconnectez-vous avec votre identifiant' using errcode = '42501'; end if;
+  update public.portable_devices set last_seen_at = now() where id = d.id and last_seen_at < now() - interval '1 minute';
+  return jsonb_build_object('id', d.id, 'label', d.label);
+end $$;
