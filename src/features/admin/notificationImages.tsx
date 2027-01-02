@@ -3,6 +3,7 @@ import { avisSvg, rappelSvg, SAMPLE_AVIS, SAMPLE_DEMEURE, SAMPLE_RAPPEL, SAMPLE_
 import { docSvg, SAMPLE_DOCS } from '@shared/budgetDocs.ts';
 import { controleSvg, SAMPLE_CONTROLES } from '@shared/controleDoc.ts';
 import { radiationSvg, SAMPLE_RADIATION } from '@shared/radiationDoc.ts';
+import { fermetureSvg, SAMPLE_FERMETURE } from '@shared/fermetureDoc.ts';
 
 /** Image jointe à chaque notification Discord (les autres partent en texte seul). */
 export interface NotificationImage { title: string; when: string; svg: () => string }
@@ -16,6 +17,7 @@ export const NOTIFICATION_IMAGES: Record<string, NotificationImage> = {
   controle_ouvert: { title: 'Avis de contrôle fiscal', when: 'Tampon « CONTRÔLE », envoyé à l’ouverture si « Notifier l’entreprise » est coché.', svg: () => controleSvg(SAMPLE_CONTROLES.ouverture) },
   controle_convocation: { title: 'Convocation', when: 'Tampon « CONVOCATION » avec la date, l’heure et le lieu du rendez-vous.', svg: () => controleSvg(SAMPLE_CONTROLES.convocation) },
   controle_clos: { title: 'Conclusion du contrôle', when: 'Tampon « CONFORME », « REDRESSEMENT » (avec le montant) ou « SANCTION », et le rapport de contrôle.', svg: () => controleSvg(SAMPLE_CONTROLES.cloture) },
+  fermeture: { title: 'Arrêté de fermeture', when: 'Tampon « FERMETURE », motif, autorité et date de fin, envoyé dès qu’une fermeture administrative est prononcée (à la main ou à la clôture d’un contrôle).', svg: () => fermetureSvg(SAMPLE_FERMETURE) },
   radiation_validee: { title: 'Fiche de radiation', when: 'Tampon « RADIÉ », type, portée, service demandeur et motifs, envoyée dès qu’une radiation est validée.', svg: () => radiationSvg(SAMPLE_RADIATION) },
   budget_demande: { title: 'Demande de moyens', when: 'Bulletin de la demande budgétaire d’un service.', svg: () => docSvg('demande', SAMPLE_DOCS.demande) },
   budget_decision: { title: 'Décision budgétaire', when: 'Tampon accordé, accordé en partie ou refusé.', svg: () => docSvg('decision', SAMPLE_DOCS.decision) },

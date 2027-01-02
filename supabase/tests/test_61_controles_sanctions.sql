@@ -30,6 +30,6 @@ select tests.ok((select count(*) = 4 from public.company_sanctions where company
 select tests.ok((select count(*) = 1 from public.company_sanctions where company_id = (select co2 from k) and kind = 'fermeture' and ends_at > now() and starts_at is not null), 'fermeture avec date de fin');
 select tests.ok((select count(*) = 2 and sum(amount) = 25000 from public.company_penalties where company_id = (select co2 from k) and kind in ('amende', 'redressement') and status = 'due'),
   'amende et redressement à payer');
-select tests.ok((select count(*) = 1 from public.discord_outbox where event_type = 'fermeture' and company_id = (select co2 from k)), 'fermeture annoncée sur Discord');
+select tests.ok((select count(*) = 1 from public.company_notices where kind = 'fermeture' and company_id = (select co2 from k) and message like '%contrôle fiscal%'), 'fermeture annoncée sur Discord (arrêté en image)');
 select tests.ok((select jsonb_array_length(data -> 'sanctions') = 4 and message like '%amende de%fermeture administrative%retrait de licence%'
   from public.company_notices where company_id = (select co2 from k) and data ->> 'stage' = 'cloture'), 'conclusion en image avec les sanctions');
