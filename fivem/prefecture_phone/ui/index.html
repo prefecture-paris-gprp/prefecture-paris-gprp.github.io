@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Préfecture</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #0f172a; overflow: hidden; font-family: system-ui, sans-serif; }
+    iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #fff; }
+    #wait { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: #e2e8f0; font-size: 14px; }
+    #wait img { width: 88px; height: 88px; }
+    #retry { display: none; padding: 8px 14px; border-radius: 8px; border: 0; background: #1d4ed8; color: #fff; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div id="wait"><img src="icon.png" alt=""><span id="msg">Chargement…</span><button id="retry" type="button">Réessayer</button></div>
+  <script>
+    // Adresse par défaut ; config.lua la remplace si la ressource répond.
+    var url = 'https://prefecture-paris-gprp.github.io/portable';
+    var msg = document.getElementById('msg'), retry = document.getElementById('retry');
+
+    function open() {
+      var old = document.querySelector('iframe'); if (old) old.remove();
+      msg.textContent = 'Chargement…'; retry.style.display = 'none';
+      var f = document.createElement('iframe');
+      f.src = url; f.allow = 'clipboard-write';
+      var timer = setTimeout(function () {
+        msg.textContent = 'Le site ne répond pas. Vérifiez la connexion.'; retry.style.display = 'block'; f.remove();
+      }, 20000);
+      f.onload = function () { clearTimeout(timer); };
+      document.body.appendChild(f);
+    }
+    retry.onclick = open;
+
+    var name = typeof GetParentResourceName === 'function' ? GetParentResourceName() : 'prefecture_phone';
+    fetch('https://' + name + '/prefecture:config', { method: 'POST', body: '{}' })
+      .then(function (r) { return r.json(); })
+      .then(function (c) { if (c && c.url) url = c.url; })
+      .catch(function () {})
+      .then(open);
+  </script>
+</body>
+</html>
